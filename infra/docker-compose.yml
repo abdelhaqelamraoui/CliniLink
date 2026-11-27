@@ -1,0 +1,22 @@
+name: clinilink
+
+services:
+  dev-tools:
+    profiles: ["tools"]
+    image: clinilink/user-auth-dev-tools:dev
+    build:
+      context: ..
+      dockerfile: user-auth-service/Dockerfile.dev
+    working_dir: /workspace/user-auth-service
+    volumes:
+      - ../user-auth-service:/workspace/user-auth-service
+    environment:
+      PYTHONPATH: /workspace/user-auth-service
+      MYPYPATH: /workspace/user-auth-service
+    networks:
+      - clinilink-net
+
+networks:
+  clinilink-net:
+    name: clinilink-net
+    driver: bridge
