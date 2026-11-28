@@ -1,6 +1,73 @@
 name: clinilink
 
 services:
+  ms1-db:
+    image: postgres:17.2-bookworm
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: ${MS1_DB_NAME:?set MS1_DB_NAME in infra/.env}
+      POSTGRES_USER: ${MS1_DB_USER:?set MS1_DB_USER in infra/.env}
+      POSTGRES_PASSWORD: ${MS1_DB_PASSWORD:?set MS1_DB_PASSWORD in infra/.env}
+    volumes:
+      - ms1-db-data:/var/lib/postgresql/data
+    ports:
+      # DEV-ONLY: lets you connect with a DB client from Windows. Remove for anything shared.
+      - "127.0.0.1:${MS1_DB_HOST_PORT:-5433}:5432"
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U $${POSTGRES_USER} -d $${POSTGRES_DB}"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+      start_period: 10s
+    networks:
+      - clinilink-net
+
+  rabbitmq:
+    image: rabbitmq:4.0.5-management
+    # Fixed hostname: RabbitMQ names its data directory after the node, so the
+    # volume keeps working when the container is recreated.
+    hostname: rabbitmq
+    restart: unless-stopped
+    environment:
+      RABBITMQ_DEFAULT_USER: ${RABBITMQ_USER:?set RABBITMQ_USER in infra/.env}
+      RABBITMQ_DEFAULT_PASS: ${RABBITMQ_PASSWORD:?set RABBITMQ_PASSWORD in infra/.env}
+    volumes:
+      - rabbitmq-data:/var/lib/rabbitmq
+      - ./rabbitmq/rabbitmq.conf:/etc/rabbitmq/conf.d/90-clinilink.conf:ro
+      - ./rabbitmq/definitions.json:/etc/rabbitmq/definitions.json:ro
+    ports:
+      # DEV-ONLY: management UI. AMQP (5672) stays internal to the Docker network.
+      - "127.0.0.1:${RABBITMQ_MGMT_HOST_PORT:-15672}:15672"
+    healthcheck:
+      test: ["CMD", "rabbitmq-diagnostics", "-q", "ping"]
+      interval: 10s
+      timeout: 10s
+      retries: 10
+      start_period: 30s
+    networks:
+      - clinilink-net
+
+  mailpit:
+    image: axllent/mailpit:v1.21.8
+    restart: unless-stopped
+    environment:
+      # Dev SMTP: accepts any sender and credentials, no TLS. Messages are kept in
+      # memory only (intentionally ephemeral; they vanish when the container restarts).
+      MP_SMTP_AUTH_ACCEPT_ANY: "1"
+      MP_SMTP_AUTH_ALLOW_INSECURE: "1"
+      MP_MAX_MESSAGES: "500"
+    ports:
+      # DEV-ONLY: web inbox. SMTP (1025) stays internal: containers use mailpit:1025.
+      - "127.0.0.1:${MAILPIT_UI_HOST_PORT:-8025}:8025"
+    healthcheck:
+      test: ["CMD", "/mailpit", "readyz"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+      start_period: 5s
+    networks:
+      - clinilink-net
+
   dev-tools:
     profiles: ["tools"]
     image: clinilink/user-auth-dev-tools:dev
@@ -15,6 +82,10 @@ services:
       MYPYPATH: /workspace/user-auth-service
     networks:
       - clinilink-net
+
+volumes:
+  ms1-db-data:
+  rabbitmq-data:
 
 networks:
   clinilink-net:
