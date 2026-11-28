@@ -2,7 +2,7 @@ from __future__ import annotations
 
 import pytest
 
-from src.domain.errors import AccountDeactivated, ForbiddenOperation, InvalidValue
+from src.domain.errors import AccountDeactivatedError, ForbiddenOperationError, InvalidValueError
 from src.domain.events import StaffAssigned, StaffUnassigned
 from src.domain.staff_assignment import StaffAssignment
 from src.domain.value_objects import AssignmentTarget, RoleName, TargetKind
@@ -81,7 +81,7 @@ def test_duplicate_targets_collapse_into_one() -> None:
 def test_only_staff_accounts_can_hold_assignments(role: RoleName) -> None:
     account = build_account(role, user_id=STAFF_ID)
     assignments = StaffAssignment(staff_user_id=STAFF_ID)
-    with pytest.raises(InvalidValue):
+    with pytest.raises(InvalidValueError):
         assignments.replace_targets([DOC_A], actor=ADMIN, staff=account, now=LATER)
 
 
@@ -89,7 +89,7 @@ def test_deactivated_staff_cannot_receive_new_assignments() -> None:
     staff = build_account(RoleName.STAFF, user_id=STAFF_ID)
     staff.deactivate(actor=actor(RoleName.ADMIN), now=LATER)
     assignments = StaffAssignment(staff_user_id=STAFF_ID)
-    with pytest.raises(AccountDeactivated):
+    with pytest.raises(AccountDeactivatedError):
         assignments.replace_targets([DOC_A], actor=ADMIN, staff=staff, now=LATER)
 
 
@@ -108,7 +108,7 @@ def test_assignments_can_always_be_cleared() -> None:
 def test_mismatching_staff_account_is_rejected() -> None:
     other = build_account(RoleName.STAFF, user_id=TARGET_ID)
     assignments = StaffAssignment(staff_user_id=STAFF_ID)
-    with pytest.raises(InvalidValue):
+    with pytest.raises(InvalidValueError):
         assignments.replace_targets([DOC_A], actor=ADMIN, staff=other, now=LATER)
 
 
@@ -116,7 +116,7 @@ def test_mismatching_staff_account_is_rejected() -> None:
 def test_non_admin_cannot_manage_assignments(role: RoleName) -> None:
     staff = build_account(RoleName.STAFF, user_id=STAFF_ID)
     assignments = StaffAssignment(staff_user_id=STAFF_ID)
-    with pytest.raises(ForbiddenOperation):
+    with pytest.raises(ForbiddenOperationError):
         assignments.replace_targets([DOC_A], actor=actor(role), staff=staff, now=LATER)
 
 

@@ -5,7 +5,7 @@ from datetime import datetime
 from uuid import UUID
 
 from src.domain.aggregate import AggregateRoot, require_aware
-from src.domain.errors import AccountDeactivated, ForbiddenOperation, InvalidValue
+from src.domain.errors import AccountDeactivatedError, ForbiddenOperationError, InvalidValueError
 from src.domain.events import StaffAssigned, StaffUnassigned
 from src.domain.user_account import UserAccount
 from src.domain.value_objects import AccountStatus, Actor, AssignmentTarget, RoleName
@@ -64,15 +64,15 @@ class StaffAssignment(AggregateRoot):
         """
         require_aware(now)
         if actor.role not in _MAY_ASSIGN:
-            raise ForbiddenOperation("the actor may not manage staff assignments")
+            raise ForbiddenOperationError("the actor may not manage staff assignments")
         if staff.id != self._staff_user_id:
-            raise InvalidValue("staff_user_id", "does not match this assignment set")
+            raise InvalidValueError("staff_user_id", "does not match this assignment set")
         desired = frozenset(new_targets)
         if desired:
             if staff.role is not RoleName.STAFF:
-                raise InvalidValue("staff_user_id", "only STAFF accounts can hold assignments")
+                raise InvalidValueError("staff_user_id", "only STAFF accounts can hold assignments")
             if staff.status is not AccountStatus.ACTIVE:
-                raise AccountDeactivated("the staff account is not active")
+                raise AccountDeactivatedError("the staff account is not active")
 
         removed = sorted(self._targets - desired)
         added = sorted(desired - self._targets)

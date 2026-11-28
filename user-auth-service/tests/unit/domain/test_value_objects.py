@@ -4,7 +4,7 @@ from datetime import date
 
 import pytest
 
-from src.domain.errors import InvalidValue
+from src.domain.errors import InvalidValueError
 from src.domain.value_objects import (
     DateOfBirth,
     Email,
@@ -28,12 +28,12 @@ def test_equal_emails_after_normalisation() -> None:
     ["", "no-at-sign", "a@b", "a b@c.de", "@c.de", "a@.de", "x" * 250 + "@a.com"],
 )
 def test_invalid_email_is_rejected(raw: str) -> None:
-    with pytest.raises(InvalidValue):
+    with pytest.raises(InvalidValueError):
         Email(raw)
 
 
 def test_error_message_never_contains_the_rejected_value() -> None:
-    with pytest.raises(InvalidValue) as error:
+    with pytest.raises(InvalidValueError) as error:
         Email("secret-value-without-at")
     assert "secret-value" not in str(error.value)
 
@@ -50,7 +50,7 @@ def test_full_name_collapses_whitespace() -> None:
     [("", "Martin"), ("Alice", "   "), ("A" * 101, "Martin"), ("Al\x00ice", "Martin")],
 )
 def test_invalid_full_name_is_rejected(first: str, last: str) -> None:
-    with pytest.raises(InvalidValue):
+    with pytest.raises(InvalidValueError):
         FullName(first, last)
 
 
@@ -65,7 +65,7 @@ def test_phone_is_normalised_to_e164() -> None:
 
 @pytest.mark.parametrize("raw", ["0612345678", "+0123456789", "+1234", "+33abc", "", "+" + "1" * 16])
 def test_invalid_phone_is_rejected(raw: str) -> None:
-    with pytest.raises(InvalidValue):
+    with pytest.raises(InvalidValueError):
         PhoneNumber(raw)
 
 
@@ -76,12 +76,12 @@ def test_date_of_birth_accepts_today_and_past() -> None:
 
 
 def test_date_of_birth_in_the_future_is_rejected() -> None:
-    with pytest.raises(InvalidValue):
+    with pytest.raises(InvalidValueError):
         DateOfBirth.of(date(2026, 11, 28), today=date(2026, 11, 27))
 
 
 def test_date_of_birth_before_1900_is_rejected() -> None:
-    with pytest.raises(InvalidValue):
+    with pytest.raises(InvalidValueError):
         DateOfBirth(date(1899, 12, 31))
 
 
@@ -91,7 +91,7 @@ def test_role_name_parse_is_case_and_space_insensitive() -> None:
 
 
 def test_unknown_role_name_is_rejected() -> None:
-    with pytest.raises(InvalidValue):
+    with pytest.raises(InvalidValueError):
         RoleName.parse("root")
 
 
@@ -106,7 +106,7 @@ def test_valid_permission_codes(code: str) -> None:
     "code", ["", "profile", "User:read", "a:b:c:d", "profile:read:", ":read", "profile:1read"]
 )
 def test_invalid_permission_codes(code: str) -> None:
-    with pytest.raises(InvalidValue):
+    with pytest.raises(InvalidValueError):
         Permission(code)
 
 

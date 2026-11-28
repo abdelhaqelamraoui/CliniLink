@@ -2,19 +2,20 @@ from __future__ import annotations
 
 from datetime import datetime
 
-from src.domain.errors import InvalidValue
+from src.domain.errors import InvalidValueError
 from src.domain.events import DomainEvent
+
 
 # Function to ensure that timewstamps contain timezone info before being accepted.
 def require_aware(moment: datetime) -> None:
     if moment.tzinfo is None or moment.utcoffset() is None:
-        raise InvalidValue("timestamp", "must be timezone-aware")
+        raise InvalidValueError("timestamp", "must be timezone-aware")
 
 # Provides a reusable base class for domain aggregates and centralizes common aggregate behavior.
 class AggregateRoot:
     def __init__(self, version: int = 0) -> None:
         if version < 0:
-            raise InvalidValue("version", "must not be negative")
+            raise InvalidValueError("version", "must not be negative")
         self._version = version
         self._persisted_version = version
         self._events: list[DomainEvent] = []

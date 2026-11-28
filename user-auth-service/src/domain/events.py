@@ -5,6 +5,7 @@ from datetime import datetime
 from typing import Any, ClassVar
 from uuid import UUID, uuid4
 
+
 # Centralizing domain events in a single module 
 # Helps to maintain consistency and clarity across the application.
 @dataclass(frozen=True, kw_only=True)

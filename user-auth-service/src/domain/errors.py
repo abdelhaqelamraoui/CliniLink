@@ -9,7 +9,7 @@ class DomainError(Exception):
         self.message = message
 
 
-class InvalidValue(DomainError):
+class InvalidValueError(DomainError):
     """A value object or a command argument violates an invariant."""
 
     code = "VALIDATION_FAILED"
@@ -20,31 +20,31 @@ class InvalidValue(DomainError):
         self.reason = reason
 
 
-class InvalidStateTransition(DomainError):
+class InvalidStateTransitionError(DomainError):
     code = "VALIDATION_FAILED"
 
 
-class EmailAlreadyRegistered(DomainError):
+class EmailAlreadyRegisteredError(DomainError):
     code = "EMAIL_ALREADY_REGISTERED"
 
 
-class ProfileAlreadyExists(DomainError):
+class ProfileAlreadyExistsError(DomainError):
     code = "PROFILE_ALREADY_EXISTS"
 
 
-class UserNotFound(DomainError):
+class UserNotFoundError(DomainError):
     code = "USER_NOT_FOUND"
 
 
-class ForbiddenOperation(DomainError):
+class ForbiddenOperationError(DomainError):
     code = "FORBIDDEN"
 
 
-class RoleNotAssignable(DomainError):
+class RoleNotAssignableError(DomainError):
     code = "ROLE_NOT_ASSIGNABLE"
 
 
-class AccountDeactivated(DomainError):
+class AccountDeactivatedError(DomainError):
     code = "ACCOUNT_DEACTIVATED"
 
 

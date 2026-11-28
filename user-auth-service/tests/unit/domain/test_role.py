@@ -2,7 +2,7 @@ from __future__ import annotations
 
 import pytest
 
-from src.domain.errors import InvalidValue
+from src.domain.errors import InvalidValueError
 from src.domain.role import Role, grants
 from src.domain.value_objects import Permission, RoleName
 
@@ -35,5 +35,5 @@ def test_grants_denies_by_default() -> None:
 
 
 def test_role_requires_a_description() -> None:
-    with pytest.raises(InvalidValue):
+    with pytest.raises(InvalidValueError):
         Role(RoleName.PATIENT, "   ", frozenset())

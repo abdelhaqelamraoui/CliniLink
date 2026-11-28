@@ -3,8 +3,9 @@ from __future__ import annotations
 from collections.abc import Iterable
 from dataclasses import dataclass
 
-from src.domain.errors import InvalidValue
+from src.domain.errors import InvalidValueError
 from src.domain.value_objects import Permission, RoleName
+
 
 # Represents a role with its permissions.
 @dataclass(frozen=True, slots=True)
@@ -15,7 +16,7 @@ class Role:
     # Validating role description.
     def __post_init__(self) -> None:
         if not self.description.strip():
-            raise InvalidValue("description", "must not be empty")
+            raise InvalidValueError("description", "must not be empty")
     # Check if roles allow a specific permission.
     def allows(self, permission: Permission) -> bool:
         return permission in self.permissions

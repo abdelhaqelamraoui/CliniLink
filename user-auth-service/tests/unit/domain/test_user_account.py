@@ -5,11 +5,11 @@ from datetime import date, datetime
 import pytest
 
 from src.domain.errors import (
-    AccountDeactivated,
-    ForbiddenOperation,
-    InvalidStateTransition,
-    InvalidValue,
-    RoleNotAssignable,
+    AccountDeactivatedError,
+    ForbiddenOperationError,
+    InvalidStateTransitionError,
+    InvalidValueError,
+    RoleNotAssignableError,
 )
 from src.domain.events import (
     UserAccountCreated,
@@ -76,7 +76,7 @@ def test_pull_events_drains_the_aggregate() -> None:
 
 
 def test_creation_requires_a_timezone_aware_timestamp() -> None:
-    with pytest.raises(InvalidValue):
+    with pytest.raises(InvalidValueError):
         UserAccount.provision_self(
             user_id=TARGET_ID, email=EMAIL, full_name=NAME, now=datetime(2026, 11, 27, 9, 0)
         )
@@ -101,7 +101,7 @@ def test_admin_can_create_doctor_and_staff_accounts(role: RoleName) -> None:
 
 @pytest.mark.parametrize("role", [RoleName.PATIENT, RoleName.ADMIN, RoleName.SUPER_ADMIN])
 def test_admin_cannot_create_other_roles(role: RoleName) -> None:
-    with pytest.raises(RoleNotAssignable):
+    with pytest.raises(RoleNotAssignableError):
         UserAccount.create_by_admin(
             actor=actor(RoleName.ADMIN),
             user_id=TARGET_ID,
@@ -114,7 +114,7 @@ def test_admin_cannot_create_other_roles(role: RoleName) -> None:
 
 @pytest.mark.parametrize("actor_role", [RoleName.PATIENT, RoleName.DOCTOR, RoleName.STAFF])
 def test_non_admin_cannot_create_accounts(actor_role: RoleName) -> None:
-    with pytest.raises(RoleNotAssignable):
+    with pytest.raises(RoleNotAssignableError):
         UserAccount.create_by_admin(
             actor=actor(actor_role),
             user_id=TARGET_ID,
@@ -142,12 +142,12 @@ def test_super_admin_can_create_any_role(role: RoleName) -> None:
 
 
 def test_account_requires_at_least_one_role() -> None:
-    with pytest.raises(InvalidValue):
+    with pytest.raises(InvalidValueError):
         raw_account(roles=frozenset())
 
 
 def test_account_rejects_more_than_one_role_in_v1() -> None:
-    with pytest.raises(InvalidValue):
+    with pytest.raises(InvalidValueError):
         raw_account(roles=frozenset({RoleName.PATIENT, RoleName.DOCTOR}))
 
 
@@ -207,7 +207,7 @@ def test_update_profile_can_clear_optional_fields() -> None:
 
 def test_deactivated_account_cannot_update_its_profile() -> None:
     account = raw_account(status=AccountStatus.DEACTIVATED)
-    with pytest.raises(AccountDeactivated):
+    with pytest.raises(AccountDeactivatedError):
         account.update_profile(full_name=NAME, phone=None, date_of_birth=None, now=LATER)
 
 
@@ -233,7 +233,7 @@ def test_admin_promotes_a_patient_to_doctor() -> None:
 @pytest.mark.parametrize("forbidden", [RoleName.ADMIN, RoleName.SUPER_ADMIN])
 def test_admin_cannot_grant_privileged_roles(forbidden: RoleName) -> None:
     account = build_account(RoleName.STAFF)
-    with pytest.raises(RoleNotAssignable):
+    with pytest.raises(RoleNotAssignableError):
         account.change_role(new_role=forbidden, actor=actor(RoleName.ADMIN), now=LATER)
     assert account.role is RoleName.STAFF
     assert account.pull_events() == []
@@ -242,7 +242,7 @@ def test_admin_cannot_grant_privileged_roles(forbidden: RoleName) -> None:
 @pytest.mark.parametrize("privileged", [RoleName.ADMIN, RoleName.SUPER_ADMIN])
 def test_admin_cannot_change_the_role_of_a_privileged_account(privileged: RoleName) -> None:
     account = build_account(privileged)
-    with pytest.raises(RoleNotAssignable):
+    with pytest.raises(RoleNotAssignableError):
         account.change_role(new_role=RoleName.DOCTOR, actor=actor(RoleName.ADMIN), now=LATER)
 
 
@@ -254,7 +254,7 @@ def test_super_admin_can_grant_admin() -> None:
 
 def test_an_account_cannot_change_its_own_role() -> None:
     account = build_account(RoleName.SUPER_ADMIN)
-    with pytest.raises(RoleNotAssignable):
+    with pytest.raises(RoleNotAssignableError):
         account.change_role(
             new_role=RoleName.PATIENT,
             actor=actor(RoleName.SUPER_ADMIN, user_id=TARGET_ID),
@@ -264,7 +264,7 @@ def test_an_account_cannot_change_its_own_role() -> None:
 
 def test_deactivated_accounts_cannot_receive_roles() -> None:
     account = raw_account(status=AccountStatus.DEACTIVATED)
-    with pytest.raises(AccountDeactivated):
+    with pytest.raises(AccountDeactivatedError):
         account.change_role(
             new_role=RoleName.DOCTOR, actor=actor(RoleName.SUPER_ADMIN), now=LATER
         )
@@ -283,7 +283,7 @@ def test_assigning_the_same_role_is_a_noop() -> None:
 @pytest.mark.parametrize("actor_role", [RoleName.PATIENT, RoleName.DOCTOR, RoleName.STAFF])
 def test_non_admin_cannot_change_roles(actor_role: RoleName) -> None:
     account = build_account(RoleName.PATIENT)
-    with pytest.raises(RoleNotAssignable):
+    with pytest.raises(RoleNotAssignableError):
         account.change_role(new_role=RoleName.DOCTOR, actor=actor(actor_role), now=LATER)
 
 
@@ -315,14 +315,14 @@ def test_deactivating_twice_is_idempotent() -> None:
 
 def test_an_account_cannot_deactivate_itself() -> None:
     account = build_account(RoleName.SUPER_ADMIN)
-    with pytest.raises(ForbiddenOperation):
+    with pytest.raises(ForbiddenOperationError):
         account.deactivate(actor=actor(RoleName.SUPER_ADMIN, user_id=TARGET_ID), now=LATER)
 
 
 @pytest.mark.parametrize("privileged", [RoleName.ADMIN, RoleName.SUPER_ADMIN])
 def test_admin_cannot_deactivate_privileged_accounts(privileged: RoleName) -> None:
     account = build_account(privileged)
-    with pytest.raises(ForbiddenOperation):
+    with pytest.raises(ForbiddenOperationError):
         account.deactivate(actor=actor(RoleName.ADMIN), now=LATER)
     assert account.is_active
 
@@ -335,7 +335,7 @@ def test_super_admin_can_deactivate_an_admin() -> None:
 @pytest.mark.parametrize("actor_role", [RoleName.PATIENT, RoleName.DOCTOR, RoleName.STAFF])
 def test_non_admin_cannot_deactivate(actor_role: RoleName) -> None:
     account = build_account(RoleName.PATIENT)
-    with pytest.raises(ForbiddenOperation):
+    with pytest.raises(ForbiddenOperationError):
         account.deactivate(actor=actor(actor_role), now=LATER)
 
 
@@ -359,7 +359,7 @@ def test_reactivating_an_active_account_is_a_noop() -> None:
 
 def test_a_pending_account_cannot_be_reactivated() -> None:
     account = raw_account(status=AccountStatus.PENDING)
-    with pytest.raises(InvalidStateTransition):
+    with pytest.raises(InvalidStateTransitionError):
         account.reactivate(actor=actor(RoleName.ADMIN), now=LATER)
 
 

@@ -5,11 +5,11 @@ from uuid import UUID
 
 from src.domain.aggregate import AggregateRoot, require_aware
 from src.domain.errors import (
-    AccountDeactivated,
-    ForbiddenOperation,
-    InvalidStateTransition,
-    InvalidValue,
-    RoleNotAssignable,
+    AccountDeactivatedError,
+    ForbiddenOperationError,
+    InvalidStateTransitionError,
+    InvalidValueError,
+    RoleNotAssignableError,
 )
 from src.domain.events import (
     UserAccountCreated,
@@ -50,9 +50,9 @@ class UserAccount(AggregateRoot):
     ) -> None:
         super().__init__(version)
         if not roles:
-            raise InvalidValue("roles", "an account must have at least one role")
+            raise InvalidValueError("roles", "an account must have at least one role")
         if len(roles) > _MAX_ROLES_V1:
-            raise InvalidValue("roles", "only one role per account is supported in v1")
+            raise InvalidValueError("roles", "only one role per account is supported in v1")
         self._id = user_id
         self._email = email
         self._full_name = full_name
@@ -102,7 +102,7 @@ class UserAccount(AggregateRoot):
         date_of_birth: DateOfBirth | None = None,
     ) -> UserAccount:
         if not can_assign_role(actor.role, role):
-            raise RoleNotAssignable("the actor may not create an account with this role")
+            raise RoleNotAssignableError("the actor may not create an account with this role")
         return cls._create(
             user_id=user_id,
             email=email,
@@ -241,11 +241,11 @@ class UserAccount(AggregateRoot):
         """Replace the single role. Returns False when nothing changed."""
         require_aware(now)
         if actor.user_id == self._id:
-            raise RoleNotAssignable("an account cannot change its own role")
+            raise RoleNotAssignableError("an account cannot change its own role")
         if not can_assign_role(actor.role, new_role):
-            raise RoleNotAssignable("the actor may not assign this role")
+            raise RoleNotAssignableError("the actor may not assign this role")
         if not can_manage_account(actor.role, self.role):
-            raise RoleNotAssignable("the actor may not change the role of this account")
+            raise RoleNotAssignableError("the actor may not change the role of this account")
         self._require_not_deactivated()
         if new_role is self.role:
             return False
@@ -287,7 +287,7 @@ class UserAccount(AggregateRoot):
         if self._status is AccountStatus.ACTIVE:
             return False
         if self._status is AccountStatus.PENDING:
-            raise InvalidStateTransition("a pending account cannot be reactivated")
+            raise InvalidStateTransitionError("a pending account cannot be reactivated")
         self._status = AccountStatus.ACTIVE
         self._updated_at = now
         self._raise(
@@ -304,10 +304,10 @@ class UserAccount(AggregateRoot):
     # Deactivated accounts cannot undergo modifications.
     def _require_not_deactivated(self) -> None:
         if self._status is AccountStatus.DEACTIVATED:
-            raise AccountDeactivated("the account is deactivated")
+            raise AccountDeactivatedError("the account is deactivated")
     # Encapsulation of the logic to determine if an actor can manage (deactivate/reactivate) this account.
     def _require_may_manage(self, actor: Actor) -> None:
         if actor.user_id == self._id:
-            raise ForbiddenOperation("an account cannot deactivate or reactivate itself")
+            raise ForbiddenOperationError("an account cannot deactivate or reactivate itself")
         if not can_manage_account(actor.role, self.role):
-            raise ForbiddenOperation("the actor may not manage this account")
+            raise ForbiddenOperationError("the actor may not manage this account")

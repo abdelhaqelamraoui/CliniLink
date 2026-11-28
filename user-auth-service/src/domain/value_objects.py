@@ -7,7 +7,7 @@ from datetime import date
 from enum import StrEnum
 from uuid import UUID
 
-from src.domain.errors import InvalidValue
+from src.domain.errors import InvalidValueError
 
 _MIN_BIRTH_YEAR = 1900
 _EMAIL_MAX_LENGTH = 254
@@ -31,7 +31,7 @@ class RoleName(StrEnum):
         try:
             return cls(raw.strip().upper())
         except ValueError:
-            raise InvalidValue("role", "unknown role name") from None
+            raise InvalidValueError("role", "unknown role name") from None
 
 
 class AccountStatus(StrEnum):
@@ -52,11 +52,11 @@ class TargetKind(StrEnum):
 def _clean_text(field: str, raw: str, *, max_length: int) -> str:
     cleaned = " ".join(raw.split())
     if not cleaned:
-        raise InvalidValue(field, "must not be empty")
+        raise InvalidValueError(field, "must not be empty")
     if len(cleaned) > max_length:
-        raise InvalidValue(field, f"must be at most {max_length} characters")
+        raise InvalidValueError(field, f"must be at most {max_length} characters")
     if any(unicodedata.category(char) == "Cc" for char in cleaned):
-        raise InvalidValue(field, "must not contain control characters")
+        raise InvalidValueError(field, "must not contain control characters")
     return cleaned
 
 """ 
@@ -72,7 +72,7 @@ class Email:
     def __post_init__(self) -> None:
         normalised = self.value.strip().lower()
         if len(normalised) > _EMAIL_MAX_LENGTH or not _EMAIL_PATTERN.fullmatch(normalised):
-            raise InvalidValue("email", "is not a valid email address")
+            raise InvalidValueError("email", "is not a valid email address")
         object.__setattr__(self, "value", normalised)
 
     def __str__(self) -> str:
@@ -110,7 +110,7 @@ class PhoneNumber:
     def __post_init__(self) -> None:
         compact = _PHONE_SEPARATORS.sub("", self.value)
         if not _E164_PATTERN.fullmatch(compact):
-            raise InvalidValue("phone", "must be in international format (+<country><number>)")
+            raise InvalidValueError("phone", "must be in international format (+<country><number>)")
         object.__setattr__(self, "value", compact)
 
 
@@ -122,12 +122,12 @@ class DateOfBirth:
 
     def __post_init__(self) -> None:
         if self.value.year < _MIN_BIRTH_YEAR:
-            raise InvalidValue("date_of_birth", f"must not be before {_MIN_BIRTH_YEAR}")
+            raise InvalidValueError("date_of_birth", f"must not be before {_MIN_BIRTH_YEAR}")
 
     @classmethod
     def of(cls, value: date, *, today: date) -> DateOfBirth:
         if value > today:
-            raise InvalidValue("date_of_birth", "must not be in the future")
+            raise InvalidValueError("date_of_birth", "must not be in the future")
         return cls(value)
 
 
@@ -139,7 +139,7 @@ class Permission:
 
     def __post_init__(self) -> None:
         if not _PERMISSION_PATTERN.fullmatch(self.code):
-            raise InvalidValue("permission", "must look like resource:action[:scope]")
+            raise InvalidValueError("permission", "must look like resource:action[:scope]")
 
     @property
     def resource(self) -> str:
