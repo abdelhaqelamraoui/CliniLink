@@ -1,6 +1,9 @@
+
 from __future__ import annotations
 
 import json
+from datetime import datetime
+from typing import TypedDict
 from uuid import UUID
 
 from src.domain.events import (
@@ -15,7 +18,18 @@ from src.domain.events import (
 )
 from tests.unit.domain.helpers import ACTOR_ID, DOCTOR_A, NOW, TARGET_ID
 
-COMMON = {"aggregate_id": TARGET_ID, "aggregate_version": 1, "occurred_at": NOW}
+
+class CommonEventFields(TypedDict):
+    aggregate_id: UUID
+    aggregate_version: int
+    occurred_at: datetime
+
+
+COMMON: CommonEventFields = {
+    "aggregate_id": TARGET_ID,
+    "aggregate_version": 1,
+    "occurred_at": NOW,
+}
 
 
 def all_events() -> list[DomainEvent]:
@@ -29,11 +43,26 @@ def all_events() -> list[DomainEvent]:
             created_by=None,
         ),
         UserProfileUpdated(**COMMON, changed_fields=("phone",)),
-        UserRoleChanged(**COMMON, previous_role="PATIENT", new_role="DOCTOR", changed_by=ACTOR_ID),
+        UserRoleChanged(
+            **COMMON,
+            previous_role="PATIENT",
+            new_role="DOCTOR",
+            changed_by=ACTOR_ID,
+        ),
         UserDeactivated(**COMMON, deactivated_by=ACTOR_ID),
         UserReactivated(**COMMON, reactivated_by=ACTOR_ID),
-        StaffAssigned(**COMMON, target_kind="DOCTOR", target_id=DOCTOR_A, assigned_by=ACTOR_ID),
-        StaffUnassigned(**COMMON, target_kind="DOCTOR", target_id=DOCTOR_A, unassigned_by=ACTOR_ID),
+        StaffAssigned(
+            **COMMON,
+            target_kind="DOCTOR",
+            target_id=DOCTOR_A,
+            assigned_by=ACTOR_ID,
+        ),
+        StaffUnassigned(
+            **COMMON,
+            target_kind="DOCTOR",
+            target_id=DOCTOR_A,
+            unassigned_by=ACTOR_ID,
+        ),
     ]
 
 
@@ -61,5 +90,12 @@ def test_every_event_gets_a_distinct_uuid() -> None:
 
 
 def test_profile_updated_payload_carries_no_personal_values() -> None:
-    payload = UserProfileUpdated(**COMMON, changed_fields=("phone", "full_name")).payload()
-    assert payload == {"user_id": str(TARGET_ID), "changed_fields": ["phone", "full_name"]}
+    payload = UserProfileUpdated(
+        **COMMON,
+        changed_fields=("phone", "full_name"),
+    ).payload()
+
+    assert payload == {
+        "user_id": str(TARGET_ID),
+        "changed_fields": ["phone", "full_name"],
+    }
