@@ -48,5 +48,5 @@ class AccountDeactivatedError(DomainError):
     code = "ACCOUNT_DEACTIVATED"
 
 
-class VersionConflict(DomainError):
+class VersionConflictError(DomainError):
     code = "VERSION_CONFLICT"
