@@ -49,6 +49,7 @@ class StaffAssignment(AggregateRoot):
         InvalidValue: If the staff account or requested targets are invalid.
         AccountDeactivated: If new assignments are added to an inactive account.
     """
+
     def replace_targets(
         self,
         new_targets: Iterable[AssignmentTarget],

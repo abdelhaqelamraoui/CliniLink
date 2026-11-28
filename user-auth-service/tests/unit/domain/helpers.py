@@ -49,9 +49,7 @@ def build_account(role: RoleName = RoleName.PATIENT, user_id: UUID = TARGET_ID) 
     email = Email("user@example.com")
     name = FullName("Alice", "Martin")
     if role is RoleName.PATIENT:
-        account = UserAccount.provision_self(
-            user_id=user_id, email=email, full_name=name, now=NOW
-        )
+        account = UserAccount.provision_self(user_id=user_id, email=email, full_name=name, now=NOW)
     else:
         account = UserAccount.create_by_admin(
             actor=actor(RoleName.SUPER_ADMIN, UUID(int=999)),

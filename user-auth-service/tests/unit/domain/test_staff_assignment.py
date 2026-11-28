@@ -28,7 +28,9 @@ def test_assigning_targets_emits_one_sorted_event_per_target() -> None:
     staff = build_account(RoleName.STAFF, user_id=STAFF_ID)
     assignments = StaffAssignment(staff_user_id=STAFF_ID)
 
-    changed = assignments.replace_targets([FAC_A, DOC_B, DOC_A], actor=ADMIN, staff=staff, now=LATER)
+    changed = assignments.replace_targets(
+        [FAC_A, DOC_B, DOC_A], actor=ADMIN, staff=staff, now=LATER
+    )
 
     events = assignments.pull_events()
     assert changed is True
@@ -51,9 +53,17 @@ def test_replace_emits_unassigned_before_assigned() -> None:
 
     first, second = assignments.pull_events()
     assert isinstance(first, StaffUnassigned)
-    assert (first.target_id, first.unassigned_by, first.aggregate_version) == (DOCTOR_A, ACTOR_ID, 6)
+    assert (first.target_id, first.unassigned_by, first.aggregate_version) == (
+        DOCTOR_A,
+        ACTOR_ID,
+        6,
+    )
     assert isinstance(second, StaffAssigned)
-    assert (second.target_id, second.assigned_by, second.aggregate_version) == (DOCTOR_B, ACTOR_ID, 7)
+    assert (second.target_id, second.assigned_by, second.aggregate_version) == (
+        DOCTOR_B,
+        ACTOR_ID,
+        7,
+    )
     assert assignments.targets == frozenset({DOC_B, FAC_A})
 
 

@@ -6,7 +6,7 @@ from typing import Any, ClassVar
 from uuid import UUID, uuid4
 
 
-# Centralizing domain events in a single module 
+# Centralizing domain events in a single module
 # Helps to maintain consistency and clarity across the application.
 @dataclass(frozen=True, kw_only=True)
 class DomainEvent:
@@ -19,6 +19,7 @@ class DomainEvent:
 
     def payload(self) -> dict[str, Any]:
         raise NotImplementedError
+
 
 # Captures important information when a user account is created.
 @dataclass(frozen=True, kw_only=True)
@@ -41,7 +42,8 @@ class UserAccountCreated(DomainEvent):
             "created_by": str(self.created_by) if self.created_by else None,
         }
 
-# Updating a user's profile information 
+
+# Updating a user's profile information
 @dataclass(frozen=True, kw_only=True)
 class UserProfileUpdated(DomainEvent):
     event_type: ClassVar[str] = "UserProfileUpdated"
@@ -51,7 +53,8 @@ class UserProfileUpdated(DomainEvent):
     def payload(self) -> dict[str, Any]:
         return {"user_id": str(self.aggregate_id), "changed_fields": list(self.changed_fields)}
 
-# Changing a user's role 
+
+# Changing a user's role
 @dataclass(frozen=True, kw_only=True)
 class UserRoleChanged(DomainEvent):
     event_type: ClassVar[str] = "UserRoleChanged"
@@ -68,6 +71,7 @@ class UserRoleChanged(DomainEvent):
             "changed_by": str(self.changed_by),
         }
 
+
 # Deactivating a user account
 @dataclass(frozen=True, kw_only=True)
 class UserDeactivated(DomainEvent):
@@ -78,6 +82,7 @@ class UserDeactivated(DomainEvent):
     def payload(self) -> dict[str, Any]:
         return {"user_id": str(self.aggregate_id), "deactivated_by": str(self.deactivated_by)}
 
+
 # Reactivating a previously deactivated user account
 @dataclass(frozen=True, kw_only=True)
 class UserReactivated(DomainEvent):
@@ -87,6 +92,7 @@ class UserReactivated(DomainEvent):
 
     def payload(self) -> dict[str, Any]:
         return {"user_id": str(self.aggregate_id), "reactivated_by": str(self.reactivated_by)}
+
 
 # Assigning a staff member to a doctor or facility
 @dataclass(frozen=True, kw_only=True)
@@ -104,6 +110,7 @@ class StaffAssigned(DomainEvent):
             "target_id": str(self.target_id),
             "assigned_by": str(self.assigned_by),
         }
+
 
 # Removing an existing staff assignment
 @dataclass(frozen=True, kw_only=True)

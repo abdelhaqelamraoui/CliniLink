@@ -18,6 +18,7 @@ _PHONE_SEPARATORS = re.compile(r"[\s.\-()]")
 _E164_PATTERN = re.compile(r"\+[1-9]\d{6,14}")
 _PERMISSION_PATTERN = re.compile(r"[a-z][a-z_]*:[a-z][a-z_]*(?::[a-z][a-z_]*)?")
 
+
 # Enum for representing different roles in the system.
 class RoleName(StrEnum):
     PATIENT = "PATIENT"
@@ -39,6 +40,7 @@ class AccountStatus(StrEnum):
     DEACTIVATED = "DEACTIVATED"
     PENDING = "PENDING"
 
+
 # Function for assigning staff to doctors or facilities.
 # Without coupling services by using a foreign key.
 class TargetKind(StrEnum):
@@ -46,6 +48,7 @@ class TargetKind(StrEnum):
 
     DOCTOR = "DOCTOR"
     FACILITY = "FACILITY"
+
 
 # Centralized text validation and normalizing function.
 # Helps to avoid code duplication and validation inconsistiencies across different value objects.
@@ -59,10 +62,13 @@ def _clean_text(field: str, raw: str, *, max_length: int) -> str:
         raise InvalidValueError(field, "must not contain control characters")
     return cleaned
 
+
 """ 
 Classes representing value objects in domain layer.
 Helps to encapsulate validation logic and ensure data integrity.
 """
+
+
 @dataclass(frozen=True, slots=True)
 class Email:
     """Normalised (trimmed, lowercase) email address. Also the username."""

@@ -23,10 +23,12 @@ _MANAGEABLE_BY: Mapping[RoleName, frozenset[RoleName]] = MappingProxyType(
     }
 )
 
+
 # Function to check if an actor can assign a particular role.
 def can_assign_role(actor_role: RoleName, target_role: RoleName) -> bool:
     """May an actor with ``actor_role`` create or switch an account to ``target_role``?"""
     return target_role in _ASSIGNABLE_BY.get(actor_role, frozenset())
+
 
 # Checks which roles can manage (change/deactivate/reactivate) which other roles.
 def can_manage_account(actor_role: RoleName, account_role: RoleName) -> bool:

@@ -182,9 +182,7 @@ def test_update_profile_records_only_changed_fields() -> None:
 def test_update_profile_without_change_is_a_noop() -> None:
     account = build_account()
 
-    changed = account.update_profile(
-        full_name=NAME, phone=None, date_of_birth=None, now=LATER
-    )
+    changed = account.update_profile(full_name=NAME, phone=None, date_of_birth=None, now=LATER)
 
     assert changed is False
     assert account.pull_events() == []
@@ -217,9 +215,7 @@ def test_deactivated_account_cannot_update_its_profile() -> None:
 def test_admin_promotes_a_patient_to_doctor() -> None:
     account = build_account(RoleName.PATIENT)
 
-    changed = account.change_role(
-        new_role=RoleName.DOCTOR, actor=actor(RoleName.ADMIN), now=LATER
-    )
+    changed = account.change_role(new_role=RoleName.DOCTOR, actor=actor(RoleName.ADMIN), now=LATER)
 
     event = only_event(account, UserRoleChanged)
     assert changed is True
@@ -265,16 +261,12 @@ def test_an_account_cannot_change_its_own_role() -> None:
 def test_deactivated_accounts_cannot_receive_roles() -> None:
     account = raw_account(status=AccountStatus.DEACTIVATED)
     with pytest.raises(AccountDeactivatedError):
-        account.change_role(
-            new_role=RoleName.DOCTOR, actor=actor(RoleName.SUPER_ADMIN), now=LATER
-        )
+        account.change_role(new_role=RoleName.DOCTOR, actor=actor(RoleName.SUPER_ADMIN), now=LATER)
 
 
 def test_assigning_the_same_role_is_a_noop() -> None:
     account = build_account(RoleName.DOCTOR)
-    changed = account.change_role(
-        new_role=RoleName.DOCTOR, actor=actor(RoleName.ADMIN), now=LATER
-    )
+    changed = account.change_role(new_role=RoleName.DOCTOR, actor=actor(RoleName.ADMIN), now=LATER)
     assert changed is False
     assert account.pull_events() == []
     assert account.version == 1

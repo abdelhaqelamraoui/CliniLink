@@ -63,7 +63,9 @@ def test_phone_is_normalised_to_e164() -> None:
     assert PhoneNumber("+1 (415) 555-0100").value == "+14155550100"
 
 
-@pytest.mark.parametrize("raw", ["0612345678", "+0123456789", "+1234", "+33abc", "", "+" + "1" * 16])
+@pytest.mark.parametrize(
+    "raw", ["0612345678", "+0123456789", "+1234", "+33abc", "", "+" + "1" * 16]
+)
 def test_invalid_phone_is_rejected(raw: str) -> None:
     with pytest.raises(InvalidValueError):
         PhoneNumber(raw)

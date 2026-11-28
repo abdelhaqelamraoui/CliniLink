@@ -33,7 +33,6 @@ _MAX_ROLES_V1 = 1
 
 
 class UserAccount(AggregateRoot):
-
     def __init__(
         self,
         *,
@@ -87,6 +86,7 @@ class UserAccount(AggregateRoot):
             created_by=None,
             now=now,
         )
+
     # Accounts created by the admin allowing them to assign roles other than PATIENT.
     @classmethod
     def create_by_admin(
@@ -113,6 +113,7 @@ class UserAccount(AggregateRoot):
             created_by=actor.user_id,
             now=now,
         )
+
     # Centralized creation logic for both self-provisioned and admin-created accounts.
     # Avoiding duplication and ensuring consistent event emission.
     @classmethod
@@ -305,6 +306,7 @@ class UserAccount(AggregateRoot):
     def _require_not_deactivated(self) -> None:
         if self._status is AccountStatus.DEACTIVATED:
             raise AccountDeactivatedError("the account is deactivated")
+
     # Encapsulation of the logic to determine if an actor can manage (deactivate/reactivate) this account.
     def _require_may_manage(self, actor: Actor) -> None:
         if actor.user_id == self._id:

@@ -11,6 +11,7 @@ def require_aware(moment: datetime) -> None:
     if moment.tzinfo is None or moment.utcoffset() is None:
         raise InvalidValueError("timestamp", "must be timezone-aware")
 
+
 # Provides a reusable base class for domain aggregates and centralizes common aggregate behavior.
 class AggregateRoot:
     def __init__(self, version: int = 0) -> None:
