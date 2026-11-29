@@ -10,6 +10,7 @@ dependencies = [
     "fastapi==0.115.6",
     "pydantic==2.10.4",
     "pydantic-settings==2.7.0",
+    "pyyaml==6.0.2",
     "sqlalchemy[asyncio]==2.0.36",
     "uvicorn[standard]==0.34.0",
 ]
@@ -58,5 +59,5 @@ explicit_package_bases = true
 warn_unreachable = true
 
 [[tool.mypy.overrides]]
-module = ["testcontainers.*"]
+module = ["testcontainers.*", "yaml"]
 ignore_missing_imports = true
