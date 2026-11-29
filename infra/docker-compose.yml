@@ -1,5 +1,16 @@
 name: clinilink
 
+x-dev-tools: &dev-tools
+  image: clinilink/user-auth-dev-tools:dev
+  working_dir: /workspace/user-auth-service
+  volumes:
+    - ../user-auth-service:/workspace/user-auth-service
+  environment: &dev-tools-env
+    PYTHONPATH: /workspace/user-auth-service
+    MYPYPATH: /workspace/user-auth-service
+  networks:
+    - clinilink-net
+
 services:
   ms1-db:
     image: postgres:17.2-bookworm
@@ -24,8 +35,6 @@ services:
 
   rabbitmq:
     image: rabbitmq:4.0.5-management
-    # Fixed hostname: RabbitMQ names its data directory after the node, so the
-    # volume keeps working when the container is recreated.
     hostname: rabbitmq
     restart: unless-stopped
     environment:
@@ -51,8 +60,6 @@ services:
     image: axllent/mailpit:v1.21.8
     restart: unless-stopped
     environment:
-      # Dev SMTP: accepts any sender and credentials, no TLS. Messages are kept in
-      # memory only (intentionally ephemeral; they vanish when the container restarts).
       MP_SMTP_AUTH_ACCEPT_ANY: "1"
       MP_SMTP_AUTH_ALLOW_INSECURE: "1"
       MP_MAX_MESSAGES: "500"
@@ -68,20 +75,44 @@ services:
     networks:
       - clinilink-net
 
+  # ---- tools (profile "tools": never started by a plain `up`) ----
+
   dev-tools:
+    <<: *dev-tools
     profiles: ["tools"]
-    image: clinilink/user-auth-dev-tools:dev
     build:
       context: ..
-      dockerfile: user-auth-service/Dockerfile.dev
-    working_dir: /workspace/user-auth-service
+      dockerfile: user-auth-service/Dockerfile
+      target: dev-tools
+
+  migrate:
+    <<: *dev-tools
+    profiles: ["tools"]
+    environment:
+      <<: *dev-tools-env
+      MS1_DATABASE_URL: postgresql+asyncpg://${MS1_DB_USER}:${MS1_DB_PASSWORD}@ms1-db:5432/${MS1_DB_NAME}
+    depends_on:
+      ms1-db:
+        condition: service_healthy
+    command: ["alembic", "upgrade", "head"]
+
+  integration-tests:
+    <<: *dev-tools
+    profiles: ["tools"]
+    # DEV-ONLY: root + Docker socket so Testcontainers can start a sibling PostgreSQL.
+    # The socket gives root-equivalent control of your Docker. Never do this in CI/prod.
+    user: root
     volumes:
       - ../user-auth-service:/workspace/user-auth-service
+      - /var/run/docker.sock:/var/run/docker.sock
     environment:
-      PYTHONPATH: /workspace/user-auth-service
-      MYPYPATH: /workspace/user-auth-service
-    networks:
-      - clinilink-net
+      <<: *dev-tools-env
+      TESTCONTAINERS_HOST_OVERRIDE: host.docker.internal
+      # Uncomment if the Ryuk reaper container cannot start on your machine:
+      # TESTCONTAINERS_RYUK_DISABLED: "true"
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
+    command: ["pytest", "tests/integration", "-q"]
 
 volumes:
   ms1-db-data:
