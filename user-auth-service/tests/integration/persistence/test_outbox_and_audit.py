@@ -113,15 +113,19 @@ async def test_audit_entries_are_appended(new_uow: NewUow, engine: AsyncEngine) 
 
     async with engine.connect() as connection:
         row = (
-            await connection.execute(
-                sa.text(
-                    "SELECT action, target_type, target_id, correlation_id, "
-                    "details ->> 'new_role' AS new_role "
-                    "FROM admin_audit_log WHERE actor_id = :actor"
-                ),
-                {"actor": actor_id},
+            (
+                await connection.execute(
+                    sa.text(
+                        "SELECT action, target_type, target_id, correlation_id, "
+                        "details ->> 'new_role' AS new_role "
+                        "FROM admin_audit_log WHERE actor_id = :actor"
+                    ),
+                    {"actor": actor_id},
+                )
             )
-        ).mappings().one()
+            .mappings()
+            .one()
+        )
     assert row["action"] == "user.role_changed"
     assert row["target_type"] == "user"
     assert row["target_id"] == target_id

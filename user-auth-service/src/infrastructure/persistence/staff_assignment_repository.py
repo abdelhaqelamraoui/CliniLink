@@ -60,7 +60,9 @@ class SqlAlchemyStaffAssignmentRepository:
             if "fk_staff_assignment_sets_user_id" in message:
                 raise UserNotFoundError("the staff user does not exist") from error
             if "staff_assignment_sets_pkey" in message:
-                raise VersionConflictError("the assignments were created concurrently; retry") from error
+                raise VersionConflictError(
+                    "the assignments were created concurrently; retry"
+                ) from error
             raise
         assignment.mark_persisted()
 
@@ -90,7 +92,9 @@ class SqlAlchemyStaffAssignmentRepository:
                 AssignmentTarget(TargetKind(kind), target_id)
             )
         return [
-            StaffAssignment(staff_user_id=staff_user_id, targets=found, version=versions[staff_user_id])
+            StaffAssignment(
+                staff_user_id=staff_user_id, targets=found, version=versions[staff_user_id]
+            )
             for staff_user_id, found in targets.items()
         ]
 
@@ -102,7 +106,9 @@ class SqlAlchemyStaffAssignmentRepository:
                 StaffAssignmentModel.staff_user_id == staff_user_id
             )
         )
-        return frozenset(AssignmentTarget(TargetKind(kind), target_id) for kind, target_id in result.all())
+        return frozenset(
+            AssignmentTarget(TargetKind(kind), target_id) for kind, target_id in result.all()
+        )
 
     async def _sync_targets(self, assignment: StaffAssignment, now: datetime) -> None:
         existing = await self._load_targets(assignment.staff_user_id)

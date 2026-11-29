@@ -250,7 +250,9 @@ async def test_search_by_text(new_uow: NewUow) -> None:
     async with new_uow() as uow:
         by_first_name = await uow.users.search(text="ali", role=None, status=None, page=1, limit=20)
         by_email = await uow.users.search(text="BOB@", role=None, status=None, page=1, limit=20)
-        by_last_name = await uow.users.search(text="petit", role=None, status=None, page=1, limit=20)
+        by_last_name = await uow.users.search(
+            text="petit", role=None, status=None, page=1, limit=20
+        )
     assert [item.email.value for item in by_first_name.items] == ["alice@example.com"]
     assert [item.email.value for item in by_email.items] == ["bob@example.com"]
     assert [item.email.value for item in by_last_name.items] == ["carol@example.com"]
