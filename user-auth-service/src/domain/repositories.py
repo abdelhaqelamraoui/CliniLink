@@ -1,0 +1,52 @@
+from __future__ import annotations
+
+from dataclasses import dataclass
+from typing import Protocol
+from uuid import UUID
+
+from src.domain.staff_assignment import StaffAssignment
+from src.domain.user_account import UserAccount
+from src.domain.value_objects import AccountStatus, Email, RoleName
+
+
+@dataclass(frozen=True, slots=True)
+class UserPage:
+    items: tuple[UserAccount, ...]
+    total: int
+
+
+class UserAccountRepository(Protocol):
+    async def get(self, user_id: UUID) -> UserAccount | None: ...
+
+    async def get_by_email(self, email: Email) -> UserAccount | None: ...
+
+    async def save(self, account: UserAccount) -> None:
+        """Insert a new account (persisted_version == 0) or update with optimistic locking.
+
+        Raises EmailAlreadyRegistered, ProfileAlreadyExists or VersionConflict.
+        """
+        ...
+
+    async def search(
+        self,
+        *,
+        text: str | None,
+        role: RoleName | None,
+        status: AccountStatus | None,
+        page: int,
+        limit: int,
+    ) -> UserPage: ...
+
+
+class StaffAssignmentRepository(Protocol):
+    async def get(self, staff_user_id: UUID) -> StaffAssignment:
+        """Always returns an aggregate; an empty one (version 0) when nothing is stored."""
+        ...
+
+    async def save(self, assignment: StaffAssignment) -> None:
+        """Raises VersionConflict on concurrent change, UserNotFound if the staff user is unknown."""
+        ...
+
+    async def list_all(self) -> list[StaffAssignment]:
+        """Every staff user that currently has at least one target (bootstrap snapshot)."""
+        ...
