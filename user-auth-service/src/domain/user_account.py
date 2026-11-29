@@ -307,7 +307,7 @@ class UserAccount(AggregateRoot):
         if self._status is AccountStatus.DEACTIVATED:
             raise AccountDeactivatedError("the account is deactivated")
 
-    # Encapsulation of the logic to determine if an actor can manage (deactivate/reactivate) this account.
+    # Determine whether an actor can manage (deactivate/reactivate) this account.
     def _require_may_manage(self, actor: Actor) -> None:
         if actor.user_id == self._id:
             raise ForbiddenOperationError("an account cannot deactivate or reactivate itself")
