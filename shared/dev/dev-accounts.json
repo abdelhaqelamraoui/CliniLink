@@ -1,0 +1,49 @@
+{
+  "version": 1,
+  "_comment": "DEV-ONLY seed data for `seed-dev`. Fixed UUIDs: phase 3 puts the SAME ids in the Keycloak realm (UserId = Keycloak sub). No passwords here: MS1 never handles them.",
+  "accounts": [
+    {
+      "key": "patient",
+      "id": "00000000-0000-4000-8000-000000000001",
+      "email": "patient@clinilink.test",
+      "first_name": "Pauline",
+      "last_name": "Martin",
+      "role": "PATIENT"
+    },
+    {
+      "key": "doctor",
+      "id": "00000000-0000-4000-8000-000000000002",
+      "email": "doctor@clinilink.test",
+      "first_name": "Daniel",
+      "last_name": "Lefevre",
+      "role": "DOCTOR"
+    },
+    {
+      "key": "staff",
+      "id": "00000000-0000-4000-8000-000000000003",
+      "email": "staff@clinilink.test",
+      "first_name": "Sophie",
+      "last_name": "Bernard",
+      "role": "STAFF"
+    },
+    {
+      "key": "admin",
+      "id": "00000000-0000-4000-8000-000000000004",
+      "email": "admin@clinilink.test",
+      "first_name": "Adam",
+      "last_name": "Haddad",
+      "role": "ADMIN"
+    },
+    {
+      "key": "superadmin",
+      "id": "00000000-0000-4000-8000-000000000005",
+      "email": "superadmin@clinilink.test",
+      "first_name": "Sara",
+      "last_name": "Khoury",
+      "role": "SUPER_ADMIN"
+    }
+  ],
+  "staff_assignments": [
+    { "staff": "staff", "doctor": "doctor" }
+  ]
+}

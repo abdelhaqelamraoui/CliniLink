@@ -1,0 +1,60 @@
+# CliniLink MS1 - static role-to-permission policy (versioned, deny by default).
+#
+# Source of truth for the `roles`, `permissions` and `role_permissions` tables.
+# Applied with:  docker compose -f infra/docker-compose.yml run --rm ms1-cli sync-policy
+#
+# Permission codes: resource:action or resource:action:scope (lowercase).
+# Rules that depend on WHICH role is being granted or managed (an Admin may only
+# assign DOCTOR/STAFF and may not manage ADMIN/SUPER_ADMIN accounts) live in the
+# domain (src/domain/policies.py), not here.
+#
+# Notes:
+#   user:deactivate covers deactivation AND reactivation.
+#   staff:assign covers reading and replacing staff assignments.
+version: 1
+
+roles:
+  PATIENT:
+    description: Patient - self-registered user who books and manages own appointments
+    permissions:
+      - profile:read:self
+      - profile:update:self
+
+  DOCTOR:
+    description: Doctor - manages own schedule, prices and medical reports
+    permissions:
+      - profile:read:self
+      - profile:update:self
+
+  STAFF:
+    description: Staff - manages appointments for assigned doctors and facilities
+    permissions:
+      - profile:read:self
+      - profile:update:self
+
+  ADMIN:
+    description: Administrator - manages doctor and staff accounts within delegated limits
+    permissions:
+      - profile:read:self
+      - profile:update:self
+      - user:read:any
+      - user:create:privileged
+      - user:deactivate
+      - role:assign
+      - staff:assign
+      - dlq:inspect
+      - dlq:replay
+
+  SUPER_ADMIN:
+    description: Super administrator - manages every account, role and system resource
+    permissions:
+      - profile:read:self
+      - profile:update:self
+      - user:read:any
+      - user:create:privileged
+      - user:deactivate
+      - role:assign
+      - staff:assign
+      - audit:read
+      - dlq:inspect
+      - dlq:replay
