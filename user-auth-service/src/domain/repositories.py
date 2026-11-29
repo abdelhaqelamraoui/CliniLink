@@ -1,9 +1,11 @@
 from __future__ import annotations
 
+from collections.abc import Sequence
 from dataclasses import dataclass
 from typing import Protocol
 from uuid import UUID
 
+from src.domain.role import Role
 from src.domain.staff_assignment import StaffAssignment
 from src.domain.user_account import UserAccount
 from src.domain.value_objects import AccountStatus, Email, RoleName
@@ -49,4 +51,12 @@ class StaffAssignmentRepository(Protocol):
 
     async def list_all(self) -> list[StaffAssignment]:
         """Every staff user that currently has at least one target (bootstrap snapshot)."""
+        ...
+
+
+class RoleRepository(Protocol):
+    async def list_all(self) -> list[Role]: ...
+
+    async def replace_all(self, roles: Sequence[Role]) -> None:
+        """Make the stored roles, permissions and links equal to ``roles`` (idempotent)."""
         ...

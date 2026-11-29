@@ -1,3 +1,5 @@
+"""Application-layer ports: unit of work, outbox writer, audit log."""
+
 from __future__ import annotations
 
 from collections.abc import Mapping, Sequence
@@ -8,7 +10,11 @@ from typing import Any, Protocol, Self
 from uuid import UUID
 
 from src.domain.events import DomainEvent
-from src.domain.repositories import StaffAssignmentRepository, UserAccountRepository
+from src.domain.repositories import (
+    RoleRepository,
+    StaffAssignmentRepository,
+    UserAccountRepository,
+)
 
 
 @dataclass(frozen=True, slots=True)
@@ -42,6 +48,9 @@ class UnitOfWork(Protocol):
 
     @property
     def staff_assignments(self) -> StaffAssignmentRepository: ...
+
+    @property
+    def roles(self) -> RoleRepository: ...
 
     @property
     def outbox(self) -> OutboxWriter: ...

@@ -1,3 +1,5 @@
+"""SQLAlchemy unit of work: one session, one transaction, shared by all repositories."""
+
 from __future__ import annotations
 
 from types import TracebackType
@@ -6,9 +8,14 @@ from typing import Self
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
 from src.application.ports import AuditLog, OutboxWriter
-from src.domain.repositories import StaffAssignmentRepository, UserAccountRepository
+from src.domain.repositories import (
+    RoleRepository,
+    StaffAssignmentRepository,
+    UserAccountRepository,
+)
 from src.infrastructure.persistence.audit import SqlAlchemyAuditLog
 from src.infrastructure.persistence.outbox import SqlAlchemyOutboxWriter
+from src.infrastructure.persistence.role_repository import SqlAlchemyRoleRepository
 from src.infrastructure.persistence.staff_assignment_repository import (
     SqlAlchemyStaffAssignmentRepository,
 )
@@ -23,6 +30,7 @@ class SqlAlchemyUnitOfWork:
         self._session: AsyncSession | None = None
         self._users: UserAccountRepository | None = None
         self._staff_assignments: StaffAssignmentRepository | None = None
+        self._roles: RoleRepository | None = None
         self._outbox: OutboxWriter | None = None
         self._audit: AuditLog | None = None
 
@@ -31,6 +39,7 @@ class SqlAlchemyUnitOfWork:
         self._session = session
         self._users = SqlAlchemyUserAccountRepository(session)
         self._staff_assignments = SqlAlchemyStaffAssignmentRepository(session)
+        self._roles = SqlAlchemyRoleRepository(session)
         self._outbox = SqlAlchemyOutboxWriter(session)
         self._audit = SqlAlchemyAuditLog(session)
         return self
@@ -49,6 +58,7 @@ class SqlAlchemyUnitOfWork:
             self._session = None
             self._users = None
             self._staff_assignments = None
+            self._roles = None
             self._outbox = None
             self._audit = None
 
@@ -63,6 +73,12 @@ class SqlAlchemyUnitOfWork:
         if self._staff_assignments is None:
             raise RuntimeError(_NOT_ENTERED)
         return self._staff_assignments
+
+    @property
+    def roles(self) -> RoleRepository:
+        if self._roles is None:
+            raise RuntimeError(_NOT_ENTERED)
+        return self._roles
 
     @property
     def outbox(self) -> OutboxWriter:
