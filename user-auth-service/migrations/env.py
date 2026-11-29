@@ -1,4 +1,4 @@
-"""Alembic environment (async engine). 
+"""Alembic environment (async engine).
 The URL comes from MS1_DATABASE_URL."""
 
 from __future__ import annotations

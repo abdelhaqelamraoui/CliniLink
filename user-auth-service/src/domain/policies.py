@@ -1,4 +1,3 @@
-
 from __future__ import annotations
 
 from collections.abc import Mapping
@@ -20,9 +19,7 @@ _ASSIGNABLE_BY: Mapping[RoleName, frozenset[RoleName]] = MappingProxyType(
 # Define which roles can manage other accounts.
 _MANAGEABLE_BY: Mapping[RoleName, frozenset[RoleName]] = MappingProxyType(
     {
-        RoleName.ADMIN: frozenset[RoleName](
-            {RoleName.PATIENT, RoleName.DOCTOR, RoleName.STAFF}
-        ),
+        RoleName.ADMIN: frozenset[RoleName]({RoleName.PATIENT, RoleName.DOCTOR, RoleName.STAFF}),
         RoleName.SUPER_ADMIN: _ALL_ROLES,
     }
 )
