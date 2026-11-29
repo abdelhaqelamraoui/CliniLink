@@ -17,7 +17,7 @@ from src.application.seeding import (
     bootstrap_super_admin,
     seed_dev_accounts,
 )
-from src.domain.errors import EmailAlreadyRegistered, ProfileAlreadyExists
+from src.domain.errors import EmailAlreadyRegisteredError, ProfileAlreadyExistsError
 from src.domain.value_objects import Email, FullName, RoleName
 from src.infrastructure.seed_data import load_dev_accounts
 from tests.integration.persistence.helpers import NOW, new_account
@@ -159,7 +159,7 @@ async def test_bootstrap_reports_a_taken_email(new_uow: NewUow) -> None:
     async with new_uow() as uow:
         await uow.users.save(new_account(email="owner@example.com"))
         await uow.commit()
-    with pytest.raises(EmailAlreadyRegistered):
+    with pytest.raises(EmailAlreadyRegisteredError):
         await bootstrap_super_admin(
             new_uow,
             user_id=SUB,
@@ -173,7 +173,7 @@ async def test_bootstrap_reports_an_existing_sub(new_uow: NewUow) -> None:
     async with new_uow() as uow:
         await uow.users.save(new_account(email="someone@example.com", user_id=SUB))
         await uow.commit()
-    with pytest.raises(ProfileAlreadyExists):
+    with pytest.raises(ProfileAlreadyExistsError):
         await bootstrap_super_admin(
             new_uow,
             user_id=SUB,

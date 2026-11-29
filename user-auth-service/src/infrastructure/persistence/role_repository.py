@@ -54,7 +54,9 @@ class SqlAlchemyRoleRepository:
                 .on_conflict_do_nothing()
             )
         # Permissions that left the policy disappear (their links cascade).
-        await self._session.execute(delete(PermissionModel).where(PermissionModel.code.not_in(codes)))
+        await self._session.execute(
+            delete(PermissionModel).where(PermissionModel.code.not_in(codes))
+        )
 
         await self._session.execute(delete(RolePermissionModel))
         links = [

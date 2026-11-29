@@ -4,7 +4,7 @@ import copy
 import json
 from collections.abc import Callable
 from pathlib import Path
-from typing import Any
+from typing import Any, cast
 from uuid import UUID
 
 import pytest
@@ -92,7 +92,7 @@ def valid_policy() -> dict[str, Any]:
 
 
 def dump(document: Any) -> str:
-    return yaml.safe_dump(document)
+    return cast(str, yaml.safe_dump(document))
 
 
 def mutate(change: Callable[[dict[str, Any]], None]) -> str:
@@ -160,7 +160,9 @@ def mutate_dev(change: Callable[[dict[str, Any]], None]) -> str:
         mutate_dev(lambda d: d["accounts"][1].update(id=d["accounts"][0]["id"])),
         mutate_dev(lambda d: d["accounts"][1].update(key=d["accounts"][0]["key"])),
         mutate_dev(lambda d: d.update(staff_assignments=[{"staff": "ghost", "doctor": "doctor"}])),
-        mutate_dev(lambda d: d.update(staff_assignments=[{"staff": "patient", "doctor": "doctor"}])),
+        mutate_dev(
+            lambda d: d.update(staff_assignments=[{"staff": "patient", "doctor": "doctor"}])
+        ),
         mutate_dev(lambda d: d.update(staff_assignments=[{"staff": "staff"}])),
     ],
 )

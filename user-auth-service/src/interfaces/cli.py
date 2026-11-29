@@ -28,7 +28,7 @@ from src.application.seeding import (
     seed_dev_accounts,
     sync_role_policy,
 )
-from src.domain.errors import DomainError, InvalidValue
+from src.domain.errors import DomainError, InvalidValueError
 from src.domain.value_objects import Email, FullName
 from src.infrastructure.persistence.database import create_engine, create_session_factory
 from src.infrastructure.persistence.unit_of_work import SqlAlchemyUnitOfWork
@@ -114,7 +114,7 @@ def main(argv: Sequence[str] | None = None) -> int:
     args = _build_parser().parse_args(argv)
     try:
         return asyncio.run(_run(args))
-    except (SeedDataError, CliError, InvalidValue) as error:
+    except (SeedDataError, CliError, InvalidValueError) as error:
         print(f"error: {error}", file=sys.stderr)
         return EXIT_FAILURE
     except SeedRefused as error:

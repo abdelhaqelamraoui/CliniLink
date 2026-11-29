@@ -104,7 +104,9 @@ def parse_dev_accounts(text: str) -> DevSeedData:
     except json.JSONDecodeError as error:
         raise SeedDataError("the dev accounts file is not valid JSON") from error
     if not isinstance(document, dict) or document.get("version") != _DEV_ACCOUNTS_VERSION:
-        raise SeedDataError(f"dev accounts: expected an object with version {_DEV_ACCOUNTS_VERSION}")
+        raise SeedDataError(
+            f"dev accounts: expected an object with version {_DEV_ACCOUNTS_VERSION}"
+        )
 
     raw_accounts = document.get("accounts")
     if not isinstance(raw_accounts, list) or not raw_accounts:
