@@ -3,7 +3,7 @@
 # Targets: dev-tools (tests, ruff, mypy, alembic) and runtime (production-style service image).
 ARG PYTHON_IMAGE=python:3.12.8-slim-bookworm
 
-# ---------------------------------------------------------------- base (uv available)
+# base (uv available)
 FROM ${PYTHON_IMAGE} AS base
 ENV PYTHONDONTWRITEBYTECODE=1 \
     PYTHONUNBUFFERED=1 \
@@ -23,7 +23,7 @@ RUN uv sync --frozen --no-install-project --no-dev
 FROM base AS deps-dev
 RUN uv sync --frozen --no-install-project
 
-#  dev-tools
+# dev-tools
 FROM base AS dev-tools
 ENV PATH="/opt/venv/bin:${PATH}"
 COPY --from=deps-dev /opt/venv /opt/venv
@@ -38,13 +38,15 @@ RUN test -n "${APP_MODULE}" || (echo "build-arg APP_MODULE is required, e.g. pac
 ENV PYTHONDONTWRITEBYTECODE=1 \
     PYTHONUNBUFFERED=1 \
     PATH="/opt/venv/bin:${PATH}" \
-    APP_MODULE=${APP_MODULE}
+    APP_MODULE=${APP_MODULE} \
+    POLICY_FILE=/app/policy/role-permissions.yaml
 COPY --from=deps-runtime /opt/venv /opt/venv
 RUN useradd --create-home --uid 10001 app
 WORKDIR /app
 COPY --chown=app:app user-auth-service/src ./src
 COPY --chown=app:app user-auth-service/migrations ./migrations
 COPY --chown=app:app user-auth-service/alembic.ini ./alembic.ini
+COPY --chown=app:app shared/policy ./policy
 USER app
 EXPOSE 8000
 CMD ["sh", "-c", "exec uvicorn ${APP_MODULE} --host 0.0.0.0 --port 8000"]
