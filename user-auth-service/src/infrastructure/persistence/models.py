@@ -1,8 +1,3 @@
-"""SQLAlchemy 2.0 table definitions (infrastructure only; the domain never imports this).
-
-All constraints carry explicit names so migrations and models stay identical.
-"""
-
 from __future__ import annotations
 
 import uuid

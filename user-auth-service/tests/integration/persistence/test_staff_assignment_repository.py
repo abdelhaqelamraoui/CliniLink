@@ -6,7 +6,7 @@ from uuid import uuid4
 import pytest
 
 from src.application.ports import UnitOfWork
-from src.domain.errors import UserNotFound, VersionConflict
+from src.domain.errors import UserNotFoundError, VersionConflictError
 from src.domain.user_account import UserAccount
 from src.domain.value_objects import AssignmentTarget, RoleName, TargetKind
 from tests.integration.persistence.helpers import LATER, SUPER_ADMIN, new_account
@@ -97,13 +97,13 @@ async def test_concurrent_changes_raise_version_conflict(new_uow: NewUow) -> Non
         await first.commit()
 
         copy_b.replace_targets([FAC_A], actor=SUPER_ADMIN, staff=staff, now=LATER)
-        with pytest.raises(VersionConflict):
+        with pytest.raises(VersionConflictError):
             await second.staff_assignments.save(copy_b)
 
 
 async def test_first_assignments_for_an_unknown_staff_user_are_rejected(new_uow: NewUow) -> None:
     ghost = new_account(email="ghost@example.com", role=RoleName.STAFF)  # never saved
-    with pytest.raises(UserNotFound):
+    with pytest.raises(UserNotFoundError):
         async with new_uow() as uow:
             assignment = await uow.staff_assignments.get(ghost.id)
             assignment.replace_targets([DOC_A], actor=SUPER_ADMIN, staff=ghost, now=LATER)

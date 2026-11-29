@@ -8,10 +8,10 @@ import pytest
 
 from src.application.ports import UnitOfWork
 from src.domain.errors import (
-    EmailAlreadyRegistered,
-    InvalidValue,
-    ProfileAlreadyExists,
-    VersionConflict,
+    EmailAlreadyRegisteredError,
+    InvalidValueError,
+    ProfileAlreadyExistsError,
+    VersionConflictError,
 )
 from src.domain.value_objects import (
     AccountStatus,
@@ -83,7 +83,7 @@ async def test_duplicate_email_is_translated(new_uow: NewUow) -> None:
     async with new_uow() as uow:
         await uow.users.save(new_account(email="alice@example.com"))
         await uow.commit()
-    with pytest.raises(EmailAlreadyRegistered):
+    with pytest.raises(EmailAlreadyRegisteredError):
         async with new_uow() as uow:
             await uow.users.save(new_account(email="alice@example.com"))
 
@@ -93,7 +93,7 @@ async def test_duplicate_user_id_is_translated(new_uow: NewUow) -> None:
     async with new_uow() as uow:
         await uow.users.save(first)
         await uow.commit()
-    with pytest.raises(ProfileAlreadyExists):
+    with pytest.raises(ProfileAlreadyExistsError):
         async with new_uow() as uow:
             await uow.users.save(new_account(email="other@example.com", user_id=first.id))
 
@@ -159,7 +159,7 @@ async def test_concurrent_modification_raises_version_conflict(new_uow: NewUow) 
         copy_b.update_profile(
             full_name=FullName("Alice", "Durand"), phone=None, date_of_birth=None, now=LATER
         )
-        with pytest.raises(VersionConflict):
+        with pytest.raises(VersionConflictError):
             await second.users.save(copy_b)
 
 
@@ -292,5 +292,5 @@ async def test_search_pagination(new_uow: NewUow) -> None:
 @pytest.mark.parametrize(("page", "limit"), [(0, 20), (1, 0), (1, 101), (-1, 20)])
 async def test_search_rejects_invalid_pagination(new_uow: NewUow, page: int, limit: int) -> None:
     async with new_uow() as uow:
-        with pytest.raises(InvalidValue):
+        with pytest.raises(InvalidValueError):
             await uow.users.search(text=None, role=None, status=None, page=page, limit=limit)

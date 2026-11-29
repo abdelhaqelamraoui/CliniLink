@@ -7,7 +7,7 @@ from sqlalchemy import delete, insert, select, update
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from src.domain.errors import UserNotFound, VersionConflict
+from src.domain.errors import UserNotFoundError, VersionConflictError
 from src.domain.staff_assignment import StaffAssignment
 from src.domain.value_objects import AssignmentTarget, TargetKind
 from src.infrastructure.persistence.models import StaffAssignmentModel, StaffAssignmentSetModel
@@ -52,15 +52,15 @@ class SqlAlchemyStaffAssignmentRepository:
                     .execution_options(synchronize_session=False)
                 )
                 if result.rowcount == 0:
-                    raise VersionConflict("the assignments were modified concurrently; retry")
+                    raise VersionConflictError("the assignments were modified concurrently; retry")
             await self._sync_targets(assignment, now)
             await self._session.flush()
         except IntegrityError as error:
             message = str(error.orig)
             if "fk_staff_assignment_sets_user_id" in message:
-                raise UserNotFound("the staff user does not exist") from error
+                raise UserNotFoundError("the staff user does not exist") from error
             if "staff_assignment_sets_pkey" in message:
-                raise VersionConflict("the assignments were created concurrently; retry") from error
+                raise VersionConflictError("the assignments were created concurrently; retry") from error
             raise
         assignment.mark_persisted()
 
