@@ -11,7 +11,7 @@ from uuid import UUID
 import yaml
 
 from src.application.seeding import DevAccountSpec, DevSeedData
-from src.domain.errors import InvalidValue
+from src.domain.errors import InvalidValueError
 from src.domain.role import Role
 from src.domain.value_objects import Email, FullName, Permission, RoleName
 
@@ -83,7 +83,7 @@ def _parse_role(role_name: RoleName, entry: Any) -> Role:
     try:
         permissions = frozenset(Permission(code) for code in codes)
         return Role(name=role_name, description=description.strip(), permissions=permissions)
-    except InvalidValue as error:
+    except InvalidValueError as error:
         raise SeedDataError(f"{label}: {error.message}") from error
 
 
@@ -150,5 +150,5 @@ def _parse_account(entry: Any) -> DevAccountSpec:
             full_name=FullName(str(entry["first_name"]), str(entry["last_name"])),
             role=RoleName.parse(str(entry["role"])),
         )
-    except (ValueError, InvalidValue) as error:
+    except (ValueError, InvalidValueError) as error:
         raise SeedDataError(f"dev accounts: invalid account '{entry.get('key')}'") from error
