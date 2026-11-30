@@ -1,0 +1,15 @@
+{
+  "realm": "clinilink",
+  "enabled": true,
+  "displayName": "CliniLink (phase 3a placeholder, replaced in phase 3b)",
+  "sslRequired": "external",
+  "smtpServer": {
+    "host": "mailpit",
+    "port": "1025",
+    "from": "no-reply@clinilink.test",
+    "fromDisplayName": "CliniLink",
+    "auth": "false",
+    "ssl": "false",
+    "starttls": "false"
+  }
+}
