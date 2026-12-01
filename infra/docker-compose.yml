@@ -272,16 +272,19 @@ services:
   integration-tests:
     <<: *dev-tools
     profiles: ["tools"]
-    # DEV-ONLY: root + Docker socket so Testcontainers can start a sibling PostgreSQL.
-    # The socket gives root-equivalent control of your Docker. Never do this in CI/prod.
+    # DEV-ONLY: root + Docker socket so Testcontainers can start sibling containers
+    # (PostgreSQL, Keycloak). The socket gives root-equivalent control of your Docker.
+    # Never do this in CI/prod.
     user: root
     volumes:
       - ../user-auth-service:/workspace/user-auth-service
       - ../shared:/workspace/shared:ro
+      - ../infra/keycloak:/workspace/infra/keycloak:ro
       - /var/run/docker.sock:/var/run/docker.sock
     environment:
       <<: *dev-tools-env
       TESTCONTAINERS_HOST_OVERRIDE: host.docker.internal
+      KEYCLOAK_REALM_FILE: /workspace/infra/keycloak/clinilink-realm.json
       # Uncomment if the Ryuk reaper container cannot start on your machine:
       # TESTCONTAINERS_RYUK_DISABLED: "true"
     extra_hosts:
