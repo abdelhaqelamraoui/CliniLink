@@ -50,3 +50,8 @@ class AccountDeactivatedError(DomainError):
 
 class VersionConflictError(DomainError):
     code = "VERSION_CONFLICT"
+
+class IdentityProviderUnavailableError(DomainError):
+    """Keycloak is unreachable, rejected our credentials, or answered unexpectedly (HTTP 503)."""
+
+    code = "IDENTITY_PROVIDER_UNAVAILABLE"
