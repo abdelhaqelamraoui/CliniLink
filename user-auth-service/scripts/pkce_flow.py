@@ -1,11 +1,11 @@
+
 """Manual Authorization Code + PKCE (S256) flow against the clinilink realm.
 
   docker compose -f infra/docker-compose.yml run --rm dev-tools python scripts/pkce_flow.py
 
 The script prints a login URL. Open it in your browser, sign in, and paste back the full URL
-the browser ends on (http://localhost:5173/callback?code=...; the page itself will not load,
-that is expected). The script then exchanges the code, and checks code reuse and
-refresh-token rotation.
+the browser ends on. The script exchanges the code, validates the tokens, tests refresh-token
+rotation, and finally checks authorization-code and refresh-token reuse.
 """
 
 from __future__ import annotations
@@ -33,7 +33,10 @@ failures = 0
 def report(ok: bool, label: str, detail: object = "") -> None:
     global failures
     failures += 0 if ok else 1
-    print(f"{'PASS' if ok else 'FAIL'}  {label}" + ("" if ok or not detail else f"   ({detail})"))
+    print(
+        f"{'PASS' if ok else 'FAIL'}  {label}"
+        + ("" if ok or not detail else f"   ({detail})")
+    )
 
 
 def b64url(raw: bytes) -> str:
@@ -65,6 +68,7 @@ def main() -> int:
     verifier = b64url(secrets.token_bytes(48))
     challenge = b64url(hashlib.sha256(verifier.encode()).digest())
     state, nonce = secrets.token_urlsafe(16), secrets.token_urlsafe(16)
+
     url = f"{PUBLIC}{REALM_PATH}/auth?" + urllib.parse.urlencode(
         {
             "response_type": "code",
@@ -77,6 +81,7 @@ def main() -> int:
             "code_challenge_method": "S256",
         }
     )
+
     print("1) Open this URL in your browser and sign in (e.g. patient@clinilink.test):\n")
     print(url, "\n")
     redirected = input("2) Paste the full URL the browser ended on, then press Enter:\n> ").strip()
@@ -84,6 +89,7 @@ def main() -> int:
     query = urllib.parse.parse_qs(urllib.parse.urlparse(redirected).query)
     report("error" not in query, "no error parameter in the redirect", query.get("error"))
     report(query.get("state") == [state], "state matches")
+
     code = (query.get("code") or [""])[0]
     report(bool(code), "authorization code present")
     if not code:
@@ -96,28 +102,112 @@ def main() -> int:
         "redirect_uri": REDIRECT_URI,
         "code_verifier": verifier,
     }
+
     status, tokens = post_token(exchange)
     report(status == 200, "code + code_verifier exchanged for tokens", status)
+
     if status != 200:
+        print(f"      Keycloak error: {tokens.get('error', 'unknown')}")
+        print(f"      Description: {tokens.get('error_description', 'No description returned')}")
         return 1
+
     access = claims(tokens["access_token"])
-    print(f"      access token expires_in={tokens['expires_in']}s, refresh_expires_in={tokens.get('refresh_expires_in')}s")
-    report(access.get("iss") == f"{PUBLIC}/realms/clinilink", "iss is the public issuer", access.get("iss"))
-    report("clinilink-api" in ([access["aud"]] if isinstance(access["aud"], str) else access["aud"]), "aud contains clinilink-api")
-    report(bool(access.get("realm_access", {}).get("roles")), "realm_access.roles present", access.get("realm_access"))
-    print(f"      sub={access.get('sub')} email={access.get('email')} roles={access.get('realm_access', {}).get('roles')}")
-    report(claims(tokens["id_token"]).get("nonce") == nonce, "id_token nonce matches")
 
-    status, body = post_token(exchange)
-    report(status == 400 and body.get("error") == "invalid_grant", "authorization code cannot be reused", (status, body.get("error")))
+    print(
+        f"      access token expires_in={tokens['expires_in']}s, "
+        f"refresh_expires_in={tokens.get('refresh_expires_in')}s"
+    )
 
+    report(
+        access.get("iss") == f"{PUBLIC}/realms/clinilink",
+        "iss is the public issuer",
+        access.get("iss"),
+    )
+
+    audience = access.get("aud", [])
+    audience = [audience] if isinstance(audience, str) else audience
+    report("clinilink-api" in audience, "aud contains clinilink-api")
+
+    roles = access.get("realm_access", {}).get("roles", [])
+    report(bool(roles), "realm_access.roles present", roles)
+    print(
+        f"      sub={access.get('sub')} "
+        f"email={access.get('email')} roles={roles}"
+    )
+
+    report(
+        claims(tokens["id_token"]).get("nonce") == nonce,
+        "id_token nonce matches",
+    )
+
+    # IMPORTANT:
+    # Test refresh immediately after the initial exchange.
+    # Do not attempt authorization-code reuse before this operation.
     refresh_1 = tokens["refresh_token"]
-    status, rotated = post_token({"grant_type": "refresh_token", "client_id": CLIENT_ID, "refresh_token": refresh_1})
-    report(status == 200 and rotated.get("refresh_token") != refresh_1, "refresh token rotates on use", status)
-    status, body = post_token({"grant_type": "refresh_token", "client_id": CLIENT_ID, "refresh_token": refresh_1})
-    report(status == 400 and body.get("error") == "invalid_grant", "the OLD refresh token is rejected (reuse detection)", (status, body.get("error")))
 
-    print(f"\n{'ALL CHECKS PASSED' if failures == 0 else str(failures) + ' CHECK(S) FAILED'}")
+    refresh_claims = claims(refresh_1)
+    print("      Refresh token claims:")
+    for key in ("iss", "aud", "azp", "typ", "session_state", "client_id"):
+        if key in refresh_claims:
+            print(f"        {key}={refresh_claims[key]}")
+
+    status, rotated = post_token(
+        {
+            "grant_type": "refresh_token",
+            "client_id": CLIENT_ID,
+            "refresh_token": refresh_1,
+        }
+    )
+
+    if status != 200:
+        print(f"      Refresh error: {rotated.get('error', 'unknown')}")
+        print(
+            f"      Description: "
+            f"{rotated.get('error_description', 'No description returned')}"
+        )
+
+    rotation_ok = (
+        status == 200
+        and bool(rotated.get("refresh_token"))
+        and rotated.get("refresh_token") != refresh_1
+    )
+
+    report(
+        rotation_ok,
+        "refresh token rotates on use",
+        status,
+    )
+
+    # Test reuse of the original refresh token only after rotation.
+    # With refresh-token revocation enabled and max reuse = 0,
+    # this old-token attempt must be rejected.
+    status, body = post_token(
+        {
+            "grant_type": "refresh_token",
+            "client_id": CLIENT_ID,
+            "refresh_token": refresh_1,
+        }
+    )
+
+    report(
+        status == 400 and body.get("error") == "invalid_grant",
+        "the OLD refresh token is rejected (reuse detection)",
+        (status, body.get("error")),
+    )
+
+    # Test authorization-code reuse last, so it cannot interfere
+    # with the refresh-token rotation test.
+    status, body = post_token(exchange)
+
+    report(
+        status == 400 and body.get("error") == "invalid_grant",
+        "authorization code cannot be reused",
+        (status, body.get("error")),
+    )
+
+    print(
+        f"\n{'ALL CHECKS PASSED' if failures == 0 else str(failures) + ' CHECK(S) FAILED'}"
+    )
     return 0 if failures == 0 else 1
 
 
