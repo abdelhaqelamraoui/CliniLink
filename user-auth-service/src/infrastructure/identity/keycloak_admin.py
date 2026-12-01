@@ -19,10 +19,10 @@ from tenacity import AsyncRetrying, retry_if_exception, stop_after_attempt, wait
 
 from src.application.identity import IdentityUser
 from src.domain.errors import (
-    EmailAlreadyRegistered,
-    IdentityProviderUnavailable,
-    InvalidValue,
-    UserNotFound,
+    EmailAlreadyRegisteredError,
+    IdentityProviderUnavailableError,
+    InvalidValueError,
+    UserNotFoundError,
 )
 from src.domain.value_objects import Email, FullName, RoleName
 
@@ -106,9 +106,9 @@ class KeycloakAdminIdentityProvider:
             except ValueError as error:
                 raise self._unexpected(response, "read the id of the created user") from error
         if response.status_code == 409:
-            raise EmailAlreadyRegistered("an identity with this email already exists")
+            raise EmailAlreadyRegisteredError("an identity with this email already exists")
         if response.status_code == 400:
-            raise InvalidValue("identity", "the identity provider rejected the user data")
+            raise InvalidValueError("identity", "the identity provider rejected the user data")
         raise self._unexpected(response, "create a user")
 
     async def find_user_by_email(self, email: Email) -> IdentityUser | None:
@@ -140,7 +140,7 @@ class KeycloakAdminIdentityProvider:
     async def set_single_role(self, user_id: UUID, role: RoleName) -> None:
         role_response = await self._call("GET", f"/roles/{role.value}")
         if role_response.status_code == 404:
-            raise IdentityProviderUnavailable("the role is not provisioned in the identity provider")
+            raise IdentityProviderUnavailableError("the role is not provisioned in the identity provider")
         if role_response.status_code != 200:
             raise self._unexpected(role_response, "read a realm role")
         role_representation = role_response.json()
@@ -170,7 +170,7 @@ class KeycloakAdminIdentityProvider:
         representation["enabled"] = enabled
         updated = await self._call("PUT", f"/users/{user_id}", json=representation)
         if updated.status_code == 400:
-            raise InvalidValue("identity", "the identity provider rejected the user update")
+            raise InvalidValueError("identity", "the identity provider rejected the user update")
         self._require_user(updated, "update a user")
 
     async def logout_all_sessions(self, user_id: UUID) -> None:
@@ -192,10 +192,10 @@ class KeycloakAdminIdentityProvider:
             tolerate_server_error=True,
         )
         if response.status_code == 404:
-            raise UserNotFound("the identity does not exist")
+            raise UserNotFoundError("the identity does not exist")
         if response.status_code != 204:
             logger.warning("setup e-mail request answered HTTP %s", response.status_code)
-            raise IdentityProviderUnavailable("the account setup email could not be sent")
+            raise IdentityProviderUnavailableError("the account setup email could not be sent")
 
     async def delete_user(self, user_id: UUID) -> None:
         response = await self._call("DELETE", f"/users/{user_id}")
@@ -221,11 +221,11 @@ class KeycloakAdminIdentityProvider:
                 return await self._with_retry(
                     method, path, json, params, idempotent, timeout, tolerate_server_error
                 )
-        except IdentityProviderUnavailable:
+        except IdentityProviderUnavailableError:
             raise
         except Exception as error:
             if type(error).__module__.startswith("purgatory"):
-                raise IdentityProviderUnavailable(
+                raise IdentityProviderUnavailableError(
                     "the identity provider is temporarily unavailable (circuit open)"
                 ) from error
             raise
@@ -256,7 +256,7 @@ class KeycloakAdminIdentityProvider:
                         method, path, json, params, timeout, tolerate_server_error
                     )
         except _Transient as error:
-            raise IdentityProviderUnavailable(
+            raise IdentityProviderUnavailableError(
                 "the identity provider is temporarily unavailable"
             ) from error
         raise AssertionError("unreachable")
@@ -274,13 +274,13 @@ class KeycloakAdminIdentityProvider:
         if response.status_code == 401:
             response = await self._send(method, path, json, params, timeout, force_token=True)
         if response.status_code == 401:
-            raise IdentityProviderUnavailable("the identity provider rejected the adapter credentials")
+            raise IdentityProviderUnavailableError("the identity provider rejected the adapter credentials")
         if response.status_code in (502, 503):
             raise _Transient(f"HTTP {response.status_code}", not_processed=True)
         if response.status_code == 504:
             raise _Transient("HTTP 504", not_processed=False)
         if response.status_code >= 500 and not tolerate_server_error:
-            raise IdentityProviderUnavailable("the identity provider failed to process the request")
+            raise IdentityProviderUnavailableError("the identity provider failed to process the request")
         return response
 
     async def _send(
@@ -330,7 +330,7 @@ class KeycloakAdminIdentityProvider:
                 raise _Transient(f"token endpoint HTTP {response.status_code}", not_processed=True)
             if response.status_code != 200:
                 logger.error("token request for the admin client answered HTTP %s", response.status_code)
-                raise IdentityProviderUnavailable("authentication to the identity provider failed")
+                raise IdentityProviderUnavailableError("authentication to the identity provider failed")
             body = response.json()
             self._token = str(body["access_token"])
             self._token_expires_at = (
@@ -351,21 +351,21 @@ class KeycloakAdminIdentityProvider:
 
     def _require_user(self, response: httpx.Response, action: str) -> None:
         if response.status_code == 404:
-            raise UserNotFound("the identity does not exist")
+            raise UserNotFoundError("the identity does not exist")
         if response.status_code not in (200, 204):
             raise self._unexpected(response, action)
 
     def _require_no_content(self, response: httpx.Response, action: str) -> None:
         if response.status_code == 404:
-            raise UserNotFound("the identity does not exist")
+            raise UserNotFoundError("the identity does not exist")
         if response.status_code != 204:
             raise self._unexpected(response, action)
 
     @staticmethod
-    def _unexpected(response: httpx.Response, action: str) -> IdentityProviderUnavailable:
+    def _unexpected(response: httpx.Response, action: str) -> IdentityProviderUnavailableError:
         logger.warning(
             "identity provider answered HTTP %s while trying to %s", response.status_code, action
         )
-        return IdentityProviderUnavailable(
+        return IdentityProviderUnavailableError(
             f"unexpected response from the identity provider while trying to {action}"
         )
