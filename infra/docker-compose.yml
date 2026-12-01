@@ -29,6 +29,9 @@ x-keycloak-env: &keycloak-env
   KC_HEALTH_ENABLED: "true"
   KC_METRICS_ENABLED: "true"
   KC_LOG_LEVEL: INFO
+  # Substituted into clinilink-realm.json at import time (${...} placeholders).
+  MS1_KC_ADMIN_CLIENT_SECRET: ${MS1_KC_ADMIN_CLIENT_SECRET:?set MS1_KC_ADMIN_CLIENT_SECRET in infra/.env}
+  KEYCLOAK_DEV_USER_PASSWORD: ${KEYCLOAK_DEV_USER_PASSWORD:?set KEYCLOAK_DEV_USER_PASSWORD in infra/.env}
 
 # The Keycloak image has neither curl nor Python: probe the management port with bash only.
 x-keycloak-healthcheck: &keycloak-healthcheck
@@ -247,6 +250,24 @@ services:
       ms1-db:
         condition: service_healthy
     entrypoint: ["python", "-m", "src.interfaces.cli"]
+
+  # Compares the LIVE Keycloak realm and real tokens with what clinilink-realm.json must produce.
+  kc-inspect:
+    <<: *dev-tools
+    profiles: ["tools"]
+    environment:
+      <<: *dev-tools-env
+      KEYCLOAK_URL: http://keycloak:8080
+      KEYCLOAK_PUBLIC_ISSUER: http://localhost:${KEYCLOAK_HTTP_PORT:-8080}/realms/clinilink
+      KEYCLOAK_ADMIN_USER: ${KEYCLOAK_ADMIN_USER:?set KEYCLOAK_ADMIN_USER in infra/.env}
+      KEYCLOAK_ADMIN_PASSWORD: ${KEYCLOAK_ADMIN_PASSWORD:?set KEYCLOAK_ADMIN_PASSWORD in infra/.env}
+      KEYCLOAK_DEV_USER_PASSWORD: ${KEYCLOAK_DEV_USER_PASSWORD:?set KEYCLOAK_DEV_USER_PASSWORD in infra/.env}
+      MS1_KC_ADMIN_CLIENT_SECRET: ${MS1_KC_ADMIN_CLIENT_SECRET:?set MS1_KC_ADMIN_CLIENT_SECRET in infra/.env}
+      DEV_ACCOUNTS_FILE: /workspace/shared/dev/dev-accounts.json
+    depends_on:
+      keycloak:
+        condition: service_healthy
+    entrypoint: ["python", "scripts/kc_inspect.py"]
 
   integration-tests:
     <<: *dev-tools
