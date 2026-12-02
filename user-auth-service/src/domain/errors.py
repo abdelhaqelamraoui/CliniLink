@@ -56,3 +56,8 @@ class IdentityProviderUnavailableError(DomainError):
     """Keycloak is unreachable, rejected our credentials, or answered unexpectedly (HTTP 503)."""
 
     code = "IDENTITY_PROVIDER_UNAVAILABLE"
+
+class UnauthenticatedError(DomainError):
+    """Missing, malformed, expired or otherwise invalid access token (HTTP 401)."""
+
+    code = "UNAUTHENTICATED"
