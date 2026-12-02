@@ -1,0 +1,30 @@
+"""Runtime configuration, read from environment variables (never from files)."""
+
+from __future__ import annotations
+
+from pydantic import Field
+from pydantic_settings import BaseSettings, SettingsConfigDict
+
+
+class Settings(BaseSettings):
+    model_config = SettingsConfigDict(case_sensitive=False, extra="ignore")
+
+    ms1_database_url: str
+    # The EXACT issuer string found in tokens (the public URL, see infra/keycloak/README.md).
+    keycloak_issuer: str
+    # Where to fetch the signing keys from (the container-reachable URL).
+    keycloak_jwks_url: str
+    jwt_audience: str = "clinilink-api"
+    jwt_leeway_seconds: int = Field(default=10, ge=0, le=120)
+    jwks_cache_ttl_seconds: int = Field(default=600, ge=10)
+    jwks_min_refresh_interval_seconds: int = Field(default=30, ge=1)
+    http_timeout_seconds: float = Field(default=5.0, gt=0)
+    app_env: str = "dev"
+
+    @property
+    def docs_enabled(self) -> bool:
+        return self.app_env == "dev"
+
+
+def load_settings() -> Settings:
+    return Settings()  # type: ignore[call-arg]
