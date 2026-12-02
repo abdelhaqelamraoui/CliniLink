@@ -14,27 +14,56 @@ Python 3.12 · FastAPI · PostgreSQL · RabbitMQ (consumer) · Redis (real-time 
 
 ## Run
 
-With the rest of the platform (from the `CliniLink` folder):
+For now the service runs on its own, with its own PostgreSQL, RabbitMQ and Redis
+(`compose.yaml` in this folder, nothing else from CliniLink is needed):
 
 ```bash
-docker compose -f infra/docker-compose.yml up -d --build
+docker compose up -d --build
+docker compose down -v          # stop and delete the data
 ```
 
-The service listens on http://localhost:8004. Swagger UI: http://localhost:8004/api/v1/queues/docs
+| What | Where |
+|---|---|
+| Service / Swagger UI | http://localhost:8004 · http://localhost:8004/api/v1/queues/docs |
+| RabbitMQ UI | http://localhost:15674 (`clinilink` / `clinilink`), AMQP on `localhost:5673` |
+| PostgreSQL | `localhost:5434`, database `queue_db`, user/password `queue` |
+
+The standalone broker loads `docker/rabbitmq/definitions.json`: only this service's part of the
+topology, with the same names as `infra/rabbitmq/definitions.json`. Auth runs in dev mode
+(`AUTH_ALLOW_UNVERIFIED=true`): any JWT whose `sub` is a UUID is accepted, unsigned.
+
+To feed it an event, publish on `clinilink.events` from the RabbitMQ UI (Exchanges → `clinilink.events`
+→ Publish message) with routing key `appointment.booked` and a body like:
+
+```json
+{ "event_id": "<new uuid>", "event_type": "AppointmentBooked", "aggregate_id": "<appointment uuid>",
+  "aggregate_version": 1, "occurred_at": "2026-12-02T10:00:00Z",
+  "payload": { "patient_id": "<uuid>", "doctor_id": "<uuid>", "appointment_date": "2026-12-02", "start_time": "10:00" } }
+```
 
 The container runs the database migrations (`alembic upgrade head`) at start. With several
 replicas, set `RUN_MIGRATIONS=false` and run the migration once (for example as a Kubernetes Job).
 
 ## Tests
 
-18 tests run in Docker against a throwaway PostgreSQL. They cover migrations up and down,
-duplicate and out-of-order events, rescheduling, dead-lettering, permissions, concurrent
-call-next and the WebSocket push:
+72 tests run in Docker against a throwaway PostgreSQL, RabbitMQ and Redis:
 
 ```bash
 docker compose -f compose.test.yaml up --build --abort-on-container-exit --exit-code-from tests
 docker compose -f compose.test.yaml down -v
 ```
+
+| File | Covers |
+|---|---|
+| `test_events.py` | booking, all cancellation kinds, check-in, completion, rescheduling (day, doctor, resource), duplicates, out-of-order and stale events, rollback on failure, malformed messages |
+| `test_api.py` | doctor / resource queues, what each role sees, call-next (incl. concurrent), status transitions, 404 / 409 / 400 problems, `/me`, health, WebSocket push |
+| `test_auth.py` | role mapping, who manages which queue, Keycloak RS256 tokens (expired, wrong audience / issuer / key), missing auth config |
+| `test_consumer.py` | ack / reject to DLQ / requeue with backoff for each outcome, routing key mapping |
+| `test_realtime.py` | WebSocket fan-out, dropped clients, fallback when Redis is down |
+| `test_integration.py` | real RabbitMQ (exchange → consumer → database, malformed → DLQ) and Redis (update reaches another instance) |
+
+The session runs the real migrations up, and down at the end. `test_integration.py` is skipped when
+`TEST_RABBITMQ_URL` / `TEST_REDIS_URL` are not set.
 
 ## API (`/api/v1`)
 
@@ -108,7 +137,7 @@ Delivery guarantees:
 - **Out-of-order events:** the last `aggregate_version` per appointment is stored, and older events
   are ignored. A cancellation that arrives before its booking keeps the patient out of the queue.
 - **Failures:** malformed messages go straight to the dead-letter queue. Processing errors are
-  requeued with a backoff, and RabbitMQ dead-letters them after 3 attempts.
+  requeued with a backoff, and RabbitMQ dead-letters them after 5 deliveries (`x-delivery-limit`).
 - **Concurrency:** call-next uses `SELECT ... FOR UPDATE SKIP LOCKED`, so two staff members
   calling at the same moment never call the same patient.
 

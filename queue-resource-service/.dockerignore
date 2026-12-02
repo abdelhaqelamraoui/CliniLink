@@ -7,3 +7,5 @@ venv
 *.md
 compose.test.yaml
 .dockerignore
+compose.yaml
+docker
