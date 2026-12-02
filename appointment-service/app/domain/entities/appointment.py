@@ -14,7 +14,8 @@ class Appointment:
     patient_id: UUID
     doctor_id: UUID
     facility_id: UUID
-    slot_id: UUID
+    start_at: datetime
+    end_at: datetime
     price: Money
 
     checked_in_at: datetime | None = None
@@ -29,7 +30,6 @@ class Appointment:
 
     version: int = field(default=1, init=False)
 
-    # Single source of truth for lifecycle transitions.
     _ALLOWED_TRANSITIONS: ClassVar[
         dict[AppointmentStatus, set[AppointmentStatus]]
     ] = {
@@ -48,6 +48,28 @@ class Appointment:
         AppointmentStatus.EXPIRED: set(),
     }
 
+    def __post_init__(self) -> None:
+        self._validate_time_range(self.start_at, self.end_at)
+
+    @staticmethod
+    def _validate_time_range(
+        start_at: datetime,
+        end_at: datetime,
+    ) -> None:
+        if not isinstance(start_at, datetime) or not isinstance(end_at, datetime):
+            raise TypeError("Appointment times must be datetime objects")
+
+        if (
+            start_at.tzinfo is None
+            or start_at.utcoffset() is None
+            or end_at.tzinfo is None
+            or end_at.utcoffset() is None
+        ):
+            raise ValueError("Appointment times must be timezone-aware")
+
+        if start_at >= end_at:
+            raise ValueError("Appointment start time must be before end time")
+
     @property
     def status(self) -> AppointmentStatus:
         """Expose the current status without allowing direct assignment."""
@@ -63,17 +85,27 @@ class Appointment:
 
         self.__status = new_status
 
-    def reschedule(self, new_slot_id: UUID) -> None:
-        """Change the appointment slot without changing its status."""
+    def reschedule(
+        self,
+        new_start_at: datetime,
+        new_end_at: datetime,
+    ) -> None:
+        """Change the appointment time without changing its status."""
         if self.__status != AppointmentStatus.RESERVED:
             raise ValueError(
                 "Only reserved appointments can be rescheduled"
             )
 
-        if self.slot_id == new_slot_id:
+        self._validate_time_range(new_start_at, new_end_at)
+
+        if (
+            self.start_at == new_start_at
+            and self.end_at == new_end_at
+        ):
             raise ValueError(
-                "The new slot must be different from the current slot"
+                "The new appointment time must differ from the current time"
             )
 
-        self.slot_id = new_slot_id
+        self.start_at = new_start_at
+        self.end_at = new_end_at
         self.version += 1

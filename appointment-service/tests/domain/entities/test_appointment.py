@@ -1,5 +1,5 @@
 
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 from decimal import Decimal
 from uuid import uuid4
 
@@ -12,12 +12,15 @@ from app.domain.value_objects.money import Money
 
 @pytest.fixture
 def appointment():
+    start_at = datetime(2027, 3, 15, 10, 0, tzinfo=timezone.utc)
+
     return Appointment(
         id=uuid4(),
         patient_id=uuid4(),
         doctor_id=uuid4(),
         facility_id=uuid4(),
-        slot_id=uuid4(),
+        start_at=start_at,
+        end_at=start_at + timedelta(minutes=30),
         price=Money(Decimal("50.00"), "EUR"),
     )
 
@@ -30,20 +33,17 @@ def test_appointment_starts_as_requested(appointment):
 
 def test_requested_can_become_reserved(appointment):
     appointment.transition_to(AppointmentStatus.RESERVED)
-
     assert appointment.status == AppointmentStatus.RESERVED
 
 
 def test_requested_can_become_rejected(appointment):
     appointment.transition_to(AppointmentStatus.REJECTED)
-
     assert appointment.status == AppointmentStatus.REJECTED
 
 
 def test_reserved_can_become_completed(appointment):
     appointment.transition_to(AppointmentStatus.RESERVED)
     appointment.transition_to(AppointmentStatus.COMPLETED)
-
     assert appointment.status == AppointmentStatus.COMPLETED
 
 
@@ -77,24 +77,77 @@ def test_status_cannot_be_assigned_directly(appointment):
         appointment.status = AppointmentStatus.RESERVED
 
 
-def test_reschedule_changes_slot_and_increments_version(appointment):
+def test_reschedule_changes_time_and_increments_version(appointment):
     appointment.transition_to(AppointmentStatus.RESERVED)
-    new_slot_id = uuid4()
 
-    appointment.reschedule(new_slot_id)
+    new_start_at = datetime(2027, 3, 16, 11, 0, tzinfo=timezone.utc)
+    new_end_at = new_start_at + timedelta(minutes=45)
 
-    assert appointment.slot_id == new_slot_id
+    appointment.reschedule(new_start_at, new_end_at)
+
+    assert appointment.start_at == new_start_at
+    assert appointment.end_at == new_end_at
     assert appointment.version == 2
     assert appointment.status == AppointmentStatus.RESERVED
 
 
 def test_reschedule_rejects_non_reserved_appointment(appointment):
+    new_start_at = datetime(2027, 3, 16, 11, 0, tzinfo=timezone.utc)
+    new_end_at = new_start_at + timedelta(minutes=30)
+
     with pytest.raises(ValueError):
-        appointment.reschedule(uuid4())
+        appointment.reschedule(new_start_at, new_end_at)
 
 
-def test_reschedule_rejects_same_slot(appointment):
+def test_reschedule_rejects_same_time(appointment):
     appointment.transition_to(AppointmentStatus.RESERVED)
 
     with pytest.raises(ValueError):
-        appointment.reschedule(appointment.slot_id)
+        appointment.reschedule(appointment.start_at, appointment.end_at)
+
+
+def test_appointment_rejects_end_before_start():
+    start_at = datetime(2027, 3, 15, 10, 0, tzinfo=timezone.utc)
+    end_at = start_at - timedelta(minutes=30)
+
+    with pytest.raises(ValueError):
+        Appointment(
+            id=uuid4(),
+            patient_id=uuid4(),
+            doctor_id=uuid4(),
+            facility_id=uuid4(),
+            start_at=start_at,
+            end_at=end_at,
+            price=Money(Decimal("50.00"), "EUR"),
+        )
+
+
+def test_appointment_rejects_equal_start_and_end():
+    appointment_time = datetime(2027, 3, 15, 10, 0, tzinfo=timezone.utc)
+
+    with pytest.raises(ValueError):
+        Appointment(
+            id=uuid4(),
+            patient_id=uuid4(),
+            doctor_id=uuid4(),
+            facility_id=uuid4(),
+            start_at=appointment_time,
+            end_at=appointment_time,
+            price=Money(Decimal("50.00"), "EUR"),
+        )
+
+
+def test_appointment_rejects_naive_datetime():
+    start_at = datetime(2027, 3, 15, 10, 0)
+    end_at = datetime(2027, 3, 15, 10, 30)
+
+    with pytest.raises(ValueError):
+        Appointment(
+            id=uuid4(),
+            patient_id=uuid4(),
+            doctor_id=uuid4(),
+            facility_id=uuid4(),
+            start_at=start_at,
+            end_at=end_at,
+            price=Money(Decimal("50.00"), "EUR"),
+        )
