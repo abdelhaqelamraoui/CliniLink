@@ -12,6 +12,7 @@ dependencies = [
     "purgatory==3.0.1",
     "pydantic==2.10.4",
     "pydantic-settings==2.7.0",
+    "pyjwt[crypto]==2.10.1",
     "pyyaml==6.0.2",
     "sqlalchemy[asyncio]==2.0.36",
     "tenacity==9.0.0",
@@ -61,5 +62,5 @@ explicit_package_bases = true
 warn_unreachable = true
 
 [[tool.mypy.overrides]]
-module = ["testcontainers.*", "yaml"]
+module = ["testcontainers.*", "yaml", "purgatory.*"]
 ignore_missing_imports = true
