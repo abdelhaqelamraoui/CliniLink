@@ -24,7 +24,9 @@ class ReconciliationReport:
     aborted: bool
 
 
-async def _reconcile_one(identity: IdentityProvider, account: UserAccount) -> tuple[bool, bool, bool]:
+async def _reconcile_one(
+    identity: IdentityProvider, account: UserAccount
+) -> tuple[bool, bool, bool]:
     """Returns (missing, enabled_fixed, roles_fixed)."""
     remote = await identity.get_user(account.id)
     if remote is None:

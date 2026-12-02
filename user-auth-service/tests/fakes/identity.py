@@ -7,7 +7,7 @@ from dataclasses import dataclass, field
 from uuid import UUID, uuid4
 
 from src.application.identity import IdentityUser
-from src.domain.errors import EmailAlreadyRegistered, UserNotFound
+from src.domain.errors import EmailAlreadyRegisteredError, UserNotFoundError
 from src.domain.value_objects import Email, FullName, RoleName
 
 
@@ -54,7 +54,7 @@ class FakeIdentityProvider:
 
     def _get(self, user_id: UUID) -> FakeIdentity:
         if user_id not in self.users:
-            raise UserNotFound("the identity does not exist")
+            raise UserNotFoundError("the identity does not exist")
         return self.users[user_id]
 
     @staticmethod
@@ -64,7 +64,7 @@ class FakeIdentityProvider:
     async def create_user(self, *, email: Email, full_name: FullName) -> UUID:
         await self._enter("create_user")
         if any(user.email == email.value for user in self.users.values()):
-            raise EmailAlreadyRegistered("an identity with this email already exists")
+            raise EmailAlreadyRegisteredError("an identity with this email already exists")
         user_id = uuid4()
         self.users[user_id] = FakeIdentity(email=email.value)
         return user_id

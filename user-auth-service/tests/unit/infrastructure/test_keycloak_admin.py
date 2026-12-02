@@ -199,7 +199,8 @@ async def test_a_failed_setup_email_does_not_open_the_circuit() -> None:
 async def test_create_user_payload_and_id_from_location() -> None:
     def responder(request: httpx.Request) -> httpx.Response:
         return httpx.Response(
-            201, headers={"Location": f"http://keycloak.test/admin/realms/clinilink/users/{USER_ID}"}
+            201,
+            headers={"Location": f"http://keycloak.test/admin/realms/clinilink/users/{USER_ID}"},
         )
 
     provider, server = make(responder)

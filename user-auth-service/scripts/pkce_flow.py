@@ -1,4 +1,3 @@
-
 """Manual Authorization Code + PKCE (S256) flow against the clinilink realm.
 
   docker compose -f infra/docker-compose.yml run --rm dev-tools python scripts/pkce_flow.py
@@ -33,10 +32,7 @@ failures = 0
 def report(ok: bool, label: str, detail: object = "") -> None:
     global failures
     failures += 0 if ok else 1
-    print(
-        f"{'PASS' if ok else 'FAIL'}  {label}"
-        + ("" if ok or not detail else f"   ({detail})")
-    )
+    print(f"{'PASS' if ok else 'FAIL'}  {label}" + ("" if ok or not detail else f"   ({detail})"))
 
 
 def b64url(raw: bytes) -> str:
@@ -130,10 +126,7 @@ def main() -> int:
 
     roles = access.get("realm_access", {}).get("roles", [])
     report(bool(roles), "realm_access.roles present", roles)
-    print(
-        f"      sub={access.get('sub')} "
-        f"email={access.get('email')} roles={roles}"
-    )
+    print(f"      sub={access.get('sub')} " f"email={access.get('email')} roles={roles}")
 
     report(
         claims(tokens["id_token"]).get("nonce") == nonce,
@@ -162,8 +155,7 @@ def main() -> int:
     if status != 200:
         print(f"      Refresh error: {rotated.get('error', 'unknown')}")
         print(
-            f"      Description: "
-            f"{rotated.get('error_description', 'No description returned')}"
+            f"      Description: " f"{rotated.get('error_description', 'No description returned')}"
         )
 
     rotation_ok = (
@@ -205,9 +197,7 @@ def main() -> int:
         (status, body.get("error")),
     )
 
-    print(
-        f"\n{'ALL CHECKS PASSED' if failures == 0 else str(failures) + ' CHECK(S) FAILED'}"
-    )
+    print(f"\n{'ALL CHECKS PASSED' if failures == 0 else str(failures) + ' CHECK(S) FAILED'}")
     return 0 if failures == 0 else 1
 
 

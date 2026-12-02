@@ -44,16 +44,20 @@ def _wait_until_ready(url: str, timeout_seconds: float = 240.0) -> None:
 
 
 def _create_realm(url: str) -> None:
-    token = httpx.post(
-        f"{url}/realms/master/protocol/openid-connect/token",
-        data={
-            "grant_type": "password",
-            "client_id": "admin-cli",
-            "username": MASTER_ADMIN[0],
-            "password": MASTER_ADMIN[1],
-        },
-        timeout=15,
-    ).raise_for_status().json()["access_token"]
+    token = (
+        httpx.post(
+            f"{url}/realms/master/protocol/openid-connect/token",
+            data={
+                "grant_type": "password",
+                "client_id": "admin-cli",
+                "username": MASTER_ADMIN[0],
+                "password": MASTER_ADMIN[1],
+            },
+            timeout=15,
+        )
+        .raise_for_status()
+        .json()["access_token"]
+    )
     content = (
         REALM_FILE.read_text(encoding="utf-8")
         .replace("${MS1_KC_ADMIN_CLIENT_SECRET}", TEST_CLIENT_SECRET)

@@ -6,9 +6,9 @@ import httpx
 import pytest
 
 from src.domain.errors import (
-    EmailAlreadyRegistered,
-    IdentityProviderUnavailable,
-    UserNotFound,
+    EmailAlreadyRegisteredError,
+    IdentityProviderUnavailableError,
+    UserNotFoundError,
 )
 from src.domain.value_objects import Email, FullName, RoleName
 from src.infrastructure.identity.keycloak_admin import (
@@ -80,7 +80,7 @@ async def test_duplicate_email_is_reported(provider: KeycloakAdminIdentityProvid
     email = unique_email()
     user_id = await provider.create_user(email=email, full_name=FullName("It", "Test"))
     try:
-        with pytest.raises(EmailAlreadyRegistered):
+        with pytest.raises(EmailAlreadyRegisteredError):
             await provider.create_user(email=email, full_name=FullName("It", "Test"))
     finally:
         await provider.delete_user(user_id)
@@ -89,9 +89,9 @@ async def test_duplicate_email_is_reported(provider: KeycloakAdminIdentityProvid
 async def test_unknown_user(provider: KeycloakAdminIdentityProvider) -> None:
     unknown = uuid4()
     assert await provider.get_user(unknown) is None
-    with pytest.raises(UserNotFound):
+    with pytest.raises(UserNotFoundError):
         await provider.set_enabled(unknown, True)
-    with pytest.raises(UserNotFound):
+    with pytest.raises(UserNotFoundError):
         await provider.get_roles(unknown)
 
 
@@ -104,5 +104,5 @@ async def test_wrong_client_secret_is_reported_as_unavailable(keycloak_url: str)
     )
     async with httpx.AsyncClient() as client:
         provider = KeycloakAdminIdentityProvider(config, client)
-        with pytest.raises(IdentityProviderUnavailable):
+        with pytest.raises(IdentityProviderUnavailableError):
             await provider.get_user(uuid4())

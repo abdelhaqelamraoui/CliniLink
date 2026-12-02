@@ -11,13 +11,17 @@ from src.application.identity import IdentityProvider
 from src.application.identity_sagas import create_privileged_account
 from src.application.ports import UnitOfWork
 from src.domain.errors import (
-    EmailAlreadyRegistered,
-    IdentityProviderUnavailable,
-    RoleNotAssignable,
+    EmailAlreadyRegisteredError,
+    IdentityProviderUnavailableError,
+    RoleNotAssignableError,
 )
 from src.domain.value_objects import AccountStatus, Actor, Email, FullName, RoleName
 from tests.fakes.identity import FakeIdentityProvider
 from tests.integration.persistence.helpers import NOW, SUPER_ADMIN, new_account
+from src.application.identity_sagas import (
+    CreatePrivilegedAccountResult,
+    create_privileged_account,
+)
 
 pytestmark = pytest.mark.integration
 
@@ -34,7 +38,7 @@ async def run(
     actor: Actor = ADMIN,
     role: RoleName = RoleName.DOCTOR,
     email: Email = EMAIL,
-):  # type: ignore[no-untyped-def]
+) -> CreatePrivilegedAccountResult: 
     identity: IdentityProvider = fake
     return await create_privileged_account(
         new_uow,
@@ -98,7 +102,7 @@ async def test_admin_cannot_create_privileged_roles_and_keycloak_is_not_touched(
     new_uow: NewUow,
 ) -> None:
     fake = FakeIdentityProvider()
-    with pytest.raises(RoleNotAssignable):
+    with pytest.raises(RoleNotAssignableError):
         await run(new_uow, fake, role=RoleName.ADMIN)
     assert fake.calls == []
 
@@ -114,7 +118,7 @@ async def test_existing_ms1_email_is_rejected_before_keycloak(new_uow: NewUow) -
         await uow.users.save(new_account(email=EMAIL.value))
         await uow.commit()
     fake = FakeIdentityProvider()
-    with pytest.raises(EmailAlreadyRegistered):
+    with pytest.raises(EmailAlreadyRegisteredError):
         await run(new_uow, fake)
     assert fake.calls == []
 
@@ -124,7 +128,7 @@ async def test_existing_keycloak_email_is_reported_and_nothing_is_stored(
 ) -> None:
     fake = FakeIdentityProvider()
     fake.add_user(uuid4(), EMAIL.value)
-    with pytest.raises(EmailAlreadyRegistered):
+    with pytest.raises(EmailAlreadyRegisteredError):
         await run(new_uow, fake)
     assert fake.calls == ["create_user"]
     assert await count(engine, "users") == 0
@@ -135,8 +139,8 @@ async def test_keycloak_failure_deletes_the_created_identity(
     new_uow: NewUow, engine: AsyncEngine, failing_step: str
 ) -> None:
     fake = FakeIdentityProvider()
-    fake.failures[failing_step] = IdentityProviderUnavailable("down")
-    with pytest.raises(IdentityProviderUnavailable):
+    fake.failures[failing_step] = IdentityProviderUnavailableError("down")
+    with pytest.raises(IdentityProviderUnavailableError):
         await run(new_uow, fake)
     assert "delete_user" in fake.calls
     assert fake.users == {}
@@ -157,7 +161,7 @@ async def test_database_failure_after_keycloak_deletes_the_created_identity(
 
     fake.hooks["set_single_role"] = concurrent_registration
 
-    with pytest.raises(EmailAlreadyRegistered):
+    with pytest.raises(EmailAlreadyRegisteredError):
         await run(new_uow, fake)
 
     assert fake.users == {}  # compensation removed our Keycloak user
@@ -167,15 +171,15 @@ async def test_database_failure_after_keycloak_deletes_the_created_identity(
 
 async def test_failed_compensation_does_not_hide_the_original_error(new_uow: NewUow) -> None:
     fake = FakeIdentityProvider()
-    fake.failures["set_enabled"] = IdentityProviderUnavailable("enable failed")
-    fake.failures["delete_user"] = IdentityProviderUnavailable("delete failed")
-    with pytest.raises(IdentityProviderUnavailable, match="enable failed"):
+    fake.failures["set_enabled"] = IdentityProviderUnavailableError("enable failed")
+    fake.failures["delete_user"] = IdentityProviderUnavailableError("delete failed")
+    with pytest.raises(IdentityProviderUnavailableError, match="enable failed"):
         await run(new_uow, fake)
 
 
 async def test_setup_email_failure_keeps_the_account(new_uow: NewUow) -> None:
     fake = FakeIdentityProvider()
-    fake.failures["send_account_setup_email"] = IdentityProviderUnavailable("smtp down")
+    fake.failures["send_account_setup_email"] = IdentityProviderUnavailableError("smtp down")
 
     result = await run(new_uow, fake)
 

@@ -140,7 +140,9 @@ class KeycloakAdminIdentityProvider:
     async def set_single_role(self, user_id: UUID, role: RoleName) -> None:
         role_response = await self._call("GET", f"/roles/{role.value}")
         if role_response.status_code == 404:
-            raise IdentityProviderUnavailableError("the role is not provisioned in the identity provider")
+            raise IdentityProviderUnavailableError(
+                "the role is not provisioned in the identity provider"
+            )
         if role_response.status_code != 200:
             raise self._unexpected(role_response, "read a realm role")
         role_representation = role_response.json()
@@ -274,13 +276,17 @@ class KeycloakAdminIdentityProvider:
         if response.status_code == 401:
             response = await self._send(method, path, json, params, timeout, force_token=True)
         if response.status_code == 401:
-            raise IdentityProviderUnavailableError("the identity provider rejected the adapter credentials")
+            raise IdentityProviderUnavailableError(
+                "the identity provider rejected the adapter credentials"
+            )
         if response.status_code in (502, 503):
             raise _Transient(f"HTTP {response.status_code}", not_processed=True)
         if response.status_code == 504:
             raise _Transient("HTTP 504", not_processed=False)
         if response.status_code >= 500 and not tolerate_server_error:
-            raise IdentityProviderUnavailableError("the identity provider failed to process the request")
+            raise IdentityProviderUnavailableError(
+                "the identity provider failed to process the request"
+            )
         return response
 
     async def _send(
@@ -329,8 +335,12 @@ class KeycloakAdminIdentityProvider:
             if response.status_code in (502, 503, 504):
                 raise _Transient(f"token endpoint HTTP {response.status_code}", not_processed=True)
             if response.status_code != 200:
-                logger.error("token request for the admin client answered HTTP %s", response.status_code)
-                raise IdentityProviderUnavailableError("authentication to the identity provider failed")
+                logger.error(
+                    "token request for the admin client answered HTTP %s", response.status_code
+                )
+                raise IdentityProviderUnavailableError(
+                    "authentication to the identity provider failed"
+                )
             body = response.json()
             self._token = str(body["access_token"])
             self._token_expires_at = (

@@ -112,7 +112,9 @@ def call(
 
 
 def get_token(realm: str, form: dict[str, str]) -> str | None:
-    status, body = call("POST", f"{BASE_URL}/realms/{realm}/protocol/openid-connect/token", form=form)
+    status, body = call(
+        "POST", f"{BASE_URL}/realms/{realm}/protocol/openid-connect/token", form=form
+    )
     if status == 200 and isinstance(body, dict) and "access_token" in body:
         return str(body["access_token"])
     return None
@@ -145,14 +147,24 @@ def check_realm(token: str) -> None:
     check(set(realm.get("supportedLocales", [])) == {"en", "fr"}, "supported locales en, fr")
     check(realm.get("smtpServer", {}).get("host") == "mailpit", "SMTP host is mailpit")
     policy = str(realm.get("passwordPolicy", ""))
-    check(all(item in policy for item in POLICY_TOKENS), "password policy has length/complexity rules", policy)
+    check(
+        all(item in policy for item in POLICY_TOKENS),
+        "password policy has length/complexity rules",
+        policy,
+    )
 
     print("\n== Realm roles ==")
     names = {role["name"] for role in admin_get(token, f"{REALM}/roles")}
     check(ALL_ROLES <= names, "the five CliniLink roles exist")
-    composites = {role["name"] for role in admin_get(token, f"{REALM}/roles/default-roles-{REALM}/composites")}
+    composites = {
+        role["name"] for role in admin_get(token, f"{REALM}/roles/default-roles-{REALM}/composites")
+    }
     check("PATIENT" in composites, "default-roles-clinilink grants PATIENT")
-    check(not (composites & (ALL_ROLES - {"PATIENT"})), "default-roles-clinilink grants no privileged role", composites)
+    check(
+        not (composites & (ALL_ROLES - {"PATIENT"})),
+        "default-roles-clinilink grants no privileged role",
+        composites,
+    )
 
 
 def find_client(token: str, client_id: str) -> dict[str, Any] | None:
@@ -162,38 +174,59 @@ def find_client(token: str, client_id: str) -> dict[str, Any] | None:
 
 def check_clients(token: str) -> None:
     print("\n== Clients ==")
-    check(find_client(token, "clinilink-gateway") is None, "no clinilink-gateway client (not needed)")
+    check(
+        find_client(token, "clinilink-gateway") is None, "no clinilink-gateway client (not needed)"
+    )
     for client_id, flags in EXPECTED_CLIENTS.items():
         client = find_client(token, client_id)
         check(client is not None, f"client {client_id} exists")
         if client is None:
             continue
         for key, expected in flags.items():
-            check(client.get(key) == expected, f"{client_id}: {key} = {expected!r}", client.get(key))
-        scopes = set(client.get("defaultClientScopes", [])) | set(client.get("optionalClientScopes", []))
+            check(
+                client.get(key) == expected, f"{client_id}: {key} = {expected!r}", client.get(key)
+            )
+        scopes = set(client.get("defaultClientScopes", [])) | set(
+            client.get("optionalClientScopes", [])
+        )
         check("offline_access" not in scopes, f"{client_id}: no offline_access scope", scopes)
-        check("basic" in client.get("defaultClientScopes", []), f"{client_id}: basic scope (sub claim)")
+        check(
+            "basic" in client.get("defaultClientScopes", []),
+            f"{client_id}: basic scope (sub claim)",
+        )
 
     web = find_client(token, "clinilink-web")
     if web:
-        check(web.get("attributes", {}).get("pkce.code.challenge.method") == "S256", "clinilink-web: PKCE S256")
         check(
-            set(web.get("redirectUris", [])) == {"http://localhost:5173/*", "http://localhost:3000/*"},
+            web.get("attributes", {}).get("pkce.code.challenge.method") == "S256",
+            "clinilink-web: PKCE S256",
+        )
+        check(
+            set(web.get("redirectUris", []))
+            == {"http://localhost:5173/*", "http://localhost:3000/*"},
             "clinilink-web: DEV redirect URIs",
         )
     admin = find_client(token, "user-auth-service-admin")
     if admin:
-        check("kc-admin-api" in admin.get("defaultClientScopes", []), "user-auth-service-admin: kc-admin-api default scope")
+        check(
+            "kc-admin-api" in admin.get("defaultClientScopes", []),
+            "user-auth-service-admin: kc-admin-api default scope",
+        )
         management = find_client(token, "realm-management")
         service_user = admin_get(token, f"{REALM}/clients/{admin['id']}/service-account-user")
         if management:
             mapped = {
                 role["name"]
                 for role in admin_get(
-                    token, f"{REALM}/users/{service_user['id']}/role-mappings/clients/{management['id']}"
+                    token,
+                    f"{REALM}/users/{service_user['id']}/role-mappings/clients/{management['id']}",
                 )
             }
-            check(mapped == {"manage-users", "view-realm"}, "service account has exactly manage-users + view-realm", mapped)
+            check(
+                mapped == {"manage-users", "view-realm"},
+                "service account has exactly manage-users + view-realm",
+                mapped,
+            )
 
 
 def check_service_account() -> None:
@@ -210,7 +243,10 @@ def check_service_account() -> None:
     if token is None:
         return
     token_claims = claims(token)
-    check("kc-admin-api" in str(token_claims.get("scope", "")).split(), "token carries scope kc-admin-api")
+    check(
+        "kc-admin-api" in str(token_claims.get("scope", "")).split(),
+        "token carries scope kc-admin-api",
+    )
     for path, expected, label in (
         (f"{REALM}/roles/DOCTOR", 200, "may read a realm role (view-realm)"),
         (f"{REALM}/users?max=1", 200, "may search users (manage-users)"),
@@ -223,17 +259,31 @@ def check_service_account() -> None:
 
 def check_users_and_tokens(token: str) -> None:
     print("\n== Test users and their tokens ==")
-    accounts = json.loads(Path(os.environ["DEV_ACCOUNTS_FILE"]).read_text(encoding="utf-8"))["accounts"]
+    accounts = json.loads(Path(os.environ["DEV_ACCOUNTS_FILE"]).read_text(encoding="utf-8"))[
+        "accounts"
+    ]
     password = os.environ["KEYCLOAK_DEV_USER_PASSWORD"]
     for account in accounts:
         email, user_id, role = account["email"], account["id"], account["role"]
         user = admin_get(token, f"{REALM}/users/{user_id}")
-        check(user.get("email") == email and user.get("enabled") is True, f"{email}: exists with the fixed id, enabled")
+        check(
+            user.get("email") == email and user.get("enabled") is True,
+            f"{email}: exists with the fixed id, enabled",
+        )
         check(user.get("emailVerified") is True, f"{email}: email verified")
-        direct = {r["name"] for r in admin_get(token, f"{REALM}/users/{user_id}/role-mappings/realm")}
+        direct = {
+            r["name"] for r in admin_get(token, f"{REALM}/users/{user_id}/role-mappings/realm")
+        }
         check(direct == {role}, f"{email}: exactly one realm role mapping ({role})", direct)
-        effective = {r["name"] for r in admin_get(token, f"{REALM}/users/{user_id}/role-mappings/realm/composite")}
-        check(effective & ALL_ROLES == {role}, f"{email}: only {role} among CliniLink roles", effective & ALL_ROLES)
+        effective = {
+            r["name"]
+            for r in admin_get(token, f"{REALM}/users/{user_id}/role-mappings/realm/composite")
+        }
+        check(
+            effective & ALL_ROLES == {role},
+            f"{email}: only {role} among CliniLink roles",
+            effective & ALL_ROLES,
+        )
 
         access = get_token(
             REALM,
@@ -250,9 +300,21 @@ def check_users_and_tokens(token: str) -> None:
             continue
         token_claims = claims(access)
         roles = set(token_claims.get("realm_access", {}).get("roles", []))
-        check(token_claims.get("iss") == EXPECTED_ISSUER, f"{email}: iss = {EXPECTED_ISSUER}", token_claims.get("iss"))
-        check("clinilink-api" in audiences(token_claims), f"{email}: aud contains clinilink-api", token_claims.get("aud"))
-        check(token_claims.get("sub") == user_id, f"{email}: sub = fixed user id", token_claims.get("sub"))
+        check(
+            token_claims.get("iss") == EXPECTED_ISSUER,
+            f"{email}: iss = {EXPECTED_ISSUER}",
+            token_claims.get("iss"),
+        )
+        check(
+            "clinilink-api" in audiences(token_claims),
+            f"{email}: aud contains clinilink-api",
+            token_claims.get("aud"),
+        )
+        check(
+            token_claims.get("sub") == user_id,
+            f"{email}: sub = fixed user id",
+            token_claims.get("sub"),
+        )
         check(token_claims.get("email_verified") is True, f"{email}: email_verified claim")
         check(roles == {role}, f"{email}: realm_access.roles = [{role}]", roles)
 
@@ -268,7 +330,9 @@ def main() -> int:
         },
     )
     if admin is None:
-        print("FAIL  cannot obtain a master-realm admin token (is Keycloak up? are the .env credentials right?)")
+        print(
+            "FAIL  cannot obtain a master-realm admin token (is Keycloak up? are the .env credentials right?)"
+        )
         return 1
     try:
         check_realm(admin)
@@ -279,7 +343,9 @@ def main() -> int:
         print(f"FAIL  {error}")
         return 1
     failed = results.count(False)
-    print(f"\n{'ALL ' + str(len(results)) + ' CHECKS PASSED' if failed == 0 else str(failed) + ' of ' + str(len(results)) + ' CHECKS FAILED'}")
+    print(
+        f"\n{'ALL ' + str(len(results)) + ' CHECKS PASSED' if failed == 0 else str(failed) + ' of ' + str(len(results)) + ' CHECKS FAILED'}"
+    )
     return 0 if failed == 0 else 1
 
 

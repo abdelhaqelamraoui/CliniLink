@@ -34,12 +34,17 @@ def utc(timestamp: object) -> str:
 def main() -> int:
     parser = argparse.ArgumentParser(description="Decode a JWT from env TOKEN (no signature check)")
     parser.add_argument("--summary", action="store_true", help="print one line only")
-    parser.add_argument("--jwks", help="JWKS URL: also report whether the token's kid is published there")
+    parser.add_argument(
+        "--jwks", help="JWKS URL: also report whether the token's kid is published there"
+    )
     args = parser.parse_args()
 
     token = os.environ.get("TOKEN", "").strip()
     if token.count(".") != 2:
-        print("error: set the TOKEN environment variable to a JWT (header.payload.signature)", file=sys.stderr)
+        print(
+            "error: set the TOKEN environment variable to a JWT (header.payload.signature)",
+            file=sys.stderr,
+        )
         return 1
 
     header = decode_part(token, 0)
@@ -69,8 +74,10 @@ def main() -> int:
         with urllib.request.urlopen(args.jwks, timeout=10) as response:
             keys = json.loads(response.read())["keys"]
         match = [key for key in keys if key.get("kid") == header.get("kid")]
-        print(f"jwks       : kid {header.get('kid')} {'FOUND' if match else 'NOT FOUND'} "
-              f"(alg={match[0].get('alg') if match else '-'}, use={match[0].get('use') if match else '-'})")
+        print(
+            f"jwks       : kid {header.get('kid')} {'FOUND' if match else 'NOT FOUND'} "
+            f"(alg={match[0].get('alg') if match else '-'}, use={match[0].get('use') if match else '-'})"
+        )
         return 0 if match else 1
     return 0
 

@@ -7,7 +7,7 @@ import pytest
 from src.application.identity import IdentityProvider
 from src.application.ports import UnitOfWork
 from src.application.reconciliation import reconcile_identity
-from src.domain.errors import IdentityProviderUnavailable
+from src.domain.errors import IdentityProviderUnavailableError
 from src.domain.user_account import UserAccount
 from src.domain.value_objects import RoleName
 from tests.fakes.identity import FakeIdentityProvider
@@ -120,7 +120,7 @@ async def test_every_page_is_checked(new_uow: NewUow) -> None:
 async def test_unavailable_identity_provider_aborts_the_run(new_uow: NewUow) -> None:
     await store(new_uow, new_account(email="p@clinilink.test"))
     fake = FakeIdentityProvider()
-    fake.failures["get_user"] = IdentityProviderUnavailable("down")
+    fake.failures["get_user"] = IdentityProviderUnavailableError("down")
 
     report = await reconcile(new_uow, fake)
 
