@@ -5,6 +5,7 @@
 #
 # Service:        http://localhost:8004  (Swagger UI: /api/v1/queues/docs)
 # RabbitMQ UI:    http://localhost:15674 (clinilink / clinilink, vhost "clinilink")
+# Metrics:        http://localhost:8004/metrics  (Prometheus UI on :9094 with --profile monitoring)
 # Auth is in dev mode (AUTH_ALLOW_UNVERIFIED): any JWT with a UUID "sub" is accepted, signature unchecked.
 
 name: clinilink-queue-resource
@@ -53,7 +54,7 @@ services:
 
   queue-resource-service:
     build: .
-    image: clinilink/queue-resource-service:1.0
+    image: clinilink/queue-resource-service:${QUEUE_SERVICE_VERSION:-1.1.0}
     environment:
       DATABASE_URL: postgresql+asyncpg://queue:queue@queue-db:5432/queue_db
       RABBITMQ_URL: amqp://clinilink:clinilink@queue-rabbitmq:5672/clinilink
@@ -70,6 +71,15 @@ services:
       queue-redis:
         condition: service_healthy
     restart: unless-stopped
+
+  # Optional: docker compose --profile monitoring up -d  ->  http://localhost:9094
+  queue-prometheus:
+    image: prom/prometheus:v3.1.0
+    profiles: [monitoring]
+    ports:
+      - "9094:9090"
+    volumes:
+      - ./docker/prometheus/prometheus.yml:/etc/prometheus/prometheus.yml:ro
 
 volumes:
   queue-db-data:

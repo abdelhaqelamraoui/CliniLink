@@ -55,6 +55,18 @@ class StatusUpdate(BaseModel):
     status: EntryStatus
 
 
+class ProblemDetails(BaseModel):
+    """RFC 7807 error body (media type application/problem+json)."""
+
+    type: str
+    title: str
+    status: int
+    code: str
+    detail: str | None = None
+    instance: str
+    correlation_id: str
+
+
 class CallNextResult(BaseModel):
     called: EntryView
     queue: QueueSnapshot

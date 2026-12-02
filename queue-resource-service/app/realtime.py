@@ -95,12 +95,14 @@ async def publish_snapshots(keys) -> None:
     """Sends the public snapshot of each changed queue. Never raises: a failed push must not
     undo a committed change, clients get the latest state on their next update or reconnect."""
     from app.db import SessionLocal
+    from app.metrics import PUSH_DURATION
     from app.service import build_snapshot
 
     try:
-        async with SessionLocal() as s:
-            for key in keys:
-                snap = await build_snapshot(s, key)
-                await broadcaster.publish(key.channel, snap.model_dump(mode="json"))
+        with PUSH_DURATION.time():
+            async with SessionLocal() as s:
+                for key in keys:
+                    snap = await build_snapshot(s, key)
+                    await broadcaster.publish(key.channel, snap.model_dump(mode="json"))
     except Exception:
         log.exception("Could not push queue updates")

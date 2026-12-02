@@ -2,6 +2,7 @@ from fastapi import APIRouter
 from fastapi.responses import JSONResponse
 from sqlalchemy import text
 
+from app import __version__
 from app.config import settings
 from app.consumer import consumer
 from app.db import engine
@@ -12,7 +13,7 @@ router = APIRouter(tags=["health"])
 
 @router.get("/health/live", summary="Process is running")
 async def live():
-    return {"status": "UP"}
+    return {"status": "UP", "version": __version__}
 
 
 @router.get("/health/ready", summary="Ready to serve traffic")

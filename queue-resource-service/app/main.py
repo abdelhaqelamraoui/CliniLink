@@ -4,8 +4,9 @@ import uuid
 from contextlib import asynccontextmanager
 
 from fastapi import FastAPI, Request
+from fastapi.openapi.utils import get_openapi
 
-from app import api, health, ws
+from app import __version__, api, health, metrics, ws
 from app.config import settings
 from app.consumer import consumer
 from app.db import engine
@@ -31,7 +32,7 @@ async def lifespan(_: FastAPI):
 
 app = FastAPI(
     title="CliniLink Queue & Resource Management Service",
-    version="1.0.0",
+    version=__version__,
     lifespan=lifespan,
     docs_url="/api/v1/queues/docs",
     openapi_url="/api/v1/queues/openapi.json",
@@ -51,7 +52,32 @@ async def correlation_id(request: Request, call_next):
     return response
 
 
+app.middleware("http")(metrics.track_http)
 install_error_handlers(app)
 app.include_router(health.router)
+app.include_router(metrics.router)
 app.include_router(api.router)
 app.include_router(ws.router)
+
+
+def _openapi() -> dict:
+    """Validation errors are answered with 400 Problem Details (app/errors.py), not FastAPI's 422."""
+    if app.openapi_schema is None:
+        schema = get_openapi(title=app.title, version=app.version, routes=app.routes,
+                             description="Live doctor and resource queues (FR9, FR19-FR21, NFR9). "
+                                         "WebSocket: /api/v1/ws/queues/doctors/{doctor_id} and "
+                                         "/api/v1/ws/queues/resources/{resource_id} (public, anonymized).")
+        for path in schema["paths"].values():
+            for op in path.values():
+                responses = op.get("responses", {})
+                responses.pop("422", None)
+                for status, resp in responses.items():
+                    if status.startswith(("4", "5")) and "application/json" in resp.get("content", {}):
+                        resp["content"] = {"application/problem+json": resp["content"]["application/json"]}
+        for name in ("HTTPValidationError", "ValidationError"):
+            schema.get("components", {}).get("schemas", {}).pop(name, None)
+        app.openapi_schema = schema
+    return app.openapi_schema
+
+
+app.openapi = _openapi

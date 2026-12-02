@@ -6,12 +6,24 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.auth import Principal, current_principal
 from app.db import get_session
+from app.errors import ProblemError
+from app.metrics import CALL_NEXT
 from app.models import QueueType
 from app.realtime import publish_snapshots
-from app.schemas import CallNextResult, MyQueueEntry, QueueSnapshot, StatusUpdate
+from app.schemas import CallNextResult, MyQueueEntry, ProblemDetails, QueueSnapshot, StatusUpdate
 from app.service import QueueKey, build_snapshot, call_next, change_status, get_queue_for_manager, my_entries, today
 
-router = APIRouter(prefix="/api/v1/queues", tags=["queues"])
+
+def _problems(*codes: tuple[int, str]) -> dict:
+    # Served as application/problem+json; main._openapi moves the schema to that media type.
+    return {status: {"model": ProblemDetails, "description": desc} for status, desc in codes}
+
+
+AUTH = ((400, "Invalid parameter (VALIDATION_FAILED)"), (401, "Missing or invalid token (UNAUTHORIZED)"),
+        (503, "Authentication not configured (AUTH_NOT_CONFIGURED)"))
+MANAGE = ((403, "Not this queue's doctor, nor staff (FORBIDDEN)"), (404, "Unknown queue (QUEUE_NOT_FOUND)"))
+
+router = APIRouter(prefix="/api/v1/queues", tags=["queues"], responses=_problems(*AUTH))
 
 DayParam = Query(default=None, alias="date", description="YYYY-MM-DD, defaults to today")
 
@@ -39,11 +51,17 @@ async def get_my_entries(viewer: Principal = Depends(current_principal), s: Asyn
 
 
 @router.post("/{queue_id}/call-next", response_model=CallNextResult,
-             summary="Call the next waiting patient (queue's doctor or staff)")
+             summary="Call the next waiting patient (queue's doctor or staff)",
+             responses=_problems(*MANAGE, (409, "Nobody is waiting (QUEUE_EMPTY)")))
 async def post_call_next(queue_id: uuid.UUID, viewer: Principal = Depends(current_principal),
                          s: AsyncSession = Depends(get_session)):
     q = await get_queue_for_manager(s, queue_id, viewer)
-    entry = await call_next(s, q)
+    try:
+        entry = await call_next(s, q)
+    except ProblemError:
+        CALL_NEXT.labels("empty").inc()
+        raise
+    CALL_NEXT.labels("called").inc()
     entry_id, key = entry.id, QueueKey.of(q)
     await s.commit()
     snap = await build_snapshot(s, key, viewer)
@@ -53,7 +71,9 @@ async def post_call_next(queue_id: uuid.UUID, viewer: Principal = Depends(curren
 
 
 @router.patch("/{queue_id}/entries/{entry_id}", response_model=QueueSnapshot,
-              summary="Change an entry's status (queue's doctor or staff)")
+              summary="Change an entry's status (queue's doctor or staff)",
+              responses=_problems(*MANAGE, (404, "Unknown queue (QUEUE_NOT_FOUND) or entry (ENTRY_NOT_FOUND)"),
+                                  (409, "Transition not allowed (INVALID_TRANSITION)")))
 async def patch_entry(queue_id: uuid.UUID, entry_id: uuid.UUID, body: StatusUpdate,
                       viewer: Principal = Depends(current_principal), s: AsyncSession = Depends(get_session)):
     q = await get_queue_for_manager(s, queue_id, viewer)

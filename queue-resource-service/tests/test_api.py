@@ -123,7 +123,9 @@ async def process_and_publish(msg):
 
 
 async def test_health(client):
-    assert (await client.get("/health/live")).json() == {"status": "UP"}
+    from app import __version__
+
+    assert (await client.get("/health/live")).json() == {"status": "UP", "version": __version__}
     r = await client.get("/health/ready")
     assert r.status_code == 200 and r.json()["checks"]["database"] == "UP"
 

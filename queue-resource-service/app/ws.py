@@ -7,6 +7,7 @@ from datetime import date
 from fastapi import APIRouter, Query, WebSocket, WebSocketDisconnect
 
 from app.db import SessionLocal
+from app.metrics import WS_CLIENTS
 from app.models import QueueType
 from app.realtime import broadcaster
 from app.service import QueueKey, build_snapshot, today
@@ -18,6 +19,7 @@ router = APIRouter(prefix="/api/v1/ws/queues")
 async def _serve(ws: WebSocket, key: QueueKey) -> None:
     await ws.accept()
     broadcaster.subscribe(key.channel, ws)
+    WS_CLIENTS.inc()
     try:
         async with SessionLocal() as s:
             snap = await build_snapshot(s, key)
@@ -27,6 +29,7 @@ async def _serve(ws: WebSocket, key: QueueKey) -> None:
     except WebSocketDisconnect:
         pass
     finally:
+        WS_CLIENTS.dec()
         broadcaster.unsubscribe(key.channel, ws)
 
 

@@ -1,0 +1,158 @@
+asyncapi: 3.0.0
+info:
+  title: CliniLink Queue & Resource Management Service - consumed events
+  version: 1.1.0
+  description: |
+    Appointment events this service consumes to keep doctor and resource queues in sync (FR9, FR21).
+    The producer is the Appointment Management Service. Envelope: report section 6.5.
+
+    Delivery rules:
+    - Ack after the database commit only. The event_id is stored in the same transaction, so a
+      redelivered event is applied once (duplicates are acked and ignored).
+    - Ordering is not assumed: the last aggregate_version per appointment is stored, and events with
+      a version <= the stored one are acked and ignored.
+    - Malformed messages (invalid JSON, missing envelope fields, booked/rescheduled without the
+      required payload) are rejected without requeue and go to the dead-letter queue.
+    - Processing errors are requeued after a backoff of min(2^x-delivery-count, 10) seconds. The
+      quorum queue dead-letters a message after 5 deliveries (x-delivery-limit).
+    - Routing keys that do not match an action below are acked and ignored.
+servers:
+  local:
+    host: localhost:5673
+    protocol: amqp
+    pathname: /clinilink
+    description: Standalone broker from compose.yaml (vhost "clinilink"). In the full platform, infra/rabbitmq.
+defaultContentType: application/json
+
+channels:
+  appointmentEvents:
+    address: queue-resource-service.appointment-events
+    description: Quorum queue bound to exchange clinilink.events (topic) with "appointment.*".
+    messages:
+      booked: { $ref: '#/components/messages/AppointmentBooked' }
+      rescheduled: { $ref: '#/components/messages/AppointmentRescheduled' }
+      cancelled: { $ref: '#/components/messages/AppointmentCancelled' }
+      autoCancelledLate: { $ref: '#/components/messages/AppointmentAutoCancelledLate' }
+      cancelledDoctorAbsent: { $ref: '#/components/messages/AppointmentCancelledDoctorAbsent' }
+      noShow: { $ref: '#/components/messages/AppointmentNoShow' }
+      expired: { $ref: '#/components/messages/AppointmentExpired' }
+      checkedIn: { $ref: '#/components/messages/AppointmentCheckedIn' }
+      completed: { $ref: '#/components/messages/AppointmentCompleted' }
+    bindings:
+      amqp:
+        is: queue
+        queue:
+          name: queue-resource-service.appointment-events
+          durable: true
+          exclusive: false
+          autoDelete: false
+  appointmentEventsDeadLetter:
+    address: queue-resource-service.appointment-events.dlq
+    description: Messages rejected as malformed, or that exceeded the delivery limit (via exchange clinilink.dlx).
+
+operations:
+  consumeAppointmentEvents:
+    action: receive
+    channel: { $ref: '#/channels/appointmentEvents' }
+    summary: Apply appointment changes to the doctor and resource queues, then push snapshots over WebSocket.
+
+components:
+  schemas:
+    Envelope:
+      type: object
+      required: [event_id, event_type, aggregate_id, aggregate_version, occurred_at]
+      properties:
+        event_id: { type: string, format: uuid, description: Unique per event; used for deduplication. }
+        event_type: { type: string, description: "e.g. AppointmentBooked. Used when the routing key is not appointment.*" }
+        event_version: { type: integer, default: 1 }
+        aggregate_id: { type: string, format: uuid, description: The appointment ID. }
+        aggregate_version: { type: integer, minimum: 1, description: Increases with each change of the appointment. }
+        occurred_at: { type: string, format: date-time }
+        correlation_id: { type: string, description: Propagated to the logs. }
+        producer: { type: string, examples: [appointment-service] }
+        payload: { type: object }
+    AppointmentPayload:
+      type: object
+      description: Payload of booked and rescheduled (the new date/time/doctor/resource).
+      required: [patient_id, doctor_id, appointment_date, start_time]
+      properties:
+        patient_id: { type: string, format: uuid }
+        doctor_id: { type: string, format: uuid }
+        appointment_date: { type: string, format: date }
+        start_time: { type: string, examples: ["10:00"] }
+        end_time: { type: [string, "null"], examples: ["10:30"] }
+        facility_id: { type: [string, "null"], format: uuid }
+        resource_id: { type: [string, "null"], format: uuid, description: Room or equipment; adds a resource-queue entry. }
+    EnvelopeWithAppointment:
+      allOf:
+        - $ref: '#/components/schemas/Envelope'
+        - type: object
+          required: [payload]
+          properties:
+            payload: { $ref: '#/components/schemas/AppointmentPayload' }
+
+  messages:
+    AppointmentBooked:
+      name: appointment.booked
+      summary: Adds a WAITING entry to the doctor's queue, and to the resource's queue when resource_id is set.
+      payload: { $ref: '#/components/schemas/EnvelopeWithAppointment' }
+      examples:
+        - name: booked
+          payload:
+            event_id: 6f1c1a43-2b6e-4f5c-9d0a-0c1d2e3f4a5b
+            event_type: AppointmentBooked
+            event_version: 1
+            aggregate_id: 2a9b5c1e-7d3f-4e8a-b6c2-1f0e9d8c7b6a
+            aggregate_version: 1
+            occurred_at: "2026-12-02T08:15:00Z"
+            correlation_id: 0d6e2f4a-1b3c-4d5e-8f9a-0b1c2d3e4f5a
+            producer: appointment-service
+            payload:
+              patient_id: 9c8b7a6d-5e4f-4a3b-2c1d-0e9f8a7b6c5d
+              doctor_id: 1e2d3c4b-5a69-4788-9a0b-c1d2e3f4a5b6
+              appointment_date: "2026-12-03"
+              start_time: "10:00"
+              end_time: "10:30"
+              facility_id: null
+              resource_id: 7a6b5c4d-3e2f-4109-8a7b-6c5d4e3f2a1b
+    AppointmentRescheduled:
+      name: appointment.rescheduled
+      summary: Moves the entry to the new day / doctor / resource, or updates its time. Re-activates a removed entry.
+      payload: { $ref: '#/components/schemas/EnvelopeWithAppointment' }
+    AppointmentCancelled:
+      name: appointment.cancelled
+      summary: Active entries become REMOVED.
+      payload: { $ref: '#/components/schemas/Envelope' }
+      examples:
+        - name: cancelled
+          payload:
+            event_id: 3b4c5d6e-7f80-4192-a3b4-c5d6e7f8091a
+            event_type: AppointmentCancelled
+            aggregate_id: 2a9b5c1e-7d3f-4e8a-b6c2-1f0e9d8c7b6a
+            aggregate_version: 2
+            occurred_at: "2026-12-02T09:00:00Z"
+            payload: {}
+    AppointmentAutoCancelledLate:
+      name: appointment.auto_cancelled_late
+      summary: Active entries become REMOVED.
+      payload: { $ref: '#/components/schemas/Envelope' }
+    AppointmentCancelledDoctorAbsent:
+      name: appointment.cancelled_doctor_absent
+      summary: Active entries become REMOVED (doctor absences reach this service through this event).
+      payload: { $ref: '#/components/schemas/Envelope' }
+    AppointmentNoShow:
+      name: appointment.no_show
+      summary: Active entries become REMOVED.
+      payload: { $ref: '#/components/schemas/Envelope' }
+    AppointmentExpired:
+      name: appointment.expired
+      summary: Active entries become REMOVED.
+      payload: { $ref: '#/components/schemas/Envelope' }
+    AppointmentCheckedIn:
+      name: appointment.checked_in
+      summary: Sets checked_in on active entries (status unchanged).
+      payload: { $ref: '#/components/schemas/Envelope' }
+    AppointmentCompleted:
+      name: appointment.completed
+      summary: Entries that are not REMOVED become DONE.
+      payload: { $ref: '#/components/schemas/Envelope' }

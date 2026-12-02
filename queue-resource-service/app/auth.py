@@ -6,7 +6,8 @@ import uuid
 from dataclasses import dataclass
 
 import jwt
-from fastapi import Header
+from fastapi import Depends
+from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
 
 from app.config import settings
 from app.errors import ProblemError
@@ -14,6 +15,8 @@ from app.models import QueueType
 
 log = logging.getLogger(__name__)
 
+# auto_error=False: we answer with our own Problem Details instead of FastAPI's 403.
+bearer = HTTPBearer(auto_error=False, description="Keycloak access token (JWT)")
 STAFF_ROLES = frozenset({"STAFF", "ADMIN", "SUPER_ADMIN"})
 _jwks_client = jwt.PyJWKClient(settings.auth_jwks_url, cache_keys=True) if settings.auth_jwks_url else None
 
@@ -64,11 +67,13 @@ def principal_from_claims(claims: dict) -> Principal:
     return Principal(user_id=user_id, roles=frozenset(r.upper() for r in roles))
 
 
-async def current_principal(authorization: str | None = Header(default=None)) -> Principal:
-    if not authorization or not authorization.lower().startswith("bearer "):
+async def current_principal(
+    credentials: HTTPAuthorizationCredentials | None = Depends(bearer),
+) -> Principal:
+    if credentials is None:
         raise _unauthorized("Missing bearer token.")
     try:
-        claims = await _decode(authorization[7:].strip())
+        claims = await _decode(credentials.credentials)
     except jwt.PyJWTError as exc:
         raise _unauthorized(f"Invalid token: {exc}")
     return principal_from_claims(claims)

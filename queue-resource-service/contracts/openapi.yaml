@@ -1,0 +1,527 @@
+openapi: 3.1.0
+info:
+  title: CliniLink Queue & Resource Management Service
+  description: 'Live doctor and resource queues (FR9, FR19-FR21, NFR9). WebSocket: /api/v1/ws/queues/doctors/{doctor_id} and
+    /api/v1/ws/queues/resources/{resource_id} (public, anonymized).'
+  version: 1.1.0
+paths:
+  /health/live:
+    get:
+      tags:
+      - health
+      summary: Process is running
+      operationId: live_health_live_get
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema: {}
+  /health/ready:
+    get:
+      tags:
+      - health
+      summary: Ready to serve traffic
+      description: 'Only the database is required. If RabbitMQ or Redis is down, the service still serves
+
+        queues (possibly stale), so it reports DEGRADED instead of going out of rotation.'
+      operationId: ready_health_ready_get
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema: {}
+  /api/v1/queues/doctors/{doctor_id}:
+    get:
+      tags:
+      - queues
+      summary: Current queue of a doctor (FR19)
+      operationId: get_doctor_queue_api_v1_queues_doctors__doctor_id__get
+      security:
+      - HTTPBearer: []
+      parameters:
+      - name: doctor_id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+          title: Doctor Id
+      - name: date
+        in: query
+        required: false
+        schema:
+          anyOf:
+          - type: string
+            format: date
+          - type: 'null'
+          description: YYYY-MM-DD, defaults to today
+          title: Date
+        description: YYYY-MM-DD, defaults to today
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/QueueSnapshot'
+        '400':
+          description: Invalid parameter (VALIDATION_FAILED)
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/ProblemDetails'
+        '401':
+          description: Missing or invalid token (UNAUTHORIZED)
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/ProblemDetails'
+        '503':
+          description: Authentication not configured (AUTH_NOT_CONFIGURED)
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/ProblemDetails'
+  /api/v1/queues/resources/{resource_id}:
+    get:
+      tags:
+      - queues
+      summary: Current queue of a facility resource (FR20)
+      operationId: get_resource_queue_api_v1_queues_resources__resource_id__get
+      security:
+      - HTTPBearer: []
+      parameters:
+      - name: resource_id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+          title: Resource Id
+      - name: date
+        in: query
+        required: false
+        schema:
+          anyOf:
+          - type: string
+            format: date
+          - type: 'null'
+          description: YYYY-MM-DD, defaults to today
+          title: Date
+        description: YYYY-MM-DD, defaults to today
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/QueueSnapshot'
+        '400':
+          description: Invalid parameter (VALIDATION_FAILED)
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/ProblemDetails'
+        '401':
+          description: Missing or invalid token (UNAUTHORIZED)
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/ProblemDetails'
+        '503':
+          description: Authentication not configured (AUTH_NOT_CONFIGURED)
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/ProblemDetails'
+  /api/v1/queues/me:
+    get:
+      tags:
+      - queues
+      summary: The caller's own place in today's and upcoming queues
+      operationId: get_my_entries_api_v1_queues_me_get
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                items:
+                  $ref: '#/components/schemas/MyQueueEntry'
+                type: array
+                title: Response Get My Entries Api V1 Queues Me Get
+        '400':
+          description: Invalid parameter (VALIDATION_FAILED)
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/ProblemDetails'
+        '401':
+          description: Missing or invalid token (UNAUTHORIZED)
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/ProblemDetails'
+        '503':
+          description: Authentication not configured (AUTH_NOT_CONFIGURED)
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/ProblemDetails'
+      security:
+      - HTTPBearer: []
+  /api/v1/queues/{queue_id}/call-next:
+    post:
+      tags:
+      - queues
+      summary: Call the next waiting patient (queue's doctor or staff)
+      operationId: post_call_next_api_v1_queues__queue_id__call_next_post
+      security:
+      - HTTPBearer: []
+      parameters:
+      - name: queue_id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+          title: Queue Id
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CallNextResult'
+        '400':
+          description: Invalid parameter (VALIDATION_FAILED)
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/ProblemDetails'
+        '401':
+          description: Missing or invalid token (UNAUTHORIZED)
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/ProblemDetails'
+        '503':
+          description: Authentication not configured (AUTH_NOT_CONFIGURED)
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/ProblemDetails'
+        '403':
+          description: Not this queue's doctor, nor staff (FORBIDDEN)
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/ProblemDetails'
+        '404':
+          description: Unknown queue (QUEUE_NOT_FOUND)
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/ProblemDetails'
+        '409':
+          description: Nobody is waiting (QUEUE_EMPTY)
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/ProblemDetails'
+  /api/v1/queues/{queue_id}/entries/{entry_id}:
+    patch:
+      tags:
+      - queues
+      summary: Change an entry's status (queue's doctor or staff)
+      operationId: patch_entry_api_v1_queues__queue_id__entries__entry_id__patch
+      security:
+      - HTTPBearer: []
+      parameters:
+      - name: queue_id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+          title: Queue Id
+      - name: entry_id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+          title: Entry Id
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/StatusUpdate'
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/QueueSnapshot'
+        '400':
+          description: Invalid parameter (VALIDATION_FAILED)
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/ProblemDetails'
+        '401':
+          description: Missing or invalid token (UNAUTHORIZED)
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/ProblemDetails'
+        '503':
+          description: Authentication not configured (AUTH_NOT_CONFIGURED)
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/ProblemDetails'
+        '403':
+          description: Not this queue's doctor, nor staff (FORBIDDEN)
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/ProblemDetails'
+        '404':
+          description: Unknown queue (QUEUE_NOT_FOUND) or entry (ENTRY_NOT_FOUND)
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/ProblemDetails'
+        '409':
+          description: Transition not allowed (INVALID_TRANSITION)
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/ProblemDetails'
+components:
+  schemas:
+    CallNextResult:
+      properties:
+        called:
+          $ref: '#/components/schemas/EntryView'
+        queue:
+          $ref: '#/components/schemas/QueueSnapshot'
+      type: object
+      required:
+      - called
+      - queue
+      title: CallNextResult
+    EntryStatus:
+      type: string
+      enum:
+      - WAITING
+      - CALLED
+      - IN_CONSULTATION
+      - DONE
+      - REMOVED
+      title: EntryStatus
+    EntryView:
+      properties:
+        entry_id:
+          type: string
+          format: uuid
+          title: Entry Id
+        position:
+          type: integer
+          title: Position
+        status:
+          $ref: '#/components/schemas/EntryStatus'
+        scheduled_start:
+          type: string
+          format: time
+          title: Scheduled Start
+        scheduled_end:
+          anyOf:
+          - type: string
+            format: time
+          - type: 'null'
+          title: Scheduled End
+        estimated_time:
+          type: string
+          format: date-time
+          title: Estimated Time
+        checked_in:
+          type: boolean
+          title: Checked In
+        appointment_id:
+          anyOf:
+          - type: string
+            format: uuid
+          - type: 'null'
+          title: Appointment Id
+        patient_id:
+          anyOf:
+          - type: string
+            format: uuid
+          - type: 'null'
+          title: Patient Id
+        is_mine:
+          anyOf:
+          - type: boolean
+          - type: 'null'
+          title: Is Mine
+      type: object
+      required:
+      - entry_id
+      - position
+      - status
+      - scheduled_start
+      - estimated_time
+      - checked_in
+      title: EntryView
+    MyQueueEntry:
+      properties:
+        queue_id:
+          type: string
+          format: uuid
+          title: Queue Id
+        type:
+          $ref: '#/components/schemas/QueueType'
+        doctor_id:
+          anyOf:
+          - type: string
+            format: uuid
+          - type: 'null'
+          title: Doctor Id
+        resource_id:
+          anyOf:
+          - type: string
+            format: uuid
+          - type: 'null'
+          title: Resource Id
+        date:
+          type: string
+          format: date
+          title: Date
+        entry:
+          $ref: '#/components/schemas/EntryView'
+      type: object
+      required:
+      - queue_id
+      - type
+      - date
+      - entry
+      title: MyQueueEntry
+    ProblemDetails:
+      properties:
+        type:
+          type: string
+          title: Type
+        title:
+          type: string
+          title: Title
+        status:
+          type: integer
+          title: Status
+        code:
+          type: string
+          title: Code
+        detail:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Detail
+        instance:
+          type: string
+          title: Instance
+        correlation_id:
+          type: string
+          title: Correlation Id
+      type: object
+      required:
+      - type
+      - title
+      - status
+      - code
+      - instance
+      - correlation_id
+      title: ProblemDetails
+      description: RFC 7807 error body (media type application/problem+json).
+    QueueSnapshot:
+      properties:
+        queue_id:
+          anyOf:
+          - type: string
+            format: uuid
+          - type: 'null'
+          title: Queue Id
+        type:
+          $ref: '#/components/schemas/QueueType'
+        doctor_id:
+          anyOf:
+          - type: string
+            format: uuid
+          - type: 'null'
+          title: Doctor Id
+        resource_id:
+          anyOf:
+          - type: string
+            format: uuid
+          - type: 'null'
+          title: Resource Id
+        facility_id:
+          anyOf:
+          - type: string
+            format: uuid
+          - type: 'null'
+          title: Facility Id
+        date:
+          type: string
+          format: date
+          title: Date
+        waiting_count:
+          type: integer
+          title: Waiting Count
+        current:
+          items:
+            $ref: '#/components/schemas/EntryView'
+          type: array
+          title: Current
+        waiting:
+          items:
+            $ref: '#/components/schemas/EntryView'
+          type: array
+          title: Waiting
+        updated_at:
+          type: string
+          format: date-time
+          title: Updated At
+      type: object
+      required:
+      - queue_id
+      - type
+      - date
+      - waiting_count
+      - current
+      - waiting
+      - updated_at
+      title: QueueSnapshot
+    QueueType:
+      type: string
+      enum:
+      - DOCTOR
+      - RESOURCE
+      title: QueueType
+    StatusUpdate:
+      properties:
+        status:
+          $ref: '#/components/schemas/EntryStatus'
+      type: object
+      required:
+      - status
+      title: StatusUpdate
+  securitySchemes:
+    HTTPBearer:
+      type: http
+      description: Keycloak access token (JWT)
+      scheme: bearer

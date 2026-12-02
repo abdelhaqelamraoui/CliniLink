@@ -8,6 +8,7 @@ Delivery rules (report section 6.5):
 import asyncio
 import enum
 import logging
+from datetime import datetime, timezone
 
 import aio_pika
 from pydantic import ValidationError
@@ -16,6 +17,7 @@ from app.config import settings
 from app.db import SessionLocal
 from app.events import NEEDS_PAYLOAD, AppointmentPayload, EventEnvelope, event_action
 from app.logging_setup import correlation_id_var
+from app.metrics import EVENT_LAG, EVENTS
 from app.realtime import publish_snapshots
 from app.service import QueueKey, apply_event
 
@@ -30,6 +32,12 @@ class Outcome(str, enum.Enum):
 
 
 async def process_message(body: bytes, routing_key: str | None) -> tuple[Outcome, set[QueueKey]]:
+    outcome, keys = await _process(body, routing_key)
+    EVENTS.labels(outcome.value).inc()
+    return outcome, keys
+
+
+async def _process(body: bytes, routing_key: str | None) -> tuple[Outcome, set[QueueKey]]:
     try:
         env = EventEnvelope.model_validate_json(body)
         action = event_action(routing_key, env.event_type)
@@ -45,6 +53,8 @@ async def process_message(body: bytes, routing_key: str | None) -> tuple[Outcome
         if keys is None:
             return Outcome.DUPLICATE, set()
         log.info("Processed %s (%s) for appointment %s", env.event_type, env.event_id, env.aggregate_id)
+        occurred = env.occurred_at if env.occurred_at.tzinfo else env.occurred_at.replace(tzinfo=timezone.utc)
+        EVENT_LAG.observe(max(0.0, (datetime.now(timezone.utc) - occurred).total_seconds()))
         return Outcome.ACK, keys
     except Exception:
         log.exception("Failed to process event %s, will retry", env.event_id)

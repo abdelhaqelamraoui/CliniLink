@@ -46,7 +46,7 @@ replicas, set `RUN_MIGRATIONS=false` and run the migration once (for example as 
 
 ## Tests
 
-72 tests run in Docker against a throwaway PostgreSQL, RabbitMQ and Redis:
+82 tests run in Docker against a throwaway PostgreSQL, RabbitMQ and Redis:
 
 ```bash
 docker compose -f compose.test.yaml up --build --abort-on-container-exit --exit-code-from tests
@@ -60,6 +60,8 @@ docker compose -f compose.test.yaml down -v
 | `test_auth.py` | role mapping, who manages which queue, Keycloak RS256 tokens (expired, wrong audience / issuer / key), missing auth config |
 | `test_consumer.py` | ack / reject to DLQ / requeue with backoff for each outcome, routing key mapping |
 | `test_realtime.py` | WebSocket fan-out, dropped clients, fallback when Redis is down |
+| `test_metrics.py` | `/metrics`: HTTP by route template, event outcomes and lag, call-next results, WebSocket clients |
+| `test_contracts.py` | `contracts/openapi.yaml` matches the code, AsyncAPI routing keys and examples match the consumer, versions agree |
 | `test_integration.py` | real RabbitMQ (exchange → consumer → database, malformed → DLQ) and Redis (update reaches another instance) |
 
 The session runs the real migrations up, and down at the end. `test_integration.py` is skipped when
@@ -106,9 +108,35 @@ pub/sub, so clients on any instance receive them.
 
 ### Health
 
-- `GET /health/live`: the process is up (used by the Docker healthcheck)
+- `GET /health/live`: the process is up, with the running version (used by the Docker healthcheck)
 - `GET /health/ready`: `503` if the database is down. `200` with `DEGRADED` if RabbitMQ or Redis is
   down: queues are still served, but may be stale until the broker comes back (report 4.3.4).
+
+### Metrics
+
+`GET /metrics` (Prometheus format, not behind the gateway):
+
+| Metric | Use |
+|---|---|
+| `http_requests_total{method,route,status}` | request rate and error rate per endpoint |
+| `http_request_duration_seconds{method,route}` | p95 latency: `histogram_quantile(0.95, sum by (le, route) (rate(http_request_duration_seconds_bucket[1m])))` |
+| `queue_events_total{outcome}` | events `ack` / `duplicate` / `reject` (to DLQ) / `retry` |
+| `queue_event_lag_seconds` | appointment change (`occurred_at`) → queue updated: the NFR9 queue delay |
+| `queue_push_duration_seconds` | time to build and publish the changed snapshots |
+| `queue_websocket_clients` | connected screens and patients |
+| `queue_call_next_total{result}` | `called` / `empty` |
+| `queue_broker_connected`, `queue_service_info{version}` | consumer state, running version |
+
+## Contracts
+
+- [`contracts/openapi.yaml`](contracts/openapi.yaml): OpenAPI 3.1 of the HTTP API, with the bearer
+  auth scheme and the Problem Details errors of each endpoint. Generated from the code; a test fails
+  when it is stale. Regenerate with:
+  ```bash
+  docker compose -f compose.test.yaml run --rm --no-deps -v "$PWD/contracts:/app/contracts" tests python -m scripts.export_openapi
+  ```
+- [`contracts/asyncapi.yaml`](contracts/asyncapi.yaml): AsyncAPI 3.0 of the consumed events: channel,
+  routing keys, envelope and payload schemas, delivery rules. A test checks it against the consumer.
 
 ## Events consumed
 
@@ -165,6 +193,81 @@ Schema changes go through Alembic migrations in `migrations/versions/`.
 | `AUTH_ALLOW_UNVERIFIED` | `false` | dev only, accepts unsigned tokens (no Keycloak yet) |
 | `TIMEZONE` | `Europe/Paris` | for "today" and `estimated_time` |
 | `RUN_MIGRATIONS` | `true` | run `alembic upgrade head` at container start |
+| `CONSUMER_ENABLED` | `true` | `false` = HTTP only, no RabbitMQ consumer |
+| `RABBITMQ_PREFETCH` | `10` | unacked messages per consumer |
+| `LOG_LEVEL` | `INFO` | |
+
+[`.env.example`](.env.example) lists them with local values (no real secrets). Copy it to `.env` to run
+the service outside Docker.
+
+## Operations
+
+All commands from this folder, on the standalone stack (`compose.yaml`).
+
+| Task | Command |
+|---|---|
+| Start from scratch | `docker compose up -d --build --wait` (migrations run at start) |
+| Check health | `curl localhost:8004/health/ready` → `UP`, or `DEGRADED` if RabbitMQ / Redis is down |
+| Logs (one line per request / event, with `cid=` correlation ID) | `docker compose logs -f queue-resource-service` |
+| Metrics | `curl localhost:8004/metrics`, or `docker compose --profile monitoring up -d` → Prometheus on http://localhost:9094 |
+| Messages in error | RabbitMQ UI → Queues → `queue-resource-service.appointment-events.dlq` |
+| Stop, keep the data | `docker compose stop` then `docker compose start` (or `down` / `up`: volumes are kept) |
+| Reset everything (destroys queues and events) | `docker compose down -v` |
+
+**Unavailable service.** `docker compose ps` shows the health state; the container restarts on its own
+(`restart: unless-stopped`) and the Docker healthcheck polls `/health/live` every 10 s. If it keeps
+restarting, `docker compose logs queue-resource-service` shows why (usually the database). While the
+service is down, RabbitMQ keeps the appointment events, and they are applied when it is back: queues
+are stale, never lost.
+
+**Several instances.** The service is stateless: the queues are in PostgreSQL, events are shared by
+competing consumers on one RabbitMQ queue, and WebSocket updates go through Redis to every instance.
+With more than one replica, set `RUN_MIGRATIONS=false` on all but one and put them behind the gateway /
+a load balancer. Locally, `docker compose up -d --scale queue-resource-service=3` needs the
+`ports:` mapping removed (one host port per container).
+
+## Update and rollback
+
+Versions are git tags `queue-resource-service/v<version>`, and `app/__init__.py` holds the version
+(also shown by `/health/live`, `/metrics` and the OpenAPI document).
+
+| Version | Changes | Migration |
+|---|---|---|
+| 1.0.0 | queues, events, WebSocket, standalone Docker, tests | `0001` |
+| 1.1.0 | `/metrics`, OpenAPI / AsyncAPI contracts, bearer auth scheme in OpenAPI, version in `/health/live` | none (still `0001`) |
+
+`scripts/update-rollback.sh 1.0.0 1.1.0` runs the whole check on the standalone stack: it builds both
+images from their tags, starts 1.0.0, books an appointment through RabbitMQ, updates to 1.1.0, then
+rolls back to 1.0.0, checking the version, readiness and that the queue is intact after each switch.
+
+By hand:
+
+```bash
+git archive queue-resource-service/v1.1.0:queue-resource-service | docker build -t clinilink/queue-resource-service:1.1.0 -
+QUEUE_SERVICE_VERSION=1.1.0 docker compose up -d --no-build --wait queue-resource-service   # update
+QUEUE_SERVICE_VERSION=1.0.0 docker compose up -d --no-build --wait queue-resource-service   # rollback
+```
+
+- **Downtime:** one container is recreated, so the API and WebSockets are unavailable for a few
+  seconds (the script measures it). With two or more instances behind the gateway, update them one
+  at a time for no downtime.
+- **In-flight work:** events are acked only after their commit, so a message being processed during
+  the switch is redelivered and applied once. WebSocket clients reconnect and get a fresh snapshot.
+- **API compatibility:** 1.1.0 only adds `/metrics` and a `version` field in `/health/live`; `/api/v1`
+  is unchanged, so both versions can run side by side.
+- **Data migrations:** 1.0.0 → 1.1.0 has none, so rollback is direct. When a version adds a migration,
+  roll back by first running its `downgrade` with the new image
+  (`docker compose run --rm -e RUN_MIGRATIONS=false queue-resource-service alembic downgrade <previous revision>`), then
+  starting the old image. The tests run every migration up and down. If a downgrade would lose data,
+  restore the database backup taken before the update instead
+  (`docker compose exec queue-db pg_dump -U queue queue_db > backup.sql`).
+
+## CI
+
+[`.github/workflows/queue-resource-service.yml`](../.github/workflows/queue-resource-service.yml) runs on
+changes to this folder: the test suite (with PostgreSQL, RabbitMQ and Redis), then builds the runtime
+image and checks it starts. On a `queue-resource-service/v*` tag it pushes the image to
+`ghcr.io/<owner>/clinilink-queue-resource-service:<version>`.
 
 ## Requirements
 

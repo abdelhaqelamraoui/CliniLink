@@ -1,6 +1,6 @@
 # syntax=docker/dockerfile:1
 # CliniLink MS4 - Queue & Resource Management Service
-#   docker build -t clinilink/queue-resource-service:1.0 .            -> runtime image
+#   docker build -t clinilink/queue-resource-service:1.1.0 .            -> runtime image
 #   docker build --target test -t clinilink/queue-resource-service:test .  -> image with the test suite
 
 FROM python:3.12-slim AS base
@@ -22,6 +22,8 @@ COPY requirements.txt requirements-dev.txt pyproject.toml alembic.ini ./
 RUN pip install -r requirements-dev.txt
 COPY migrations ./migrations
 COPY app ./app
+COPY contracts ./contracts
+COPY scripts ./scripts
 COPY tests ./tests
 CMD ["pytest", "-q"]
 
