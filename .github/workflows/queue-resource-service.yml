@@ -1,0 +1,53 @@
+# CI for the Queue & Resource Management Service only (each service has its own workflow).
+name: queue-resource-service
+
+on:
+  push:
+    paths: ["queue-resource-service/**", ".github/workflows/queue-resource-service.yml"]
+    tags: ["queue-resource-service/v*"]
+  pull_request:
+    paths: ["queue-resource-service/**", ".github/workflows/queue-resource-service.yml"]
+  workflow_dispatch:
+
+defaults:
+  run:
+    working-directory: queue-resource-service
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - name: Tests (PostgreSQL, RabbitMQ, Redis in Docker)
+        run: docker compose -f compose.test.yaml up --build --abort-on-container-exit --exit-code-from tests
+      - name: Clean up
+        if: always()
+        run: docker compose -f compose.test.yaml down -v
+
+  image:
+    needs: test
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      packages: write
+    steps:
+      - uses: actions/checkout@v4
+      - name: Version
+        id: v
+        run: echo "version=$(sed -E 's/__version__ = "(.*)"/\1/' app/__init__.py)" >> "$GITHUB_OUTPUT"
+      - name: Build runtime image
+        run: docker build -t queue-resource-service:${{ steps.v.outputs.version }} .
+      - name: Smoke test (container starts and answers /health/live)
+        run: |
+          docker run -d --name qrs -e AUTH_ALLOW_UNVERIFIED=true -e CONSUMER_ENABLED=false -e RUN_MIGRATIONS=false \
+            -p 8000:8000 queue-resource-service:${{ steps.v.outputs.version }}
+          for i in $(seq 1 30); do curl -fs localhost:8000/health/live && exit 0; sleep 1; done
+          docker logs qrs; exit 1
+      - name: Push to GitHub Container Registry (release tags only)
+        if: startsWith(github.ref, 'refs/tags/queue-resource-service/v')
+        run: |
+          image=ghcr.io/${GITHUB_REPOSITORY_OWNER,,}/clinilink-queue-resource-service:${{ steps.v.outputs.version }}
+          echo "${{ secrets.GITHUB_TOKEN }}" | docker login ghcr.io -u "${{ github.actor }}" --password-stdin
+          docker tag queue-resource-service:${{ steps.v.outputs.version }} "$image"
+          docker push "$image"
