@@ -18,6 +18,7 @@ class Principal:
     last_name: str | None
     roles: frozenset[RoleName]
 
+
 class TokenValidator(Protocol):
     async def validate(self, token: str) -> Principal:
         """Raises ``Unauthenticated`` (401) or ``IdentityProviderUnavailable`` (503)."""

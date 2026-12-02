@@ -69,7 +69,9 @@ async def provision_own_profile(
     if not principal.email_verified:
         raise ForbiddenOperationError("the email address is not verified")
     if not (principal.email and principal.first_name and principal.last_name):
-        raise InvalidValueError("token", "the email, given_name and family_name claims are required")
+        raise InvalidValueError(
+            "token", "the email, given_name and family_name claims are required"
+        )
 
     account = UserAccount.provision_self(
         user_id=principal.user_id,

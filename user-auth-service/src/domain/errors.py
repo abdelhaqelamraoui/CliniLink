@@ -57,6 +57,7 @@ class IdentityProviderUnavailableError(DomainError):
 
     code = "IDENTITY_PROVIDER_UNAVAILABLE"
 
+
 class UnauthenticatedError(DomainError):
     """Missing, malformed, expired or otherwise invalid access token (HTTP 401)."""
 

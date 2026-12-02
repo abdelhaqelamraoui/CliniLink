@@ -3,7 +3,7 @@
 * keys are cached for ``ttl_seconds``;
 * an unknown ``kid`` triggers a refresh at most once per ``min_refresh_interval_seconds``;
 * when a refresh fails, cached (even expired) keys keep being used;
-* with no cached keys and an unreachable provider: IdentityProviderUnavailable.
+* with no cached keys and an unreachable provider: IdentityProviderUnavailableError.
 """
 
 from __future__ import annotations
@@ -19,7 +19,7 @@ import httpx
 import jwt
 from jwt.algorithms import RSAAlgorithm
 
-from src.domain.errors import IdentityProviderUnavailable, Unauthenticated
+from src.domain.errors import IdentityProviderUnavailableError, UnauthenticatedError
 
 logger = logging.getLogger(__name__)
 
@@ -86,10 +86,10 @@ class JwksCache:
                 if may_refresh:
                     await self._refresh()
                 elif not self._keys:
-                    raise IdentityProviderUnavailable("the signing keys are not available")
+                    raise IdentityProviderUnavailableError("the signing keys are not available")
             key = self._keys.get(kid)
         if key is None:
-            raise Unauthenticated("the token was signed with an unknown key")
+            raise UnauthenticatedError("the token was signed with an unknown key")
         return key
 
     async def _refresh(self) -> None:
@@ -103,7 +103,7 @@ class JwksCache:
         except (httpx.HTTPError, ValueError) as error:
             logger.warning("JWKS refresh failed (%s)", type(error).__name__)
             if not self._keys:
-                raise IdentityProviderUnavailable("the signing keys cannot be fetched") from error
+                raise IdentityProviderUnavailableError("the signing keys cannot be fetched") from error
             return  # keep serving the stale keys
         self._keys = keys
         self._fetched_at = self._last_attempt

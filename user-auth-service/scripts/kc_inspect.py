@@ -155,7 +155,7 @@ def check_realm(token: str) -> None:
 
     print("\n== Realm roles ==")
     names = {role["name"] for role in admin_get(token, f"{REALM}/roles")}
-    check(ALL_ROLES <= names, "the five CliniLink roles exist")
+    check(names >= ALL_ROLES, "the five CliniLink roles exist")
     composites = {
         role["name"] for role in admin_get(token, f"{REALM}/roles/default-roles-{REALM}/composites")
     }

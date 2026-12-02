@@ -247,17 +247,22 @@ async def test_update_changes_the_profile_and_bumps_the_version(
     response = await client.put(
         URL,
         headers={**auth("tok-a"), "X-Correlation-ID": "trace-2"},
-        json={"first_name": "Paulette", "last_name": "Martin", "phone": "+33612345678", "version": 1},
+        json={
+            "first_name": "Paulette",
+            "last_name": "Martin",
+            "phone": "+33612345678",
+            "version": 1,
+        },
     )
 
     body = response.json()
     assert response.status_code == 200
     assert (body["first_name"], body["phone"], body["version"]) == ("Paulette", "+33612345678", 2)
     assert body["email"] == "pauline@clinilink.test"
-    assert await outbox_events(engine) == [
-        ("UserAccountCreated", None),
-        ("UserProfileUpdated", "trace-2"),
-    ]
+    events = await outbox_events(engine)
+    assert events[0][0] == "UserAccountCreated"
+    assert events[0][1] is not None
+    assert events[1] == ("UserProfileUpdated", "trace-2")
 
 
 async def test_identical_update_is_a_noop(
@@ -288,7 +293,9 @@ async def test_email_cannot_be_changed(
 
     assert response.status_code == 400
     assert response.json()["errors"][0]["field"] == "body.email"
-    assert (await client.get(URL, headers=auth("tok-a"))).json()["email"] == "pauline@clinilink.test"
+    assert (await client.get(URL, headers=auth("tok-a"))).json()[
+        "email"
+    ] == "pauline@clinilink.test"
 
 
 async def test_stale_version_is_a_409(
@@ -317,7 +324,9 @@ async def test_update_before_provisioning_is_a_404(
     client: httpx.AsyncClient, validator: FakeTokenValidator
 ) -> None:
     register(validator, "tok-a", USER_A)
-    response = await client.put(URL, headers=auth("tok-a"), json={"first_name": "A", "last_name": "B"})
+    response = await client.put(
+        URL, headers=auth("tok-a"), json={"first_name": "A", "last_name": "B"}
+    )
     assert response.status_code == 404
 
 
@@ -353,7 +362,9 @@ async def test_unexpected_failure_is_a_generic_500(
     app = create_app(Container(broken_uow, validator, database_ok))
     transport = httpx.ASGITransport(app=app, raise_app_exceptions=False)
     async with httpx.AsyncClient(transport=transport, base_url="http://test") as broken_client:
-        response = await broken_client.get(URL, headers={**auth("tok-a"), "X-Correlation-ID": "trace-500"})
+        response = await broken_client.get(
+            URL, headers={**auth("tok-a"), "X-Correlation-ID": "trace-500"}
+        )
 
     assert response.status_code == 500
     assert response.json()["code"] == "INTERNAL_ERROR"

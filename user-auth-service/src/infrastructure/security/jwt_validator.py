@@ -1,4 +1,4 @@
-"""Validates Keycloak access tokens. Every failure becomes ``Unauthenticated`` (401)."""
+"""Validates Keycloak access tokens. Every failure becomes ``UnauthenticatedError`` (401)."""
 
 from __future__ import annotations
 
@@ -9,7 +9,7 @@ from uuid import UUID
 import jwt
 
 from src.application.auth import Principal
-from src.domain.errors import Unauthenticated
+from src.domain.errors import UnauthenticatedError
 from src.domain.value_objects import RoleName
 from src.infrastructure.security.jwks import JwksCache
 
@@ -33,12 +33,12 @@ class JwtTokenValidator:
         try:
             header = jwt.get_unverified_header(token)
         except jwt.PyJWTError as error:
-            raise Unauthenticated("malformed token") from error
+            raise UnauthenticatedError("malformed token") from error
         if header.get("alg") != _ALGORITHM:
-            raise Unauthenticated("unsupported signing algorithm")
+            raise UnauthenticatedError("unsupported signing algorithm")
         kid = header.get("kid")
         if not isinstance(kid, str) or not kid:
-            raise Unauthenticated("missing key id")
+            raise UnauthenticatedError("missing key id")
 
         key = await self._jwks.get_key(kid)
         try:
@@ -54,7 +54,7 @@ class JwtTokenValidator:
         except jwt.PyJWTError as error:
             # The reason (expired, audience, issuer, signature...) is logged, never returned.
             logger.info("access token rejected: %s", type(error).__name__)
-            raise Unauthenticated("invalid token") from error
+            raise UnauthenticatedError("invalid token") from error
         return self._principal(claims)
 
     @staticmethod
@@ -62,7 +62,7 @@ class JwtTokenValidator:
         try:
             user_id = UUID(str(claims["sub"]))
         except ValueError as error:
-            raise Unauthenticated("invalid subject") from error
+            raise UnauthenticatedError("invalid subject") from error
 
         realm_access = claims.get("realm_access")
         raw_roles = realm_access.get("roles", []) if isinstance(realm_access, dict) else []

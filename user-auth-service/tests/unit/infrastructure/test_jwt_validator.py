@@ -27,7 +27,9 @@ KEY_A = rsa.generate_private_key(public_exponent=65537, key_size=2048)
 KEY_B = rsa.generate_private_key(public_exponent=65537, key_size=2048)
 
 
-def jwk(key: rsa.RSAPrivateKey, kid: str, *, alg: str = "RS256", use: str = "sig") -> dict[str, Any]:
+def jwk(
+    key: rsa.RSAPrivateKey, kid: str, *, alg: str = "RS256", use: str = "sig"
+) -> dict[str, Any]:
     entry: dict[str, Any] = json.loads(RSAAlgorithm.to_jwk(key.public_key()))
     entry.update(kid=kid, alg=alg, use=use)
     return entry
@@ -161,9 +163,7 @@ async def test_wrong_audience_is_rejected() -> None:
 async def test_wrong_issuer_is_rejected() -> None:
     validator, _ = make(FakeJwksServer())
     with pytest.raises(UnauthenticatedError):
-        await validator.validate(
-            token(claims(iss="http://keycloak:8080/realms/clinilink"))
-        )
+        await validator.validate(token(claims(iss="http://keycloak:8080/realms/clinilink")))
 
 
 @pytest.mark.parametrize("missing", ["exp", "iss", "sub", "aud"])
@@ -195,7 +195,7 @@ async def test_tampered_payload_is_rejected() -> None:
 
 async def test_alg_none_is_rejected() -> None:
     validator, _ = make(FakeJwksServer())
-    unsigned = jwt.encode(claims(), None, algorithm="none", headers={"kid": KID})
+    unsigned = jwt.encode(claims(), "", algorithm="none", headers={"kid": KID})
     with pytest.raises(UnauthenticatedError):
         await validator.validate(unsigned)
 
