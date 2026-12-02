@@ -7,6 +7,11 @@ import pytest
 
 from app.domain.entities.appointment import Appointment
 from app.domain.enums.appointment_status import AppointmentStatus
+from app.domain.exceptions.appointment_exceptions import (
+    AppointmentReschedulingError,
+    InvalidAppointmentTimeError,
+    InvalidAppointmentTransitionError,
+)
 from app.domain.value_objects.money import Money
 
 
@@ -48,7 +53,7 @@ def test_reserved_can_become_completed(appointment):
 
 
 def test_invalid_transition_is_rejected(appointment):
-    with pytest.raises(ValueError):
+    with pytest.raises(InvalidAppointmentTransitionError):
         appointment.transition_to(AppointmentStatus.COMPLETED)
 
 
@@ -68,7 +73,7 @@ def test_terminal_statuses_cannot_transition(appointment, terminal_status):
         appointment.transition_to(AppointmentStatus.RESERVED)
         appointment.transition_to(terminal_status)
 
-    with pytest.raises(ValueError):
+    with pytest.raises(InvalidAppointmentTransitionError):
         appointment.transition_to(AppointmentStatus.RESERVED)
 
 
@@ -95,14 +100,14 @@ def test_reschedule_rejects_non_reserved_appointment(appointment):
     new_start_at = datetime(2027, 3, 16, 11, 0, tzinfo=timezone.utc)
     new_end_at = new_start_at + timedelta(minutes=30)
 
-    with pytest.raises(ValueError):
+    with pytest.raises(AppointmentReschedulingError):
         appointment.reschedule(new_start_at, new_end_at)
 
 
 def test_reschedule_rejects_same_time(appointment):
     appointment.transition_to(AppointmentStatus.RESERVED)
 
-    with pytest.raises(ValueError):
+    with pytest.raises(AppointmentReschedulingError):
         appointment.reschedule(appointment.start_at, appointment.end_at)
 
 
@@ -110,7 +115,7 @@ def test_appointment_rejects_end_before_start():
     start_at = datetime(2027, 3, 15, 10, 0, tzinfo=timezone.utc)
     end_at = start_at - timedelta(minutes=30)
 
-    with pytest.raises(ValueError):
+    with pytest.raises(InvalidAppointmentTimeError):
         Appointment(
             id=uuid4(),
             patient_id=uuid4(),
@@ -125,7 +130,7 @@ def test_appointment_rejects_end_before_start():
 def test_appointment_rejects_equal_start_and_end():
     appointment_time = datetime(2027, 3, 15, 10, 0, tzinfo=timezone.utc)
 
-    with pytest.raises(ValueError):
+    with pytest.raises(InvalidAppointmentTimeError):
         Appointment(
             id=uuid4(),
             patient_id=uuid4(),
@@ -141,7 +146,7 @@ def test_appointment_rejects_naive_datetime():
     start_at = datetime(2027, 3, 15, 10, 0)
     end_at = datetime(2027, 3, 15, 10, 30)
 
-    with pytest.raises(ValueError):
+    with pytest.raises(InvalidAppointmentTimeError):
         Appointment(
             id=uuid4(),
             patient_id=uuid4(),

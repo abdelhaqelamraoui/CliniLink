@@ -5,6 +5,11 @@ from typing import ClassVar
 from uuid import UUID
 
 from app.domain.enums.appointment_status import AppointmentStatus
+from app.domain.exceptions.appointment_exceptions import (
+    AppointmentReschedulingError,
+    InvalidAppointmentTimeError,
+    InvalidAppointmentTransitionError,
+)
 from app.domain.value_objects.money import Money
 
 
@@ -57,7 +62,9 @@ class Appointment:
         end_at: datetime,
     ) -> None:
         if not isinstance(start_at, datetime) or not isinstance(end_at, datetime):
-            raise TypeError("Appointment times must be datetime objects")
+            raise InvalidAppointmentTimeError(
+                "Appointment times must be datetime objects"
+            )
 
         if (
             start_at.tzinfo is None
@@ -65,10 +72,14 @@ class Appointment:
             or end_at.tzinfo is None
             or end_at.utcoffset() is None
         ):
-            raise ValueError("Appointment times must be timezone-aware")
+            raise InvalidAppointmentTimeError(
+                "Appointment times must be timezone-aware"
+            )
 
         if start_at >= end_at:
-            raise ValueError("Appointment start time must be before end time")
+            raise InvalidAppointmentTimeError(
+                "Appointment start time must be before end time"
+            )
 
     @property
     def status(self) -> AppointmentStatus:
@@ -78,7 +89,7 @@ class Appointment:
     def transition_to(self, new_status: AppointmentStatus) -> None:
         """Change status only when the transition is allowed."""
         if new_status not in self._ALLOWED_TRANSITIONS[self.__status]:
-            raise ValueError(
+            raise InvalidAppointmentTransitionError(
                 f"Invalid appointment transition: "
                 f"{self.__status.value} -> {new_status.value}"
             )
@@ -92,7 +103,7 @@ class Appointment:
     ) -> None:
         """Change the appointment time without changing its status."""
         if self.__status != AppointmentStatus.RESERVED:
-            raise ValueError(
+            raise AppointmentReschedulingError(
                 "Only reserved appointments can be rescheduled"
             )
 
@@ -102,7 +113,7 @@ class Appointment:
             self.start_at == new_start_at
             and self.end_at == new_end_at
         ):
-            raise ValueError(
+            raise AppointmentReschedulingError(
                 "The new appointment time must differ from the current time"
             )
 
