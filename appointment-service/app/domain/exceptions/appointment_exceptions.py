@@ -17,3 +17,7 @@ class AppointmentReschedulingError(AppointmentDomainError):
 
 class InvalidAppointmentPriceError(AppointmentDomainError):
     """Raised when an appointment has an invalid price for its status."""
+
+
+class AppointmentCancellationError(AppointmentDomainError):
+    """Raised when an appointment cannot be cancelled."""

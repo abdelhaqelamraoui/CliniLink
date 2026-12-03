@@ -6,6 +6,7 @@ from uuid import UUID
 
 from app.domain.enums.appointment_status import AppointmentStatus
 from app.domain.exceptions.appointment_exceptions import (
+    AppointmentCancellationError,
     AppointmentReschedulingError,
     InvalidAppointmentPriceError,
     InvalidAppointmentTimeError,
@@ -108,6 +109,34 @@ class Appointment:
         self._validate_price_for_status(new_status)
 
         self.__status = new_status
+
+    def cancel(
+        self,
+        reason: str,
+        cancelled_by: UUID,
+    ) -> None:
+        """Cancel a reserved appointment and record who cancelled it."""
+
+        if self.__status != AppointmentStatus.RESERVED:
+            raise AppointmentCancellationError(
+                "Only reserved appointments can be cancelled"
+            )
+
+        if not isinstance(reason, str) or not reason.strip():
+            raise AppointmentCancellationError(
+                "A cancellation reason is required"
+            )
+
+        if not isinstance(cancelled_by, UUID):
+            raise AppointmentCancellationError(
+                "A valid user ID is required for cancellation"
+            )
+
+        self.transition_to(AppointmentStatus.CANCELLED)
+
+        self.cancellation_reason = reason.strip()
+        self.cancelled_by = cancelled_by
+        self.version += 1
 
     def reschedule(
         self,

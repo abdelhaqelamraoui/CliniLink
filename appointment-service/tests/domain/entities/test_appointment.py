@@ -8,6 +8,7 @@ import pytest
 from app.domain.entities.appointment import Appointment
 from app.domain.enums.appointment_status import AppointmentStatus
 from app.domain.exceptions.appointment_exceptions import (
+    AppointmentCancellationError,
     AppointmentReschedulingError,
     InvalidAppointmentPriceError,
     InvalidAppointmentTimeError,
@@ -201,3 +202,78 @@ def test_reserved_appointment_requires_price(appointment):
     appointment.transition_to(AppointmentStatus.RESERVED)
 
     assert appointment.price is not None
+
+
+def test_reserved_appointment_can_be_cancelled(appointment):
+    appointment.transition_to(AppointmentStatus.RESERVED)
+
+    actor_id = uuid4()
+    appointment.cancel(
+        reason="Patient request",
+        cancelled_by=actor_id,
+    )
+
+    assert appointment.status == AppointmentStatus.CANCELLED
+    assert appointment.cancellation_reason == "Patient request"
+    assert appointment.cancelled_by == actor_id
+    assert appointment.version == 2
+
+
+def test_requested_appointment_cannot_be_cancelled(appointment):
+    with pytest.raises(AppointmentCancellationError):
+        appointment.cancel(
+            reason="Patient request",
+            cancelled_by=uuid4(),
+        )
+
+    assert appointment.status == AppointmentStatus.REQUESTED
+    assert appointment.version == 1
+
+
+def test_cancelled_appointment_cannot_be_cancelled_again(appointment):
+    appointment.transition_to(AppointmentStatus.RESERVED)
+
+    appointment.cancel(
+        reason="Patient request",
+        cancelled_by=uuid4(),
+    )
+
+    with pytest.raises(AppointmentCancellationError):
+        appointment.cancel(
+            reason="Another cancellation",
+            cancelled_by=uuid4(),
+        )
+
+    assert appointment.status == AppointmentStatus.CANCELLED
+    assert appointment.version == 2
+
+
+@pytest.mark.parametrize("reason", ["", " ", "   "])
+def test_cancellation_rejects_empty_reason(appointment, reason):
+    appointment.transition_to(AppointmentStatus.RESERVED)
+
+    with pytest.raises(AppointmentCancellationError):
+        appointment.cancel(
+            reason=reason,
+            cancelled_by=uuid4(),
+        )
+
+    assert appointment.status == AppointmentStatus.RESERVED
+    assert appointment.cancellation_reason is None
+    assert appointment.cancelled_by is None
+    assert appointment.version == 1
+
+
+def test_cancellation_rejects_invalid_actor_id(appointment):
+    appointment.transition_to(AppointmentStatus.RESERVED)
+
+    with pytest.raises(AppointmentCancellationError):
+        appointment.cancel(
+            reason="Patient request",
+            cancelled_by="not-a-uuid",
+        )
+
+    assert appointment.status == AppointmentStatus.RESERVED
+    assert appointment.cancellation_reason is None
+    assert appointment.cancelled_by is None
+    assert appointment.version == 1
