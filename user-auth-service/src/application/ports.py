@@ -1,4 +1,4 @@
-"""Application-layer ports: unit of work, outbox writer, audit log."""
+"""Application-layer ports: unit of work, outbox writer, audit log, idempotency store."""
 
 from __future__ import annotations
 
@@ -9,6 +9,7 @@ from types import TracebackType
 from typing import Any, Protocol, Self
 from uuid import UUID
 
+from src.application.idempotency import IdempotencyDecision
 from src.domain.events import DomainEvent
 from src.domain.repositories import (
     RoleRepository,
@@ -40,6 +41,31 @@ class AuditLog(Protocol):
     async def append(self, entry: AuditEntry) -> None: ...
 
 
+class IdempotencyStore(Protocol):
+    async def begin(
+        self,
+        *,
+        actor_id: UUID,
+        key: UUID,
+        method: str,
+        path: str,
+        fingerprint: str,
+        now: datetime,
+        ttl_seconds: int,
+        in_progress_timeout_seconds: int,
+    ) -> IdempotencyDecision:
+        """Claim the key. Commit right after, so concurrent duplicates see the claim."""
+        ...
+
+    async def complete(
+        self, *, actor_id: UUID, key: UUID, status: int, body: Mapping[str, Any]
+    ) -> None: ...
+
+    async def release(self, *, actor_id: UUID, key: UUID) -> None:
+        """Forget an IN_PROGRESS claim (the request failed). Completed records are kept."""
+        ...
+
+
 class UnitOfWork(Protocol):
     """One transaction. Leaving the block without ``commit()`` rolls everything back."""
 
@@ -57,6 +83,9 @@ class UnitOfWork(Protocol):
 
     @property
     def audit(self) -> AuditLog: ...
+
+    @property
+    def idempotency(self) -> IdempotencyStore: ...
 
     async def __aenter__(self) -> Self: ...
 
