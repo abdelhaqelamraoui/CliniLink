@@ -7,6 +7,7 @@ from uuid import UUID
 from app.domain.enums.appointment_status import AppointmentStatus
 from app.domain.exceptions.appointment_exceptions import (
     AppointmentReschedulingError,
+    InvalidAppointmentPriceError,
     InvalidAppointmentTimeError,
     InvalidAppointmentTransitionError,
 )
@@ -21,7 +22,7 @@ class Appointment:
     facility_id: UUID
     start_at: datetime
     end_at: datetime
-    price: Money
+    price: Money | None
 
     checked_in_at: datetime | None = None
     cancellation_reason: str | None = None
@@ -81,6 +82,15 @@ class Appointment:
                 "Appointment start time must be before end time"
             )
 
+    def _validate_price_for_status(
+        self,
+        status: AppointmentStatus,
+    ) -> None:
+        if status == AppointmentStatus.RESERVED and self.price is None:
+            raise InvalidAppointmentPriceError(
+                "A reserved appointment must have a consultation price"
+            )
+
     @property
     def status(self) -> AppointmentStatus:
         """Expose the current status without allowing direct assignment."""
@@ -88,11 +98,14 @@ class Appointment:
 
     def transition_to(self, new_status: AppointmentStatus) -> None:
         """Change status only when the transition is allowed."""
+
         if new_status not in self._ALLOWED_TRANSITIONS[self.__status]:
             raise InvalidAppointmentTransitionError(
                 f"Invalid appointment transition: "
                 f"{self.__status.value} -> {new_status.value}"
             )
+
+        self._validate_price_for_status(new_status)
 
         self.__status = new_status
 
@@ -102,6 +115,7 @@ class Appointment:
         new_end_at: datetime,
     ) -> None:
         """Change the appointment time without changing its status."""
+
         if self.__status != AppointmentStatus.RESERVED:
             raise AppointmentReschedulingError(
                 "Only reserved appointments can be rescheduled"

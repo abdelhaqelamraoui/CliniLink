@@ -9,6 +9,7 @@ from app.domain.entities.appointment import Appointment
 from app.domain.enums.appointment_status import AppointmentStatus
 from app.domain.exceptions.appointment_exceptions import (
     AppointmentReschedulingError,
+    InvalidAppointmentPriceError,
     InvalidAppointmentTimeError,
     InvalidAppointmentTransitionError,
 )
@@ -156,3 +157,47 @@ def test_appointment_rejects_naive_datetime():
             end_at=end_at,
             price=Money(Decimal("50.00"), "EUR"),
         )
+
+
+def test_rejected_appointment_can_have_no_price():
+    start_at = datetime(2027, 3, 15, 10, 0, tzinfo=timezone.utc)
+
+    appointment = Appointment(
+        id=uuid4(),
+        patient_id=uuid4(),
+        doctor_id=uuid4(),
+        facility_id=uuid4(),
+        start_at=start_at,
+        end_at=start_at + timedelta(minutes=30),
+        price=None,
+    )
+
+    appointment.transition_to(AppointmentStatus.REJECTED)
+
+    assert appointment.status == AppointmentStatus.REJECTED
+    assert appointment.price is None
+
+
+def test_appointment_without_price_cannot_become_reserved():
+    start_at = datetime(2027, 3, 15, 10, 0, tzinfo=timezone.utc)
+
+    appointment = Appointment(
+        id=uuid4(),
+        patient_id=uuid4(),
+        doctor_id=uuid4(),
+        facility_id=uuid4(),
+        start_at=start_at,
+        end_at=start_at + timedelta(minutes=30),
+        price=None,
+    )
+
+    with pytest.raises(InvalidAppointmentPriceError):
+        appointment.transition_to(AppointmentStatus.RESERVED)
+
+    assert appointment.status == AppointmentStatus.REQUESTED
+
+
+def test_reserved_appointment_requires_price(appointment):
+    appointment.transition_to(AppointmentStatus.RESERVED)
+
+    assert appointment.price is not None

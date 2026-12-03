@@ -1,3 +1,4 @@
+
 class AppointmentDomainError(Exception):
     """Base exception for appointment domain errors."""
 
@@ -12,3 +13,7 @@ class InvalidAppointmentTimeError(AppointmentDomainError):
 
 class AppointmentReschedulingError(AppointmentDomainError):
     """Raised when an appointment cannot be rescheduled."""
+
+
+class InvalidAppointmentPriceError(AppointmentDomainError):
+    """Raised when an appointment has an invalid price for its status."""
