@@ -1,0 +1,43 @@
+{
+  "users": [
+    {
+      "name": "clinilink",
+      "password_hash": "bZrEgng6vxzD0N98EnvPTl4fYv/wKog3jutUOrgCWaVTD1+x",
+      "hashing_algorithm": "rabbit_password_hashing_sha256",
+      "tags": ["administrator"]
+    }
+  ],
+  "vhosts": [{ "name": "clinilink" }],
+  "permissions": [
+    { "user": "clinilink", "vhost": "clinilink", "configure": ".*", "write": ".*", "read": ".*" }
+  ],
+  "exchanges": [
+    { "name": "clinilink.events", "vhost": "clinilink", "type": "topic", "durable": true, "auto_delete": false, "internal": false, "arguments": {} },
+    { "name": "clinilink.dlx", "vhost": "clinilink", "type": "direct", "durable": true, "auto_delete": false, "internal": false, "arguments": {} }
+  ],
+  "queues": [
+    {
+      "name": "queue-resource-service.appointment-events",
+      "vhost": "clinilink",
+      "durable": true,
+      "auto_delete": false,
+      "arguments": {
+        "x-queue-type": "quorum",
+        "x-delivery-limit": 5,
+        "x-dead-letter-exchange": "clinilink.dlx",
+        "x-dead-letter-routing-key": "queue-resource-service.appointment-events"
+      }
+    },
+    {
+      "name": "queue-resource-service.appointment-events.dlq",
+      "vhost": "clinilink",
+      "durable": true,
+      "auto_delete": false,
+      "arguments": { "x-queue-type": "quorum" }
+    }
+  ],
+  "bindings": [
+    { "source": "clinilink.events", "vhost": "clinilink", "destination": "queue-resource-service.appointment-events", "destination_type": "queue", "routing_key": "appointment.*", "arguments": {} },
+    { "source": "clinilink.dlx", "vhost": "clinilink", "destination": "queue-resource-service.appointment-events.dlq", "destination_type": "queue", "routing_key": "queue-resource-service.appointment-events", "arguments": {} }
+  ]
+}

@@ -1,0 +1,86 @@
+# Runs the Queue & Resource Management Service on its own, with its own PostgreSQL, RabbitMQ and Redis
+# (no other CliniLink service needed):
+#   docker compose up -d --build
+#   docker compose down -v
+#
+# Service:        http://localhost:8004  (Swagger UI: /api/v1/queues/docs)
+# RabbitMQ UI:    http://localhost:15674 (clinilink / clinilink, vhost "clinilink")
+# Metrics:        http://localhost:8004/metrics  (Prometheus UI on :9094 with --profile monitoring)
+# Auth is in dev mode (AUTH_ALLOW_UNVERIFIED): any JWT with a UUID "sub" is accepted, signature unchecked.
+
+name: clinilink-queue-resource
+
+services:
+  queue-db:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_DB: queue_db
+      POSTGRES_USER: queue
+      POSTGRES_PASSWORD: queue
+    ports:
+      - "5434:5432"
+    volumes:
+      - queue-db-data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U queue -d queue_db"]
+      interval: 3s
+      timeout: 3s
+      retries: 20
+
+  queue-rabbitmq:
+    image: rabbitmq:4.1-management
+    hostname: queue-rabbitmq   # RabbitMQ stores data per node name
+    ports:
+      - "5673:5672"     # AMQP, to publish test events from the host
+      - "15674:15672"   # management UI
+    volumes:
+      - ./docker/rabbitmq/rabbitmq.conf:/etc/rabbitmq/rabbitmq.conf:ro
+      - ./docker/rabbitmq/definitions.json:/etc/rabbitmq/definitions.json:ro
+      - queue-rabbitmq-data:/var/lib/rabbitmq
+    healthcheck:
+      test: ["CMD", "rabbitmq-diagnostics", "-q", "check_port_connectivity"]
+      interval: 5s
+      timeout: 5s
+      start_period: 20s
+      retries: 20
+
+  queue-redis:
+    image: redis:7-alpine
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 3s
+      timeout: 3s
+      retries: 20
+
+  queue-resource-service:
+    build: .
+    image: clinilink/queue-resource-service:${QUEUE_SERVICE_VERSION:-1.1.0}
+    environment:
+      DATABASE_URL: postgresql+asyncpg://queue:queue@queue-db:5432/queue_db
+      RABBITMQ_URL: amqp://clinilink:clinilink@queue-rabbitmq:5672/clinilink
+      REDIS_URL: redis://queue-redis:6379/0
+      AUTH_ALLOW_UNVERIFIED: "true"
+      TIMEZONE: Europe/Paris
+    ports:
+      - "8004:8000"
+    depends_on:
+      queue-db:
+        condition: service_healthy
+      queue-rabbitmq:
+        condition: service_healthy
+      queue-redis:
+        condition: service_healthy
+    restart: unless-stopped
+
+  # Optional: docker compose --profile monitoring up -d  ->  http://localhost:9094
+  queue-prometheus:
+    image: prom/prometheus:v3.1.0
+    profiles: [monitoring]
+    ports:
+      - "9094:9090"
+    volumes:
+      - ./docker/prometheus/prometheus.yml:/etc/prometheus/prometheus.yml:ro
+
+volumes:
+  queue-db-data:
+  queue-rabbitmq-data:

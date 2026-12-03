@@ -1,0 +1,57 @@
+# Runs the test suite in Docker against a throwaway PostgreSQL, RabbitMQ and Redis:
+#   docker compose -f compose.test.yaml up --build --abort-on-container-exit --exit-code-from tests
+#   docker compose -f compose.test.yaml down -v
+
+name: clinilink-queue-resource-test
+
+services:
+  test-db:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_DB: queue_test
+      POSTGRES_USER: queue
+      POSTGRES_PASSWORD: queue
+    tmpfs: /var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U queue -d queue_test"]
+      interval: 2s
+      timeout: 3s
+      retries: 20
+
+  test-rabbitmq:
+    image: rabbitmq:4.1-management
+    hostname: test-rabbitmq
+    volumes:
+      - ./docker/rabbitmq/rabbitmq.conf:/etc/rabbitmq/rabbitmq.conf:ro
+      - ./docker/rabbitmq/definitions.json:/etc/rabbitmq/definitions.json:ro
+    healthcheck:
+      test: ["CMD", "rabbitmq-diagnostics", "-q", "check_port_connectivity"]
+      interval: 3s
+      timeout: 5s
+      start_period: 20s
+      retries: 30
+
+  test-redis:
+    image: redis:7-alpine
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 2s
+      timeout: 3s
+      retries: 20
+
+  tests:
+    build:
+      context: .
+      target: test
+    environment:
+      DATABASE_URL: postgresql+asyncpg://queue:queue@test-db:5432/queue_test
+      # Used only by tests/test_integration.py (skipped when unset)
+      TEST_RABBITMQ_URL: amqp://clinilink:clinilink@test-rabbitmq:5672/clinilink
+      TEST_REDIS_URL: redis://test-redis:6379/0
+    depends_on:
+      test-db:
+        condition: service_healthy
+      test-rabbitmq:
+        condition: service_healthy
+      test-redis:
+        condition: service_healthy
