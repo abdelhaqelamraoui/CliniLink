@@ -1,0 +1,93 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://clinilink.local/schemas/appointment/appointment-rescheduled.schema.json",
+  "title": "appointment.rescheduled",
+  "description": "Published by appointment-service after an existing appointment has been moved to a new time slot. The previous slot is included so notification-service can explain the change and queue-resource-service can refresh its expected time.",
+  "allOf": [
+    {
+      "$ref": "../common/event-envelope.schema.json"
+    },
+    {
+      "properties": {
+        "eventType": {
+          "const": "appointment.rescheduled"
+        },
+        "eventVersion": {
+          "const": 1
+        },
+        "source": {
+          "const": "appointment-service"
+        },
+        "data": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "appointmentId",
+            "patientId",
+            "doctorId",
+            "start",
+            "end",
+            "previousStart",
+            "previousEnd"
+          ],
+          "properties": {
+            "appointmentId": {
+              "type": "string",
+              "minLength": 1,
+              "description": "Identifier of the appointment."
+            },
+            "patientId": {
+              "type": "string",
+              "minLength": 1,
+              "description": "Identifier of the patient."
+            },
+            "doctorId": {
+              "type": "string",
+              "minLength": 1,
+              "description": "Identifier of the doctor."
+            },
+            "start": {
+              "type": "string",
+              "format": "date-time",
+              "description": "New appointment start as an RFC 3339 timestamp with offset."
+            },
+            "end": {
+              "type": "string",
+              "format": "date-time",
+              "description": "New appointment end as an RFC 3339 timestamp with offset."
+            },
+            "previousStart": {
+              "type": "string",
+              "format": "date-time",
+              "description": "Start of the slot that was replaced."
+            },
+            "previousEnd": {
+              "type": "string",
+              "format": "date-time",
+              "description": "End of the slot that was replaced."
+            }
+          }
+        }
+      }
+    }
+  ],
+  "examples": [
+    {
+      "eventId": "9d2c7a10-4f3b-4a8e-b1c2-7e6f5a4d3c21",
+      "eventType": "appointment.rescheduled",
+      "eventVersion": 1,
+      "occurredAt": "2026-12-03T11:00:00Z",
+      "source": "appointment-service",
+      "correlationId": "7d2e3f4a-5b6c-4d7e-8f90-1a2b3c4d5e6f",
+      "data": {
+        "appointmentId": "a-0001",
+        "patientId": "p-0001",
+        "doctorId": "d-0001",
+        "start": "2026-12-04T09:00:00+01:00",
+        "end": "2026-12-04T09:30:00+01:00",
+        "previousStart": "2026-12-03T10:30:00+01:00",
+        "previousEnd": "2026-12-03T11:00:00+01:00"
+      }
+    }
+  ]
+}
