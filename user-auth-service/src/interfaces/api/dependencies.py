@@ -1,8 +1,6 @@
-"""FastAPI dependencies. ``Depends`` is the composition root: everything comes from the Container."""
-
 from __future__ import annotations
 
-from collections.abc import Awaitable, Callable
+from collections.abc import Awaitable, Callable, Mapping
 from dataclasses import dataclass, field
 from datetime import UTC, datetime
 from typing import Annotated, cast
@@ -12,8 +10,12 @@ from fastapi import Depends, Request
 from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
 
 from src.application.auth import Principal, TokenValidator
+from src.application.authorization import authorize
+from src.application.identity import IdentityProvider
 from src.application.ports import UnitOfWork
 from src.domain.errors import UnauthenticatedError
+from src.domain.role import Role
+from src.domain.value_objects import Actor, Permission, RoleName
 
 
 def _utc_now() -> datetime:
@@ -31,6 +33,9 @@ class Container:
     check_database: Callable[[], Awaitable[None]]
     clock: Callable[[], datetime] = _utc_now
     close: Callable[[], Awaitable[None]] = field(default=_no_close)
+    identity: IdentityProvider | None = None
+    # Empty policy = nobody is allowed anything (deny by default).
+    policy: Mapping[RoleName, Role] = field(default_factory=dict)
 
 
 bearer_scheme = HTTPBearer(
@@ -63,3 +68,22 @@ async def get_principal(
     if credentials is None or credentials.scheme.lower() != "bearer" or not credentials.credentials:
         raise UnauthenticatedError("missing bearer token")
     return await container.token_validator.validate(credentials.credentials)
+
+
+def get_identity(container: Annotated[Container, Depends(get_container)]) -> IdentityProvider:
+    if container.identity is None:
+        raise RuntimeError("no identity provider is configured")
+    return container.identity
+
+
+def require_permission(code: str) -> Callable[..., Awaitable[Actor]]:
+    """Dependency factory: resolves to the acting account if it holds ``code``, else 403."""
+    permission = Permission(code)
+
+    async def dependency(
+        principal: Annotated[Principal, Depends(get_principal)],
+        container: Annotated[Container, Depends(get_container)],
+    ) -> Actor:
+        return await authorize(container.uow_factory, container.policy, principal, permission)
+
+    return dependency

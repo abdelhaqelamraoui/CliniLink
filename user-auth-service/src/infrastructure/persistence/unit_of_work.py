@@ -7,13 +7,14 @@ from typing import Self
 
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
-from src.application.ports import AuditLog, OutboxWriter
+from src.application.ports import AuditLog, IdempotencyStore, OutboxWriter
 from src.domain.repositories import (
     RoleRepository,
     StaffAssignmentRepository,
     UserAccountRepository,
 )
 from src.infrastructure.persistence.audit import SqlAlchemyAuditLog
+from src.infrastructure.persistence.idempotency import SqlAlchemyIdempotencyStore
 from src.infrastructure.persistence.outbox import SqlAlchemyOutboxWriter
 from src.infrastructure.persistence.role_repository import SqlAlchemyRoleRepository
 from src.infrastructure.persistence.staff_assignment_repository import (
@@ -33,6 +34,7 @@ class SqlAlchemyUnitOfWork:
         self._roles: RoleRepository | None = None
         self._outbox: OutboxWriter | None = None
         self._audit: AuditLog | None = None
+        self._idempotency: IdempotencyStore | None = None
 
     async def __aenter__(self) -> Self:
         session = self._session_factory()
@@ -42,6 +44,7 @@ class SqlAlchemyUnitOfWork:
         self._roles = SqlAlchemyRoleRepository(session)
         self._outbox = SqlAlchemyOutboxWriter(session)
         self._audit = SqlAlchemyAuditLog(session)
+        self._idempotency = SqlAlchemyIdempotencyStore(session)
         return self
 
     async def __aexit__(
@@ -61,6 +64,7 @@ class SqlAlchemyUnitOfWork:
             self._roles = None
             self._outbox = None
             self._audit = None
+            self._idempotency = None
 
     @property
     def users(self) -> UserAccountRepository:
@@ -91,6 +95,12 @@ class SqlAlchemyUnitOfWork:
         if self._audit is None:
             raise RuntimeError(_NOT_ENTERED)
         return self._audit
+
+    @property
+    def idempotency(self) -> IdempotencyStore:
+        if self._idempotency is None:
+            raise RuntimeError(_NOT_ENTERED)
+        return self._idempotency
 
     async def commit(self) -> None:
         await self._require_session().commit()

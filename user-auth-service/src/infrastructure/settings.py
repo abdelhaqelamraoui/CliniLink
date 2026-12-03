@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from pydantic import Field
+from pydantic import Field, SecretStr
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 
@@ -19,6 +19,16 @@ class Settings(BaseSettings):
     jwks_cache_ttl_seconds: int = Field(default=600, ge=10)
     jwks_min_refresh_interval_seconds: int = Field(default=30, ge=1)
     http_timeout_seconds: float = Field(default=5.0, gt=0)
+
+    # Keycloak Admin API (service account of the confidential client user-auth-service-admin).
+    keycloak_base_url: str  # container-reachable, e.g. http://keycloak:8080
+    keycloak_realm: str = "clinilink"
+    keycloak_admin_client_id: str = "user-auth-service-admin"
+    keycloak_admin_client_secret: SecretStr = Field(validation_alias="MS1_KC_ADMIN_CLIENT_SECRET")
+
+    # Static role-to-permission policy (shared/policy/role-permissions.yaml).
+    policy_file: str
+
     app_env: str = "dev"
 
     @property
@@ -27,4 +37,4 @@ class Settings(BaseSettings):
 
 
 def load_settings() -> Settings:
-    return Settings()
+    return Settings()  # type: ignore[call-arg]
