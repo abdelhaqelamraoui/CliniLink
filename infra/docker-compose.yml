@@ -26,6 +26,18 @@ services:
       retries: 10
     restart: unless-stopped
 
+  # ---------- Frontend ----------
+  frontend:
+    build:
+      context: ../frontend
+      args:
+        NEXT_PUBLIC_SITE_URL: http://localhost:3000
+    image: clinilink/frontend:0.1
+    container_name: clinilink-frontend
+    ports:
+      - "3000:3000"     # http://localhost:3000
+    restart: unless-stopped
+
   # ---------- MS4: Queue & Resource Management ----------
   queue-db:
     image: postgres:16-alpine
