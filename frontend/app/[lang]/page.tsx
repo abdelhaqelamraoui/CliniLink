@@ -13,11 +13,11 @@ export default async function LandingPage() {
     <>
       <SiteHeader locale={locale} t={t.nav} />
       <main className="flex-1">
-        <Hero t={t.hero} card={t.queueCard} />
+        <Hero locale={locale} t={t.hero} card={t.queueCard} />
         <Features t={t.features} />
         <Steps t={t.steps} locale={locale} />
         <Audiences t={t.audiences} />
-        <CallToAction t={t.cta} />
+        <CallToAction locale={locale} t={t.cta} />
       </main>
       <SiteFooter t={t.footer} nav={t.nav} />
     </>

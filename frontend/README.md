@@ -3,12 +3,19 @@ This is a [Next.js](https://nextjs.org) project bootstrapped with [`create-next-
 Client application for CliniLink. It talks only to the API Gateway.
 Next.js 16 (App Router) · React 19 · Tailwind CSS 4 · TypeScript.
 
-Planned areas:
-- Patient app: search, book, queue, reports, ratings
-- Doctor portal: agenda, availability, prices, reports
-- Back-office: staff and admin console
+The UI is complete for every area, in English and Arabic. It is **static for now**: the pages call the
+functions in `lib/api/`, which return sample data instead of calling the gateway (see
+[Connecting to the API](#connecting-to-the-api)). A yellow banner in the app says so.
 
-Done so far: landing page, in English and Arabic.
+| Area | URL | Pages |
+|---|---|---|
+| Public | `/en`, `/en/sign-in`, `/en/sign-up` | landing page, sign-in (with demo accounts), sign-up |
+| Patient | `/en/patient` | home, find a doctor, doctor profile and booking, appointments (cancel, reschedule, rate), live queue, medical reports |
+| Doctor | `/en/doctor` | today's agenda (check-in, no-show), queue (call next, status changes), working hours / absences / price, reports |
+| Back-office | `/en/admin` | overview, queue board and per-queue management, doctors, facilities and resources, users and roles |
+| Waiting-room screen | `/en/screen/doctors/{id}`, `/en/screen/resources/{id}` | full-screen, anonymized live queue (no sign-in) |
+
+The sign-in page lists the demo accounts; any area can also be opened directly by its URL.
 
 ## Run
 
@@ -67,6 +74,35 @@ docker compose -f ../infra/docker-compose.yml up -d --build frontend
 To add a language: add it to `i18n/config.ts`, add `i18n/dictionaries/<code>.ts` typed as
 `Dictionary`, and register it in `i18n/get-dictionary.ts`.
 
+## Connecting to the API
+
+- `lib/api/client.ts`: `apiFetch()` is the real HTTP client, already written: gateway base URL
+  (`NEXT_PUBLIC_API_URL`, default `http://localhost:8080/api/v1`), bearer token, `X-Correlation-ID`,
+  `Idempotency-Key`, timeout, and RFC 7807 errors turned into `ApiError(status, code)`.
+- `lib/api/<service>.ts`: one file per service (`doctors`, `availability`, `appointments`, `queues`,
+  `reports`, `ratings`, `admin`, `auth`). Each function has its final signature, and a
+  `TODO(api)` comment with the exact `apiFetch()` call it will make. To connect one, replace its body
+  with that call. Nothing else changes: the pages already handle loading, errors and empty states.
+- `lib/api/types.ts`: the data shapes. The queue types match `queue-resource-service`'s OpenAPI
+  contract field for field.
+- `lib/api/mock-data.ts`: the sample data, relative to today. Delete it once nothing imports it.
+- `lib/session.ts`: `TODO(auth)`: each area uses a fixed demo user; replace with the Keycloak session.
+- `subscribeToQueue()` in `lib/api/queues.ts`: `TODO(api)` shows the WebSocket code for live queues
+  (`NEXT_PUBLIC_WS_URL`).
+
+`grep -rn "TODO(api)\|TODO(auth)" lib components app` lists everything left to connect.
+
+The mocks follow the services' rules, so the UI already shows every outcome:
+
+- Queue: same ordering, positions and allowed status changes as the queue service
+  (`lib/queue-rules.ts`). Patients see anonymized entries plus their own; staff see names.
+- Booking: an **11:30** slot answers `409 SLOT_TAKEN` (someone was faster). A **16:30** slot times
+  out, and "Check the booking status" finds it confirmed with the same idempotency key, without booking twice.
+- Users: an `ADMIN` inviting another admin gets `403 FORBIDDEN` (only `SUPER_ADMIN` may).
+
+Pages under `/patient`, `/doctor`, `/admin` and `/screen` render on each request (per-user and live
+data); the landing, sign-in and sign-up pages are static.
+
 ## Logo and icons
 
 - `public/logo-mark.svg`: the logo mark (medical cross with a "link" node). In pages, use
@@ -77,16 +113,27 @@ To add a language: add it to `i18n/config.ts`, add `i18n/dictionaries/<code>.ts`
 ## Structure
 
 ```
-app/
-  [lang]/layout.tsx      html lang/dir, fonts, metadata per language
-  [lang]/page.tsx        landing page
-  global-not-found.tsx   404 for URLs outside /en and /ar
-  globals.css            Tailwind + theme
-  icon.svg, favicon.ico, apple-icon.png
+app/[lang]/
+  layout.tsx, page.tsx       html lang/dir, fonts, metadata; landing page
+  sign-in/, sign-up/         authentication (demo)
+  patient/                   home, doctors/, doctors/[doctorId]/, appointments/, queue/, reports/
+  doctor/                    today, queue/, schedule/, reports/
+  admin/                     overview, queues/, queues/[queueId]/, doctors/, facilities/, users/
+  screen/[kind]/[ownerId]/   waiting-room display
 components/
-  landing/               header, hero, queue card, features, steps, audiences, CTA, footer
+  ui/                        buttons, cards, badges, form fields, notices, tables
+  app/                       app shell (sidebar / tab bar, user, language)
+  patient/ doctor/ admin/    interactive parts of each area
+  queue/                     queue manager (doctor + staff), patient live queue, waiting-room screen
+  auth/ landing/             sign-in / sign-up forms; landing sections
   logo.tsx, icons.tsx, language-switcher.tsx
-i18n/                    locales, dictionaries, getDictionary()
-proxy.ts                 language redirect + cookie
-scripts/generate-icons.mjs
+lib/
+  api/                       client, types, one module per service, mock data
+  session.ts                 current user (placeholder)
+  format.ts                  dates, times, prices, {placeholders}
+  queue-rules.ts, errors.ts, names.ts
+i18n/
+  dictionaries/en.ts, ar.ts  landing text
+  dictionaries/app.en.ts, app.ar.ts  app text (same keys in both, checked by TypeScript)
+proxy.ts                     language redirect + cookie
 ```

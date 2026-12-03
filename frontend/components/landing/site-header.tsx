@@ -29,12 +29,12 @@ export function SiteHeader({ locale, t }: { locale: Locale; t: Dictionary["nav"]
         </nav>
         <div className="ms-auto flex items-center gap-2 sm:gap-3">
           <LanguageSwitcher current={locale} label={t.language} />
-          <a href="#get-started" className="hidden rounded-full px-3 py-1.5 text-sm font-medium text-slate-700 transition hover:text-slate-950 sm:inline-block">
+          <Link href={`/${locale}/sign-in`} className="hidden rounded-full px-3 py-1.5 text-sm font-medium text-slate-700 transition hover:text-slate-950 sm:inline-block">
             {t.signIn}
-          </a>
-          <a href="#get-started" className="rounded-full bg-slate-900 px-4 py-2 text-sm font-semibold text-white shadow-sm transition hover:bg-slate-800 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-slate-900">
+          </Link>
+          <Link href={`/${locale}/sign-up`} className="rounded-full bg-slate-900 px-4 py-2 text-sm font-semibold text-white shadow-sm transition hover:bg-slate-800 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-slate-900">
             {t.getStarted}
-          </a>
+          </Link>
         </div>
       </div>
     </header>

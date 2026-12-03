@@ -1,5 +1,8 @@
 // English is the source dictionary: its shape is the type every other language must match.
+import appEn from "./app.en";
+
 const en = {
+  ...appEn,
   meta: {
     title: "CliniLink · Book doctors, follow live queues",
     description:

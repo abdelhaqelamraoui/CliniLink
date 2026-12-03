@@ -1,6 +1,8 @@
+import appAr from "./app.ar";
 import type { Dictionary } from "./en";
 
 const ar: Dictionary = {
+  ...appAr,
   meta: {
     title: "كلينيلينك · احجز طبيبك وتابع الطابور مباشرة",
     description:

@@ -1,8 +1,10 @@
+import Link from "next/link";
+import type { Locale } from "@/i18n/config";
 import type { Dictionary } from "@/i18n/dictionaries/en";
 import { ArrowIcon, CheckIcon } from "../icons";
 import { QueueCard } from "./queue-card";
 
-export function Hero({ t, card }: { t: Dictionary["hero"]; card: Dictionary["queueCard"] }) {
+export function Hero({ locale, t, card }: { locale: Locale; t: Dictionary["hero"]; card: Dictionary["queueCard"] }) {
   return (
     <section className="relative overflow-hidden">
       <div aria-hidden="true" className="absolute inset-0 -z-10 bg-[radial-gradient(60rem_30rem_at_50%_-10%,theme(colors.teal.50),transparent)]" />
@@ -21,10 +23,10 @@ export function Hero({ t, card }: { t: Dictionary["hero"]; card: Dictionary["que
           <p className="mx-auto mt-6 max-w-xl text-lg leading-8 text-slate-600 lg:mx-0">{t.subtitle}</p>
 
           <div className="mt-9 flex flex-col items-center gap-3 sm:flex-row sm:justify-center lg:justify-start">
-            <a href="#features" className="group inline-flex w-full items-center justify-center gap-2 rounded-full bg-teal-600 px-6 py-3 text-base font-semibold text-white shadow-lg shadow-teal-600/25 transition hover:bg-teal-700 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-teal-600 sm:w-auto">
+            <Link href={`/${locale}/patient/doctors`} className="group inline-flex w-full items-center justify-center gap-2 rounded-full bg-teal-600 px-6 py-3 text-base font-semibold text-white shadow-lg shadow-teal-600/25 transition hover:bg-teal-700 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-teal-600 sm:w-auto">
               {t.primaryCta}
               <ArrowIcon className="size-5 transition group-hover:translate-x-0.5 rtl:-scale-x-100 rtl:group-hover:-translate-x-0.5" />
-            </a>
+            </Link>
             <a href="#for-doctors" className="inline-flex w-full items-center justify-center rounded-full border border-slate-300 bg-white px-6 py-3 text-base font-semibold text-slate-800 transition hover:border-slate-400 hover:bg-slate-50 sm:w-auto">
               {t.secondaryCta}
             </a>
