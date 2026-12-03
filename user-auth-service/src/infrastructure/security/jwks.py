@@ -103,7 +103,9 @@ class JwksCache:
         except (httpx.HTTPError, ValueError) as error:
             logger.warning("JWKS refresh failed (%s)", type(error).__name__)
             if not self._keys:
-                raise IdentityProviderUnavailableError("the signing keys cannot be fetched") from error
+                raise IdentityProviderUnavailableError(
+                    "the signing keys cannot be fetched"
+                ) from error
             return  # keep serving the stale keys
         self._keys = keys
         self._fetched_at = self._last_attempt

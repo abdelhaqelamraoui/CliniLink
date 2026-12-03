@@ -63,6 +63,7 @@ class UnauthenticatedError(DomainError):
 
     code = "UNAUTHENTICATED"
 
+
 class IdempotencyKeyReusedError(DomainError):
     """The same Idempotency-Key was sent with a different request (HTTP 422)."""
 

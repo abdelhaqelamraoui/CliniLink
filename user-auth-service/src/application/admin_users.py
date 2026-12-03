@@ -102,7 +102,9 @@ async def create_account_idempotent(
         await uow.commit()  # visible to concurrent duplicates before the saga starts
 
     if decision.outcome is IdempotencyOutcome.REUSED:
-        raise IdempotencyKeyReusedError("this Idempotency-Key was already used for a different request")
+        raise IdempotencyKeyReusedError(
+            "this Idempotency-Key was already used for a different request"
+        )
     if decision.outcome is IdempotencyOutcome.IN_PROGRESS:
         raise RequestInProgressError("this request is still being processed; retry shortly")
     if decision.outcome is IdempotencyOutcome.REPLAY:
