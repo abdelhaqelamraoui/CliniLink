@@ -2,7 +2,7 @@
 import { ApiError, mock, mockError } from "./client";
 import { appointments, DEMO_TAKEN_TIME, DEMO_TIMEOUT_TIME, doctorAgenda, doctors } from "./mock-data";
 import type { Appointment, BookingRequest } from "./types";
-import type { Session } from "../session";
+import type { Session } from "../user";
 
 /** TODO(api): apiFetch<Appointment[]>("/appointments/me", { token: session.accessToken }) */
 export async function listMyAppointments(_session: Session): Promise<Appointment[]> {

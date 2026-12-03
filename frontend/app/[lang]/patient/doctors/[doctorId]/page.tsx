@@ -6,14 +6,14 @@ import { getDictionary, getLocale } from "@/i18n/get-dictionary";
 import { getSlots } from "@/lib/api/availability";
 import { getDoctor } from "@/lib/api/doctors";
 import { fill, formatPrice, formatRating, initials } from "@/lib/format";
-import { getSession } from "@/lib/session";
+import { requireSession } from "@/lib/session";
 
 // Doctors come from the API, not from a fixed list.
 export const dynamicParams = true;
 
 export default async function DoctorPage({ params }: PageProps<"/[lang]/patient/doctors/[doctorId]">) {
   const { doctorId } = await params;
-  const [locale, t, session] = await Promise.all([getLocale(), getDictionary(), getSession("patient")]);
+  const [locale, t, session] = await Promise.all([getLocale(), getDictionary(), requireSession("/patient")]);
   const [doctor, slots] = await Promise.all([getDoctor(doctorId), getSlots(doctorId, 7)]);
   const d = t.patient.doctor;
   const back = (

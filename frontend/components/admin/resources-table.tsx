@@ -17,7 +17,7 @@ type Text = {
 
 const statusTone: Record<ResourceStatus, Tone> = { AVAILABLE: "emerald", IN_USE: "sky", MAINTENANCE: "amber" };
 
-export function ResourcesTable({ initial, facilities, t }: { initial: Resource[]; facilities: Facility[]; t: Text }) {
+export function ResourcesTable({ initial, facilities, canCreate, t }: { initial: Resource[]; facilities: Facility[]; canCreate: boolean; t: Text }) {
   const [items, setItems] = useState(initial);
   const [status, setStatus] = useState<{ tone: "emerald" | "rose"; text: string } | null>(null);
   const [name, setName] = useState("");
@@ -72,7 +72,8 @@ export function ResourcesTable({ initial, facilities, t }: { initial: Resource[]
           ))}
         </tbody>
       </Table>
-      <form onSubmit={add} className="grid gap-3 border-t border-slate-100 p-5 sm:grid-cols-4 sm:items-end">
+      {status && !canCreate && <div className="border-t border-slate-100 p-5"><Notice tone={status.tone}>{status.text}</Notice></div>}
+      {canCreate && <form onSubmit={add} className="grid gap-3 border-t border-slate-100 p-5 sm:grid-cols-4 sm:items-end">
         <Field label={f.resourceName}><Input required value={name} onChange={(e) => setName(e.target.value)} maxLength={80} /></Field>
         <Field label={f.type}>
           <Select value={type} onChange={(e) => setType(e.target.value as ResourceType)}>
@@ -86,7 +87,7 @@ export function ResourcesTable({ initial, facilities, t }: { initial: Resource[]
         </Field>
         <Button type="submit" variant="secondary"><PlusIcon className="size-4" />{f.addResource}</Button>
         {status && <div className="sm:col-span-4"><Notice tone={status.tone}>{status.text}</Notice></div>}
-      </form>
+      </form>}
     </Card>
   );
 }

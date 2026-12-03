@@ -6,13 +6,13 @@ import { getDictionary, getLocale } from "@/i18n/get-dictionary";
 import { listQueues } from "@/lib/api/queues";
 import { formatDate } from "@/lib/format";
 import { queueOwnerName } from "@/lib/names";
-import { getSession } from "@/lib/session";
+import { requireSession } from "@/lib/session";
 
 export const dynamicParams = true;
 
 export default async function ManageQueuePage({ params }: PageProps<"/[lang]/admin/queues/[queueId]">) {
   const { queueId } = await params;
-  const [locale, t, session] = await Promise.all([getLocale(), getDictionary(), getSession("admin")]);
+  const [locale, t, session] = await Promise.all([getLocale(), getDictionary(), requireSession("/admin")]);
   // TODO(api): the board links with the queue's key; call getDoctorQueue / getResourceQueue directly.
   const queue = (await listQueues(session)).find((q) => q.queue_id === queueId);
   if (!queue) notFound();

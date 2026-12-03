@@ -98,7 +98,12 @@ const appEn = {
     keycloakNote: "Sign-in will go through the CliniLink identity provider (Keycloak).",
     demoTitle: "Explore the demo",
     demoSubtitle: "Open the app as one of the sample accounts.",
-    demoAs: { patient: "Patient", doctor: "Doctor", admin: "Staff & admin" },
+    demoAs: { patient: "Patient", doctor: "Doctor", staff: "Staff", admin: "Administrator", superAdmin: "Super administrator" },
+    signInRequired: "Please sign in to continue.",
+    forbiddenTitle: "Access denied",
+    forbiddenText: "Your account ({role}) cannot open this page.",
+    goHome: "Go to my space",
+    switchAccount: "Sign in with another account",
   },
 
   patient: {
@@ -306,6 +311,7 @@ const appEn = {
       manage: "Manage",
       screen: "Screen",
       empty: "No queue today.",
+      scoped: "Only the facilities you are assigned to are shown.",
     },
     doctors: {
       title: "Doctors",

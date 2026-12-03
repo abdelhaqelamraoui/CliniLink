@@ -8,7 +8,7 @@ import type { EntryStatus, EntryView, QueueSnapshot } from "@/lib/api/types";
 import { errorMessage } from "@/lib/errors";
 import { fill, formatTime } from "@/lib/format";
 import { ALLOWED_TRANSITIONS } from "@/lib/queue-rules";
-import type { Session } from "@/lib/session";
+import type { Session } from "@/lib/user";
 import { Badge, Button, Card, CardHeader, EmptyState, Notice, buttonClass } from "../ui";
 import { CheckIcon, MonitorIcon, QueueIcon, StethoscopeIcon } from "../icons";
 

@@ -2,6 +2,10 @@
 import { mock, mockError } from "./client";
 import { doctors, facilities, resources } from "./mock-data";
 import type { Doctor, DoctorSearch, Facility, Resource, ResourceStatus } from "./types";
+import type { Session } from "../user";
+
+/** Facilities a back-office user may manage: all, or a staff member's own (MS1 staff assignment). */
+const scopeOf = (session: Session) => (session.user.role === "STAFF" ? session.user.facilityIds ?? [] : null);
 
 /**
  * TODO(api): apiFetch<Page<Doctor>>(`/doctors?${new URLSearchParams(search)}`)
@@ -38,14 +42,16 @@ export async function setDoctorActive(id: string, active: boolean): Promise<Doct
   return d ? mock({ ...d, active }) : mockError(404, "DOCTOR_NOT_FOUND", "Unknown doctor.");
 }
 
-/** TODO(api): apiFetch<Facility[]>("/facilities") */
-export async function listFacilities(): Promise<Facility[]> {
-  return mock(facilities);
+/** TODO(api): apiFetch<Facility[]>("/facilities", { token }) — the service limits staff to their facilities */
+export async function listFacilities(session: Session): Promise<Facility[]> {
+  const scope = scopeOf(session);
+  return mock(facilities.filter((f) => !scope || scope.includes(f.id)));
 }
 
-/** TODO(api): apiFetch<Resource[]>(`/facilities/${facilityId}/resources`) or `/resources` for all */
-export async function listResources(facilityId?: string): Promise<Resource[]> {
-  return mock(resources.filter((r) => !facilityId || r.facilityId === facilityId));
+/** TODO(api): apiFetch<Resource[]>("/resources", { token }) — the service limits staff to their facilities */
+export async function listResources(session: Session): Promise<Resource[]> {
+  const scope = scopeOf(session);
+  return mock(resources.filter((r) => !scope || scope.includes(r.facilityId)));
 }
 
 /** TODO(api): apiFetch<Resource>(`/resources/${id}`, { method: "PATCH", body: { status }, token }) */

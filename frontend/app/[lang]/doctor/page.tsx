@@ -6,10 +6,10 @@ import { listDoctorAppointments } from "@/lib/api/appointments";
 import { todayIso } from "@/lib/api/mock-data";
 import { getDoctorQueue } from "@/lib/api/queues";
 import { fill, formatDate } from "@/lib/format";
-import { getSession } from "@/lib/session";
+import { requireSession } from "@/lib/session";
 
 export default async function DoctorToday() {
-  const [locale, t, session] = await Promise.all([getLocale(), getDictionary(), getSession("doctor")]);
+  const [locale, t, session] = await Promise.all([getLocale(), getDictionary(), requireSession("/doctor")]);
   const doctorId = session.user.id; // a doctor's account id is their doctor id (token sub)
   const [agenda, queue] = await Promise.all([
     listDoctorAppointments(session, doctorId, todayIso()),

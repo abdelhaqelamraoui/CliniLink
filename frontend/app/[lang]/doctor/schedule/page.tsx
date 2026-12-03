@@ -3,10 +3,10 @@ import { PageHeader } from "@/components/ui";
 import { getDictionary, getLocale } from "@/i18n/get-dictionary";
 import { getWorkingHours, listAbsences } from "@/lib/api/availability";
 import { getDoctor } from "@/lib/api/doctors";
-import { getSession } from "@/lib/session";
+import { requireSession } from "@/lib/session";
 
 export default async function SchedulePage() {
-  const [locale, t, session] = await Promise.all([getLocale(), getDictionary(), getSession("doctor")]);
+  const [locale, t, session] = await Promise.all([getLocale(), getDictionary(), requireSession("/doctor")]);
   const id = session.user.id;
   const [hours, absences, doctor] = await Promise.all([getWorkingHours(id), listAbsences(id), getDoctor(id)]);
   const text = { schedule: t.doctor.schedule, weekdays: t.weekdays, common: t.common };

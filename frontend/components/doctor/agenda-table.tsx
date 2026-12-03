@@ -8,7 +8,7 @@ import { checkIn, markNoShow } from "@/lib/api/appointments";
 import type { Appointment } from "@/lib/api/types";
 import { errorMessage } from "@/lib/errors";
 import { formatTime } from "@/lib/format";
-import type { Session } from "@/lib/session";
+import type { Session } from "@/lib/user";
 import { Badge, Button, Notice, Table, td, th } from "../ui";
 import { statusTone } from "../patient/appointment-summary";
 

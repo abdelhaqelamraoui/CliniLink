@@ -6,7 +6,7 @@ import { WS_BASE_URL, mock, mockError } from "./client";
 import { addDays, queues, todayIso, type MockEntry, type MockQueue } from "./mock-data";
 import type { EntryStatus, EntryView, MyQueueEntry, QueueSnapshot, QueueType } from "./types";
 import { ALLOWED_TRANSITIONS } from "../queue-rules";
-import { isManager, type Session } from "../session";
+import { isManager, type Session } from "../user";
 
 const ACTIVE: EntryStatus[] = ["WAITING", "CALLED", "IN_CONSULTATION"];
 
@@ -38,7 +38,13 @@ export async function getMyQueues(session: Session): Promise<MyQueueEntry[]> {
  * or call getDoctorQueue / getResourceQueue for each doctor and resource of the facility.
  */
 export async function listQueues(session: Session, date = todayIso()): Promise<QueueSnapshot[]> {
-  return mock(queues.filter((q) => q.date === date).map((q) => snapshot(q.type, q.ownerId, q.date, session)));
+  // Staff only see the facilities they are assigned to (the service will filter on the token's user).
+  const scope = session.user.role === "STAFF" ? session.user.facilityIds ?? [] : null;
+  return mock(
+    queues
+      .filter((q) => q.date === date && (!scope || scope.includes(q.facilityId)))
+      .map((q) => snapshot(q.type, q.ownerId, q.date, session)),
+  );
 }
 
 /** 409 QUEUE_EMPTY when nobody waits. TODO(api): apiFetch<{ called: EntryView; queue: QueueSnapshot }>(`/queues/${queueId}/call-next`, { method: "POST", token }) */

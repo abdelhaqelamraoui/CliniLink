@@ -45,12 +45,16 @@ export function plusMinutes(dateTime: string, minutes: number): string {
 
 // ---------- people and places ----------
 
+/** Demo accounts: same emails as the Keycloak dev accounts (shared/dev/dev-accounts.json). */
 export const users = {
-  patient: { id: "p-0001", role: "PATIENT", firstName: "Amine", lastName: "Rahmani", email: "amine.rahmani@example.com", phone: "+33 6 12 34 56 78" },
-  doctor: { id: "d-0001", role: "DOCTOR", firstName: "Sara", lastName: "Haddad", email: "sara.haddad@example.com" },
-  staff: { id: "s-0001", role: "STAFF", firstName: "Hugo", lastName: "Bernard", email: "hugo.bernard@example.com" },
-  admin: { id: "s-0002", role: "ADMIN", firstName: "Inès", lastName: "Fabre", email: "ines.fabre@example.com" },
+  patient: { id: "p-0001", role: "PATIENT", firstName: "Amine", lastName: "Rahmani", email: "patient@clinilink.test", phone: "+33 6 12 34 56 78" },
+  doctor: { id: "d-0001", role: "DOCTOR", firstName: "Sara", lastName: "Haddad", email: "doctor@clinilink.test" },
+  staff: { id: "s-0001", role: "STAFF", firstName: "Hugo", lastName: "Bernard", email: "staff@clinilink.test", facilityIds: ["f-0001"] },
+  admin: { id: "s-0002", role: "ADMIN", firstName: "Inès", lastName: "Fabre", email: "admin@clinilink.test" },
+  superAdmin: { id: "s-0005", role: "SUPER_ADMIN", firstName: "Yanis", lastName: "Morel", email: "superadmin@clinilink.test" },
 } satisfies Record<string, User>;
+
+export const findUser = (id: string): User | undefined => Object.values(users).find((u) => u.id === id);
 
 export const facilities: Facility[] = [
   { id: "f-0001", name: "Clinique Pau Centre", type: "CLINIC", city: "Pau", address: "12 rue Serviez, Pau" },
@@ -255,11 +259,12 @@ export const reports: MedicalReport[] = [
 // ---------- back-office ----------
 
 export const staff: StaffMember[] = [
-  { id: "s-0001", firstName: "Hugo", lastName: "Bernard", email: "hugo.bernard@example.com", role: "STAFF", facilityName: "Clinique Pau Centre", active: true },
-  { id: "s-0002", firstName: "Inès", lastName: "Fabre", email: "ines.fabre@example.com", role: "ADMIN", facilityName: "Clinique Pau Centre", active: true },
+  { id: "s-0001", firstName: "Hugo", lastName: "Bernard", email: "staff@clinilink.test", role: "STAFF", facilityName: "Clinique Pau Centre", active: true },
+  { id: "s-0002", firstName: "Inès", lastName: "Fabre", email: "admin@clinilink.test", role: "ADMIN", facilityName: "Clinique Pau Centre", active: true },
   { id: "s-0003", firstName: "Mounir", lastName: "Ziani", email: "mounir.ziani@example.com", role: "STAFF", facilityName: "Hôpital de Bayonne", active: true },
   { id: "s-0004", firstName: "Sophie", lastName: "Lambert", email: "sophie.lambert@example.com", role: "STAFF", facilityName: "Centre Médical Tarbes", active: false },
-  { id: "s-0005", firstName: "Admin", lastName: "CliniLink", email: "root@example.com", role: "SUPER_ADMIN", facilityName: "—", active: true },
+  { id: "s-0005", firstName: "Yanis", lastName: "Morel", email: "superadmin@clinilink.test", role: "SUPER_ADMIN", facilityName: "—", active: true },
+  { id: "s-0006", firstName: "Karima", lastName: "Haddou", email: "karima.haddou@example.com", role: "ADMIN", facilityName: "Hôpital de Bayonne", active: true },
 ];
 
 export const overview: AdminOverview = {

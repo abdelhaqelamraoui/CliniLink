@@ -12,6 +12,8 @@ export interface User {
   lastName: string;
   email: string;
   phone?: string;
+  /** STAFF only: facilities they are assigned to (MS1 staff assignment). Their back-office is limited to these. */
+  facilityIds?: string[];
 }
 
 // ---------- Doctor & Facility Service ----------

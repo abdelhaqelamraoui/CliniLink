@@ -15,7 +15,33 @@ functions in `lib/api/`, which return sample data instead of calling the gateway
 | Back-office | `/en/admin` | overview, queue board and per-queue management, doctors, facilities and resources, users and roles |
 | Waiting-room screen | `/en/screen/doctors/{id}`, `/en/screen/resources/{id}` | full-screen, anonymized live queue (no sign-in) |
 
-The sign-in page lists the demo accounts; any area can also be opened directly by its URL.
+## Sign-in and access
+
+Each area needs a signed-in user with the right role. Signed out, a page sends you to sign-in and
+back after it; with the wrong role you get a 403 "access denied" page. `proxy.ts` checks before
+rendering, the pages check again (`requireSession`), and the services check every API call.
+
+| Role | Patient app | Doctor portal | Back-office |
+|---|---|---|---|
+| `PATIENT` | ✓ | | |
+| `DOCTOR` | | ✓ | |
+| `STAFF` | | | Overview, queues and resources, **only for their assigned facilities**; can change a resource's status |
+| `ADMIN` | | | Everything; invites only doctors and staff, cannot disable admin accounts |
+| `SUPER_ADMIN` | | | Everything |
+
+The rules are in one place, `lib/access.ts` (roles per path, permissions, who may invite whom); the
+menus hide what a role cannot open. Role names and the ADMIN / SUPER_ADMIN rules are those of the
+Keycloak realm and `shared/policy/role-permissions.yaml` (user-auth-service).
+
+Demo accounts (sign-in page, one click, or the form with any password):
+`patient@clinilink.test`, `doctor@clinilink.test`, `staff@clinilink.test`, `admin@clinilink.test`,
+`superadmin@clinilink.test`, the same emails as the Keycloak dev accounts.
+
+`TODO(auth)`: the session is a demo cookie (`lib/session-cookie.ts`). With Keycloak, sign-in redirects
+to the realm `clinilink` with the public client `clinilink-web` (PKCE), a route handler stores the
+tokens in an httpOnly cookie, and the role is read from the verified token. Only
+`lib/session-cookie.ts`, `lib/session.ts` and `lib/auth-actions.ts` change.
+
 
 ## Run
 
@@ -86,7 +112,7 @@ To add a language: add it to `i18n/config.ts`, add `i18n/dictionaries/<code>.ts`
 - `lib/api/types.ts`: the data shapes. The queue types match `queue-resource-service`'s OpenAPI
   contract field for field.
 - `lib/api/mock-data.ts`: the sample data, relative to today. Delete it once nothing imports it.
-- `lib/session.ts`: `TODO(auth)`: each area uses a fixed demo user; replace with the Keycloak session.
+- `lib/session.ts`: the signed-in user (server only); see [Sign-in and access](#sign-in-and-access).
 - `subscribeToQueue()` in `lib/api/queues.ts`: `TODO(api)` shows the WebSocket code for live queues
   (`NEXT_PUBLIC_WS_URL`).
 
@@ -116,6 +142,7 @@ data); the landing, sign-in and sign-up pages are static.
 app/[lang]/
   layout.tsx, page.tsx       html lang/dir, fonts, metadata; landing page
   sign-in/, sign-up/         authentication (demo)
+  forbidden/                 403 page (shown by proxy.ts)
   patient/                   home, doctors/, doctors/[doctorId]/, appointments/, queue/, reports/
   doctor/                    today, queue/, schedule/, reports/
   admin/                     overview, queues/, queues/[queueId]/, doctors/, facilities/, users/
@@ -129,7 +156,9 @@ components/
   logo.tsx, icons.tsx, language-switcher.tsx
 lib/
   api/                       client, types, one module per service, mock data
-  session.ts                 current user (placeholder)
+  access.ts                  who may open what (roles, permissions)
+  session.ts, user.ts        signed-in user (server only) / session type and helpers (client-safe)
+  session-cookie.ts, auth-actions.ts   demo session cookie; sign-in / sign-out Server Functions
   format.ts                  dates, times, prices, {placeholders}
   queue-rules.ts, errors.ts, names.ts
 i18n/

@@ -1,13 +1,13 @@
 import { QueueSummary } from "@/components/admin/queue-summary";
-import { Card, EmptyState, PageHeader } from "@/components/ui";
+import { Card, EmptyState, Notice, PageHeader } from "@/components/ui";
 import { getDictionary, getLocale } from "@/i18n/get-dictionary";
 import { listQueues } from "@/lib/api/queues";
 import { formatDate } from "@/lib/format";
 import { queueOwnerName } from "@/lib/names";
-import { getSession } from "@/lib/session";
+import { requireSession } from "@/lib/session";
 
 export default async function QueuesBoard() {
-  const [locale, t, session] = await Promise.all([getLocale(), getDictionary(), getSession("admin")]);
+  const [locale, t, session] = await Promise.all([getLocale(), getDictionary(), requireSession("/admin")]);
   const queues = await listQueues(session);
   const q = t.admin.queues;
   const groups = [
@@ -19,6 +19,7 @@ export default async function QueuesBoard() {
   return (
     <>
       <PageHeader title={q.title} subtitle={date ? `${formatDate(locale, date, "long")} · ${q.subtitle}` : q.subtitle} />
+      {session.user.role === "STAFF" && <Notice tone="sky">{t.admin.queues.scoped}</Notice>}
       {queues.length === 0 && <Card><EmptyState title={q.empty} /></Card>}
       {groups.filter((g) => g.items.length > 0).map((g) => (
         <section key={g.title} className="space-y-4">

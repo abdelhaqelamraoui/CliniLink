@@ -98,7 +98,12 @@ const appAr: AppDictionary = {
     keycloakNote: "سيتم تسجيل الدخول عبر مزوّد هوية كلينيلينك (Keycloak).",
     demoTitle: "استكشف النسخة التجريبية",
     demoSubtitle: "افتح التطبيق بأحد الحسابات التجريبية.",
-    demoAs: { patient: "مريض", doctor: "طبيب", admin: "الموظفون والإدارة" },
+    demoAs: { patient: "مريض", doctor: "طبيب", staff: "موظف", admin: "مسؤول", superAdmin: "مسؤول أعلى" },
+    signInRequired: "يرجى تسجيل الدخول للمتابعة.",
+    forbiddenTitle: "الوصول مرفوض",
+    forbiddenText: "لا يمكن لحسابك ({role}) فتح هذه الصفحة.",
+    goHome: "اذهب إلى مساحتي",
+    switchAccount: "تسجيل الدخول بحساب آخر",
   },
 
   patient: {
@@ -306,6 +311,7 @@ const appAr: AppDictionary = {
       manage: "إدارة",
       screen: "الشاشة",
       empty: "لا طوابير اليوم.",
+      scoped: "تظهر فقط المرافق المكلَّف بها.",
     },
     doctors: {
       title: "الأطباء",

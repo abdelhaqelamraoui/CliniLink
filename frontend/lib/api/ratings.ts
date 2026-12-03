@@ -1,7 +1,7 @@
 /** Feedback & Ratings Service. */
 import { mock, mockError } from "./client";
 import type { RatingInput } from "./types";
-import type { Session } from "../session";
+import type { Session } from "../user";
 
 /**
  * Only after a completed visit, once per appointment (409 ALREADY_RATED).

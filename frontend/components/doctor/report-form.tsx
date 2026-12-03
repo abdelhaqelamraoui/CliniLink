@@ -6,7 +6,7 @@ import { createReport } from "@/lib/api/reports";
 import type { Appointment } from "@/lib/api/types";
 import { errorMessage } from "@/lib/errors";
 import { formatTime } from "@/lib/format";
-import type { Session } from "@/lib/session";
+import type { Session } from "@/lib/user";
 import { Button, Card, CardHeader, Field, Notice, Select, Textarea } from "../ui";
 import { ReportIcon } from "../icons";
 

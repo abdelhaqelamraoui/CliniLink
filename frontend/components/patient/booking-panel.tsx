@@ -7,7 +7,7 @@ import { bookAppointment, findBooking } from "@/lib/api/appointments";
 import type { Appointment, BookingRequest, Doctor, Slot } from "@/lib/api/types";
 import { errorCode, errorMessage } from "@/lib/errors";
 import { formatDate, formatPrice, formatTime } from "@/lib/format";
-import type { Session } from "@/lib/session";
+import type { Session } from "@/lib/user";
 import { Button, ButtonLink, Card, CardHeader, Field, Notice, Textarea } from "../ui";
 import { AlertIcon, CalendarIcon, CheckIcon } from "../icons";
 

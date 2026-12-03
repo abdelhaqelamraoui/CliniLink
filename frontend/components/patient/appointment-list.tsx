@@ -9,7 +9,7 @@ import { rateAppointment } from "@/lib/api/ratings";
 import type { Appointment, Slot } from "@/lib/api/types";
 import { errorMessage } from "@/lib/errors";
 import { formatDate, formatTime } from "@/lib/format";
-import type { Session } from "@/lib/session";
+import type { Session } from "@/lib/user";
 import { Button, ButtonLink, Card, EmptyState, Field, Notice, Textarea } from "../ui";
 import { CalendarIcon, StarIcon } from "../icons";
 import { AppointmentSummary } from "./appointment-summary";

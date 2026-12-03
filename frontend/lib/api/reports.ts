@@ -2,7 +2,7 @@
 import { mock, mockError } from "./client";
 import { reports } from "./mock-data";
 import type { MedicalReport, ReportDraft } from "./types";
-import type { Session } from "../session";
+import type { Session } from "../user";
 
 /** TODO(api): apiFetch<MedicalReport[]>("/medical-reports/me", { token }) */
 export async function listMyReports(_session: Session): Promise<MedicalReport[]> {

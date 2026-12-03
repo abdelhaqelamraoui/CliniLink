@@ -1,16 +1,20 @@
 import { ResourcesTable } from "@/components/admin/resources-table";
 import { BuildingIcon, MapPinIcon } from "@/components/icons";
-import { Badge, Card, PageHeader } from "@/components/ui";
+import { Badge, Card, Notice, PageHeader } from "@/components/ui";
 import { getDictionary } from "@/i18n/get-dictionary";
+import { can } from "@/lib/access";
 import { listFacilities, listResources } from "@/lib/api/doctors";
+import { requireSession } from "@/lib/session";
 
 export default async function FacilitiesPage() {
-  const t = await getDictionary();
-  const [facilities, resources] = await Promise.all([listFacilities(), listResources()]);
+  const [t, session] = await Promise.all([getDictionary(), requireSession("/admin/facilities")]);
+  const [facilities, resources] = await Promise.all([listFacilities(session), listResources(session)]);
+  const role = session.user.role;
   const f = t.admin.facilities;
   return (
     <>
       <PageHeader title={f.title} subtitle={f.subtitle} />
+      {role === "STAFF" && <Notice tone="sky">{t.admin.queues.scoped}</Notice>}
       <section className="space-y-4">
         <h2 className="text-lg font-semibold text-slate-900">{f.facilities}</h2>
         <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
@@ -24,7 +28,7 @@ export default async function FacilitiesPage() {
           ))}
         </div>
       </section>
-      <ResourcesTable initial={resources} facilities={facilities}
+      <ResourcesTable initial={resources} facilities={facilities} canCreate={can(role, "resources:create")}
         t={{ facilities: f, resourceType: t.resourceType, resourceStatus: t.resourceStatus, common: t.common }} />
     </>
   );

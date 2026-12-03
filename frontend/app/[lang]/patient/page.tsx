@@ -8,10 +8,10 @@ import { doctorName } from "@/lib/api/mock-data";
 import { getMyQueues } from "@/lib/api/queues";
 import { listMyReports } from "@/lib/api/reports";
 import { fill, formatDate, formatTime } from "@/lib/format";
-import { getSession } from "@/lib/session";
+import { requireSession } from "@/lib/session";
 
 export default async function PatientHome() {
-  const [locale, t, session] = await Promise.all([getLocale(), getDictionary(), getSession("patient")]);
+  const [locale, t, session] = await Promise.all([getLocale(), getDictionary(), requireSession("/patient")]);
   const [appointments, myQueues, reports] = await Promise.all([
     listMyAppointments(session),
     getMyQueues(session),

@@ -6,10 +6,10 @@ import { listDoctorAppointments } from "@/lib/api/appointments";
 import { todayIso } from "@/lib/api/mock-data";
 import { listDoctorReports } from "@/lib/api/reports";
 import { formatDate } from "@/lib/format";
-import { getSession } from "@/lib/session";
+import { requireSession } from "@/lib/session";
 
 export default async function DoctorReportsPage({ searchParams }: PageProps<"/[lang]/doctor/reports">) {
-  const [locale, t, session, query] = await Promise.all([getLocale(), getDictionary(), getSession("doctor"), searchParams]);
+  const [locale, t, session, query] = await Promise.all([getLocale(), getDictionary(), requireSession("/doctor"), searchParams]);
   const [agenda, reports] = await Promise.all([
     listDoctorAppointments(session, session.user.id, todayIso()),
     listDoctorReports(session, session.user.id),

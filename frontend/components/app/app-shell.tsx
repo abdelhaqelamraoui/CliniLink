@@ -3,7 +3,9 @@ import type { ReactNode } from "react";
 import type { Locale } from "@/i18n/config";
 import type { Dictionary } from "@/i18n/dictionaries/en";
 import type { User } from "@/lib/api/types";
-import { fullName } from "@/lib/session";
+import { canOpen } from "@/lib/access";
+import { signOutAction } from "@/lib/auth-actions";
+import { fullName } from "@/lib/user";
 import { initials } from "@/lib/format";
 import {
   BuildingIcon, CalendarIcon, ChartIcon, ClockIcon, HomeIcon, InfoIcon, LogOutIcon, QueueIcon, ReportIcon,
@@ -17,6 +19,7 @@ import { SideNav, type NavItem } from "./side-nav";
 export type ShellArea = "patient" | "doctor" | "admin";
 
 function navItems(area: ShellArea, base: string, t: Dictionary["shell"]["nav"]): NavItem[] {
+  // Every item; AppShell drops those the user's role may not open (lib/access.ts).
   if (area === "patient") {
     const n = t.patient;
     return [
@@ -74,21 +77,19 @@ export function AppShell({ locale, area, user, t, children }: {
           </Link>
           <div className="ms-auto flex items-center gap-2 lg:hidden">
             <LanguageSwitcher current={locale} label={t.nav.language} />
-            <Link href={`${base}/sign-in`} aria-label={t.shell.signOut} className="grid size-9 place-items-center rounded-full text-slate-500 hover:bg-slate-100">
-              <LogOutIcon className="size-5 rtl:-scale-x-100" />
-            </Link>
+            <SignOutButton locale={locale} label={t.shell.signOut} compact />
           </div>
         </div>
         <p className="hidden px-6 pb-2 text-xs font-semibold uppercase tracking-wider text-slate-400 lg:block">{t.shell.areas[area]}</p>
-        <SideNav items={navItems(area, base, t.shell.nav)} label={t.shell.mainMenu} />
+        <SideNav
+          items={navItems(area, base, t.shell.nav).filter((i) => canOpen(user.role, i.href.slice(base.length)))}
+          label={t.shell.mainMenu}
+        />
         <div className="mt-auto hidden space-y-4 border-t border-slate-100 p-4 lg:block">
           {userBox}
           <div className="flex items-center justify-between gap-2">
             <LanguageSwitcher current={locale} label={t.nav.language} />
-            <Link href={`${base}/sign-in`} className="inline-flex items-center gap-1.5 rounded-full px-3 py-1.5 text-sm font-medium text-slate-600 hover:bg-slate-100 hover:text-slate-900">
-              <LogOutIcon className="size-4 rtl:-scale-x-100" />
-              {t.shell.signOut}
-            </Link>
+            <SignOutButton locale={locale} label={t.shell.signOut} />
           </div>
         </div>
       </aside>
@@ -101,5 +102,23 @@ export function AppShell({ locale, area, user, t, children }: {
         <main className="mx-auto max-w-6xl space-y-8 px-4 py-8 sm:px-8">{children}</main>
       </div>
     </div>
+  );
+}
+
+function SignOutButton({ locale, label, compact }: { locale: Locale; label: string; compact?: boolean }) {
+  return (
+    <form action={signOutAction}>
+      <input type="hidden" name="lang" value={locale} />
+      {compact ? (
+        <button type="submit" aria-label={label} className="grid size-9 place-items-center rounded-full text-slate-500 hover:bg-slate-100">
+          <LogOutIcon className="size-5 rtl:-scale-x-100" />
+        </button>
+      ) : (
+        <button type="submit" className="inline-flex items-center gap-1.5 rounded-full px-3 py-1.5 text-sm font-medium text-slate-600 hover:bg-slate-100 hover:text-slate-900">
+          <LogOutIcon className="size-4 rtl:-scale-x-100" />
+          {label}
+        </button>
+      )}
+    </form>
   );
 }

@@ -14,9 +14,10 @@ export interface SignUpInput {
  * TODO(api): Keycloak handles sign-in (redirect to its login page, OIDC code flow).
  * This form-based placeholder only lets the demo pick an account.
  */
-export async function signIn(email: string, _password: string): Promise<User> {
+export async function signIn(email: string, password: string): Promise<User> {
+  // Demo: the accounts of mock-data.ts, with any non-empty password.
   const user = Object.values(users).find((u) => u.email === email.trim().toLowerCase());
-  return user ? mock<User>(user) : mockError(401, "INVALID_CREDENTIALS", "Wrong email or password.");
+  return user && password ? mock<User>(user) : mockError(401, "INVALID_CREDENTIALS", "Wrong email or password.");
 }
 
 /** TODO(api): apiFetch<User>("/users/register", { method: "POST", body: input }) */

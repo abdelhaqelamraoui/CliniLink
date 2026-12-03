@@ -1,37 +1,35 @@
 /**
- * Who is signed in. Placeholder: each area of the app uses a fixed demo user.
- *
- * TODO(auth): sign in with Keycloak (OpenID Connect, authorization code + PKCE), keep the tokens
- * in an httpOnly cookie, and read them here. The role comes from the token's realm_access.roles.
+ * Who is signed in, for Server Components and Server Functions only (uses next/headers).
+ * Client Components import types and helpers from lib/user.ts instead.
+ * The session is the demo cookie from lib/session-cookie.ts (TODO(auth): Keycloak tokens).
  */
-import { users } from "./api/mock-data";
-import type { Role, User } from "./api/types";
+import { cookies } from "next/headers";
+import { redirect } from "next/navigation";
+import { getLocale } from "@/i18n/get-dictionary";
+import { canOpen } from "./access";
+import { findUser } from "./api/mock-data";
+import { SESSION_COOKIE, decodeSession } from "./session-cookie";
+import type { Session } from "./user";
 
-export interface Session {
-  user: User;
-  /** Bearer token for apiFetch(). */
-  accessToken: string;
+export type { Session } from "./user";
+export { fullName, isManager } from "./user";
+
+export async function getSession(): Promise<Session | null> {
+  const claims = decodeSession((await cookies()).get(SESSION_COOKIE)?.value);
+  // TODO(api): the profile comes from the user-auth-service (GET /users/me), not from demo data.
+  const user = claims ? findUser(claims.sub) : undefined;
+  return user && user.role === claims!.role ? { user, accessToken: "demo-token" } : null;
 }
 
-export type Area = "patient" | "doctor" | "staff" | "admin";
-
-export const areaHome: Record<Area, string> = {
-  patient: "/patient",
-  doctor: "/doctor",
-  staff: "/admin",
-  admin: "/admin",
-};
-
-export function areaForRole(role: Role): Area {
-  if (role === "PATIENT") return "patient";
-  if (role === "DOCTOR") return "doctor";
-  return role === "STAFF" ? "staff" : "admin";
+/**
+ * The session of a user allowed on `path` (without the language, e.g. "/admin/users").
+ * Signed out: redirect to sign-in, then back here. Wrong role: the 403 page.
+ * proxy.ts applies the same rules before rendering; this is the second check.
+ */
+export async function requireSession(path: string): Promise<Session> {
+  const [session, locale] = await Promise.all([getSession(), getLocale()]);
+  if (!session) redirect(`/${locale}/sign-in?next=${encodeURIComponent(`/${locale}${path}`)}`);
+  if (!canOpen(session.user.role, path)) redirect(`/${locale}/forbidden`);
+  return session;
 }
 
-export async function getSession(area: Area): Promise<Session> {
-  // TODO(auth): return the real session, or redirect to /sign-in when there is none.
-  return { user: users[area], accessToken: "demo-token" };
-}
-
-export const fullName = (u: Pick<User, "firstName" | "lastName">) => `${u.firstName} ${u.lastName}`;
-export const isManager = (role: Role) => role !== "PATIENT";

@@ -5,10 +5,10 @@ import { getDictionary, getLocale } from "@/i18n/get-dictionary";
 import { doctorName, resources } from "@/lib/api/mock-data";
 import { getDoctorQueue, getMyQueues, getResourceQueue } from "@/lib/api/queues";
 import { formatDate } from "@/lib/format";
-import { getSession } from "@/lib/session";
+import { requireSession } from "@/lib/session";
 
 export default async function MyQueuePage() {
-  const [locale, t, session] = await Promise.all([getLocale(), getDictionary(), getSession("patient")]);
+  const [locale, t, session] = await Promise.all([getLocale(), getDictionary(), requireSession("/patient")]);
   const mine = await getMyQueues(session);
   // TODO(api): doctor and resource names come from the Doctor & Facility Service (getDoctor / listResources).
   const queues = await Promise.all(
