@@ -1,0 +1,326 @@
+{
+  "realm": "clinilink",
+  "displayName": "CliniLink",
+  "enabled": true,
+  "sslRequired": "external",
+
+  "registrationAllowed": true,
+  "registrationEmailAsUsername": true,
+  "editUsernameAllowed": false,
+  "duplicateEmailsAllowed": false,
+  "resetPasswordAllowed": true,
+  "rememberMe": true,
+  "verifyEmail": true,
+
+  "internationalizationEnabled": true,
+  "supportedLocales": ["en", "fr"],
+  "defaultLocale": "en",
+
+  "accessTokenLifespan": 300,
+  "ssoSessionIdleTimeout": 1800,
+  "ssoSessionMaxLifespan": 36000,
+  "ssoSessionIdleTimeoutRememberMe": 86400,
+  "ssoSessionMaxLifespanRememberMe": 604800,
+  "offlineSessionIdleTimeout": 2592000,
+  "offlineSessionMaxLifespanEnabled": false,
+  "accessCodeLifespan": 60,
+  "accessCodeLifespanUserAction": 300,
+  "accessCodeLifespanLogin": 1800,
+  "actionTokenGeneratedByAdminLifespan": 86400,
+  "actionTokenGeneratedByUserLifespan": 900,
+  "revokeRefreshToken": true,
+  "refreshTokenMaxReuse": 0,
+  "defaultSignatureAlgorithm": "RS256",
+
+  "bruteForceProtected": true,
+  "permanentLockout": false,
+  "failureFactor": 5,
+  "maxFailureWaitSeconds": 900,
+  "minimumQuickLoginWaitSeconds": 60,
+  "waitIncrementSeconds": 60,
+  "quickLoginCheckMilliSeconds": 1000,
+  "maxDeltaTimeSeconds": 43200,
+
+  "passwordPolicy": "length(12) and digits(1) and lowerCase(1) and upperCase(1) and specialChars(1) and notUsername and notEmail and passwordHistory(3)",
+
+  "otpPolicyType": "totp",
+  "otpPolicyAlgorithm": "HmacSHA1",
+  "otpPolicyInitialCounter": 0,
+  "otpPolicyDigits": 6,
+  "otpPolicyLookAheadWindow": 1,
+  "otpPolicyPeriod": 30,
+  "otpPolicyCodeReusable": false,
+
+  "eventsEnabled": true,
+  "eventsExpiration": 604800,
+  "eventsListeners": ["jboss-logging"],
+  "adminEventsEnabled": true,
+  "adminEventsDetailsEnabled": false,
+
+  "smtpServer": {
+    "host": "mailpit",
+    "port": "1025",
+    "from": "no-reply@clinilink.test",
+    "fromDisplayName": "CliniLink",
+    "auth": "false",
+    "ssl": "false",
+    "starttls": "false"
+  },
+
+  "roles": {
+    "realm": [
+      {
+        "name": "PATIENT",
+        "description": "Patient. Self-registered users get this role and no other.",
+        "composite": false,
+        "clientRole": false
+      },
+      {
+        "name": "DOCTOR",
+        "description": "Doctor. Never assigned automatically; created by an administrator.",
+        "composite": false,
+        "clientRole": false
+      },
+      {
+        "name": "STAFF",
+        "description": "Staff. Never assigned automatically; created by an administrator.",
+        "composite": false,
+        "clientRole": false
+      },
+      {
+        "name": "ADMIN",
+        "description": "Administrator. Never assigned automatically.",
+        "composite": false,
+        "clientRole": false
+      },
+      {
+        "name": "SUPER_ADMIN",
+        "description": "Super administrator. Never assigned automatically.",
+        "composite": false,
+        "clientRole": false
+      },
+      {
+        "name": "offline_access",
+        "description": "Keycloak built-in. Unused: no client may request offline tokens.",
+        "composite": false,
+        "clientRole": false
+      },
+      {
+        "name": "uma_authorization",
+        "description": "Keycloak built-in. Unused: user-managed access is off.",
+        "composite": false,
+        "clientRole": false
+      },
+      {
+        "name": "default-roles-clinilink",
+        "description": "Role every new user receives. PATIENT is the only CliniLink role in it.",
+        "composite": true,
+        "composites": {
+          "realm": ["offline_access", "uma_authorization", "PATIENT"]
+        },
+        "clientRole": false
+      }
+    ]
+  },
+
+  "defaultRole": {
+    "name": "default-roles-clinilink",
+    "description": "Role every new user receives. PATIENT is the only CliniLink role in it.",
+    "composite": true,
+    "clientRole": false
+  },
+
+  "scopeMappings": [
+    {
+      "client": "clinilink-web",
+      "roles": ["PATIENT", "DOCTOR", "STAFF", "ADMIN", "SUPER_ADMIN"]
+    },
+    {
+      "client": "clinilink-dev-tools",
+      "roles": ["PATIENT", "DOCTOR", "STAFF", "ADMIN", "SUPER_ADMIN"]
+    }
+  ],
+
+  "clients": [
+    {
+      "clientId": "clinilink-web",
+      "name": "CliniLink web (patient app, doctor portal, admin back-office)",
+      "description": "Public client, Authorization Code + PKCE (S256). DEV defaults: localhost redirect URIs only. Replace them before production.",
+      "enabled": true,
+      "protocol": "openid-connect",
+      "publicClient": true,
+      "bearerOnly": false,
+      "standardFlowEnabled": true,
+      "implicitFlowEnabled": false,
+      "directAccessGrantsEnabled": false,
+      "serviceAccountsEnabled": false,
+      "consentRequired": false,
+      "fullScopeAllowed": false,
+      "frontchannelLogout": false,
+      "redirectUris": ["http://localhost:5173/*", "http://localhost:3000/*"],
+      "webOrigins": ["http://localhost:5173", "http://localhost:3000"],
+      "attributes": {
+        "pkce.code.challenge.method": "S256",
+        "post.logout.redirect.uris": "http://localhost:5173/*##http://localhost:3000/*",
+        "access.token.signed.response.alg": "RS256",
+        "backchannel.logout.session.required": "true",
+        "backchannel.logout.revoke.offline.tokens": "false"
+      },
+      "defaultClientScopes": ["web-origins", "acr", "basic", "profile", "roles", "email"],
+      "optionalClientScopes": [],
+      "protocolMappers": [
+        {
+          "name": "clinilink-api-audience",
+          "protocol": "openid-connect",
+          "protocolMapper": "oidc-audience-mapper",
+          "consentRequired": false,
+          "config": {
+            "included.custom.audience": "clinilink-api",
+            "id.token.claim": "false",
+            "access.token.claim": "true",
+            "introspection.token.claim": "true"
+          }
+        }
+      ]
+    },
+    {
+      "clientId": "user-auth-service-admin",
+      "name": "MS1 Keycloak Admin API adapter",
+      "description": "Confidential client with a service account. Used ONLY by MS1's Keycloak Admin API adapter. Secret comes from MS1_KC_ADMIN_CLIENT_SECRET.",
+      "enabled": true,
+      "protocol": "openid-connect",
+      "publicClient": false,
+      "bearerOnly": false,
+      "clientAuthenticatorType": "client-secret",
+      "secret": "${MS1_KC_ADMIN_CLIENT_SECRET}",
+      "standardFlowEnabled": false,
+      "implicitFlowEnabled": false,
+      "directAccessGrantsEnabled": false,
+      "serviceAccountsEnabled": true,
+      "consentRequired": false,
+      "fullScopeAllowed": true,
+      "frontchannelLogout": false,
+      "redirectUris": [],
+      "webOrigins": [],
+      "attributes": {
+        "access.token.signed.response.alg": "RS256",
+        "client_credentials.use_refresh_token": "false"
+      },
+      "defaultClientScopes": ["kc-admin-api", "basic", "roles"],
+      "optionalClientScopes": []
+    },
+    {
+      "clientId": "clinilink-dev-tools",
+      "name": "DEV ONLY - clinilink-dev-tools",
+      "description": "DEV ONLY. NEVER ENABLE IN PRODUCTION. Direct access grants (password grant) so scripts and curl.exe can obtain test tokens.",
+      "enabled": true,
+      "protocol": "openid-connect",
+      "publicClient": true,
+      "bearerOnly": false,
+      "standardFlowEnabled": false,
+      "implicitFlowEnabled": false,
+      "directAccessGrantsEnabled": true,
+      "serviceAccountsEnabled": false,
+      "consentRequired": false,
+      "fullScopeAllowed": false,
+      "frontchannelLogout": false,
+      "redirectUris": [],
+      "webOrigins": [],
+      "attributes": {
+        "access.token.signed.response.alg": "RS256"
+      },
+      "defaultClientScopes": ["web-origins", "acr", "basic", "profile", "roles", "email"],
+      "optionalClientScopes": [],
+      "protocolMappers": [
+        {
+          "name": "clinilink-api-audience",
+          "protocol": "openid-connect",
+          "protocolMapper": "oidc-audience-mapper",
+          "consentRequired": false,
+          "config": {
+            "included.custom.audience": "clinilink-api",
+            "id.token.claim": "false",
+            "access.token.claim": "true",
+            "introspection.token.claim": "true"
+          }
+        }
+      ]
+    }
+  ],
+
+  "users": [
+    {
+      "username": "service-account-user-auth-service-admin",
+      "enabled": true,
+      "serviceAccountClientId": "user-auth-service-admin",
+      "clientRoles": {
+        "realm-management": ["manage-users", "view-realm"]
+      }
+    },
+    {
+      "id": "00000000-0000-4000-8000-000000000001",
+      "username": "patient@clinilink.test",
+      "email": "patient@clinilink.test",
+      "emailVerified": true,
+      "enabled": true,
+      "firstName": "Pauline",
+      "lastName": "Martin",
+      "credentials": [
+        { "type": "password", "value": "${KEYCLOAK_DEV_USER_PASSWORD}", "temporary": false }
+      ],
+      "realmRoles": ["PATIENT"]
+    },
+    {
+      "id": "00000000-0000-4000-8000-000000000002",
+      "username": "doctor@clinilink.test",
+      "email": "doctor@clinilink.test",
+      "emailVerified": true,
+      "enabled": true,
+      "firstName": "Daniel",
+      "lastName": "Lefevre",
+      "credentials": [
+        { "type": "password", "value": "${KEYCLOAK_DEV_USER_PASSWORD}", "temporary": false }
+      ],
+      "realmRoles": ["DOCTOR"]
+    },
+    {
+      "id": "00000000-0000-4000-8000-000000000003",
+      "username": "staff@clinilink.test",
+      "email": "staff@clinilink.test",
+      "emailVerified": true,
+      "enabled": true,
+      "firstName": "Sophie",
+      "lastName": "Bernard",
+      "credentials": [
+        { "type": "password", "value": "${KEYCLOAK_DEV_USER_PASSWORD}", "temporary": false }
+      ],
+      "realmRoles": ["STAFF"]
+    },
+    {
+      "id": "00000000-0000-4000-8000-000000000004",
+      "username": "admin@clinilink.test",
+      "email": "admin@clinilink.test",
+      "emailVerified": true,
+      "enabled": true,
+      "firstName": "Adam",
+      "lastName": "Haddad",
+      "credentials": [
+        { "type": "password", "value": "${KEYCLOAK_DEV_USER_PASSWORD}", "temporary": false }
+      ],
+      "realmRoles": ["ADMIN"]
+    },
+    {
+      "id": "00000000-0000-4000-8000-000000000005",
+      "username": "superadmin@clinilink.test",
+      "email": "superadmin@clinilink.test",
+      "emailVerified": true,
+      "enabled": true,
+      "firstName": "Sara",
+      "lastName": "Khoury",
+      "credentials": [
+        { "type": "password", "value": "${KEYCLOAK_DEV_USER_PASSWORD}", "temporary": false }
+      ],
+      "realmRoles": ["SUPER_ADMIN"]
+    }
+  ]
+}

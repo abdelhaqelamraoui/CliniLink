@@ -1,0 +1,58 @@
+from __future__ import annotations
+
+
+class DomainError(Exception):
+    code: str = "VALIDATION_FAILED"
+
+    def __init__(self, message: str) -> None:
+        super().__init__(message)
+        self.message = message
+
+
+class InvalidValueError(DomainError):
+    """A value object or a command argument violates an invariant."""
+
+    code = "VALIDATION_FAILED"
+
+    def __init__(self, field: str, reason: str) -> None:
+        super().__init__(f"{field}: {reason}")
+        self.field = field
+        self.reason = reason
+
+
+class InvalidStateTransitionError(DomainError):
+    code = "VALIDATION_FAILED"
+
+
+class EmailAlreadyRegisteredError(DomainError):
+    code = "EMAIL_ALREADY_REGISTERED"
+
+
+class ProfileAlreadyExistsError(DomainError):
+    code = "PROFILE_ALREADY_EXISTS"
+
+
+class UserNotFoundError(DomainError):
+    code = "USER_NOT_FOUND"
+
+
+class ForbiddenOperationError(DomainError):
+    code = "FORBIDDEN"
+
+
+class RoleNotAssignableError(DomainError):
+    code = "ROLE_NOT_ASSIGNABLE"
+
+
+class AccountDeactivatedError(DomainError):
+    code = "ACCOUNT_DEACTIVATED"
+
+
+class VersionConflictError(DomainError):
+    code = "VERSION_CONFLICT"
+
+
+class IdentityProviderUnavailableError(DomainError):
+    """Keycloak is unreachable, rejected our credentials, or answered unexpectedly (HTTP 503)."""
+
+    code = "IDENTITY_PROVIDER_UNAVAILABLE"
