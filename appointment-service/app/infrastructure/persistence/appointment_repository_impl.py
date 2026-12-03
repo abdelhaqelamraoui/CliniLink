@@ -1,0 +1,150 @@
+
+from datetime import date, datetime, time, timedelta, timezone
+from decimal import Decimal
+from uuid import UUID
+
+from sqlalchemy import select
+from sqlalchemy.orm import Session
+
+from app.domain.entities.appointment import Appointment
+from app.domain.enums.appointment_status import AppointmentStatus
+from app.domain.repositories.appointment_repository import AppointmentRepository
+from app.domain.value_objects.money import Money
+from app.infrastructure.persistence.appointment_model import AppointmentModel
+
+
+class SqlAlchemyAppointmentRepository(AppointmentRepository):
+    """SQLAlchemy implementation of the appointment repository."""
+
+    def __init__(self, session: Session) -> None:
+        self.session = session
+
+    @staticmethod
+    def _to_domain(model: AppointmentModel) -> Appointment:
+        price = None
+
+        if model.price_amount is not None:
+            price = Money(
+                amount=Decimal(model.price_amount),
+                currency=model.price_currency,
+            )
+
+        return Appointment.reconstitute(
+            id=model.id,
+            patient_id=model.patient_id,
+            doctor_id=model.doctor_id,
+            facility_id=model.facility_id,
+            start_at=model.start_at,
+            end_at=model.end_at,
+            price=price,
+            status=AppointmentStatus(model.status),
+            version=model.version,
+            checked_in_at=model.checked_in_at,
+            cancellation_reason=model.cancellation_reason,
+            cancelled_by=model.cancelled_by,
+        )
+
+    @staticmethod
+    def _to_model(appointment: Appointment) -> AppointmentModel:
+        price_amount = None
+        price_currency = None
+
+        if appointment.price is not None:
+            price_amount = appointment.price.amount
+            price_currency = appointment.price.currency
+
+        return AppointmentModel(
+            id=appointment.id,
+            patient_id=appointment.patient_id,
+            doctor_id=appointment.doctor_id,
+            facility_id=appointment.facility_id,
+            start_at=appointment.start_at,
+            end_at=appointment.end_at,
+            price_amount=price_amount,
+            price_currency=price_currency,
+            status=appointment.status.value,
+            checked_in_at=appointment.checked_in_at,
+            cancellation_reason=appointment.cancellation_reason,
+            cancelled_by=appointment.cancelled_by,
+            version=appointment.version,
+        )
+
+    def get_by_id(self, appointment_id: UUID) -> Appointment | None:
+        model = self.session.get(AppointmentModel, appointment_id)
+
+        if model is None:
+            return None
+
+        return self._to_domain(model)
+
+    def save(self, appointment: Appointment) -> None:
+        model = self.session.get(AppointmentModel, appointment.id)
+
+        if model is None:
+            model = self._to_model(appointment)
+            self.session.add(model)
+        else:
+            model.patient_id = appointment.patient_id
+            model.doctor_id = appointment.doctor_id
+            model.facility_id = appointment.facility_id
+            model.start_at = appointment.start_at
+            model.end_at = appointment.end_at
+
+            if appointment.price is None:
+                model.price_amount = None
+                model.price_currency = None
+            else:
+                model.price_amount = appointment.price.amount
+                model.price_currency = appointment.price.currency
+
+            model.status = appointment.status.value
+            model.checked_in_at = appointment.checked_in_at
+            model.cancellation_reason = appointment.cancellation_reason
+            model.cancelled_by = appointment.cancelled_by
+            model.version = appointment.version
+
+        self.session.commit()
+
+    def find_by_patient_id(
+        self,
+        patient_id: UUID,
+    ) -> list[Appointment]:
+        statement = (
+            select(AppointmentModel)
+            .where(AppointmentModel.patient_id == patient_id)
+            .order_by(AppointmentModel.start_at.desc())
+        )
+
+        models = self.session.scalars(statement).all()
+
+        return [self._to_domain(model) for model in models]
+
+    def find_by_doctor_and_date(
+        self,
+        doctor_id: UUID,
+        appointment_date: date,
+    ) -> list[Appointment]:
+        raise NotImplementedError(
+            "Doctor timezone policy must be defined before implementing daily queries"
+        )
+
+    def find_expiration_candidates(
+        self,
+        now: datetime,
+    ) -> list[Appointment]:
+        if now.tzinfo is None or now.utcoffset() is None:
+            raise ValueError("Current time must be timezone-aware")
+
+        statement = (
+            select(AppointmentModel)
+            .where(
+                AppointmentModel.status == AppointmentStatus.RESERVED.value,
+                AppointmentModel.checked_in_at.is_(None),
+                AppointmentModel.start_at < now,
+            )
+            .order_by(AppointmentModel.start_at.asc())
+        )
+
+        models = self.session.scalars(statement).all()
+
+        return [self._to_domain(model) for model in models]
