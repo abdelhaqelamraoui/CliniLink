@@ -94,6 +94,50 @@ class Appointment:
                 "A reserved appointment must have a consultation price"
             )
 
+    @classmethod
+    def reconstitute(
+        cls,
+        *,
+        id: UUID,
+        patient_id: UUID,
+        doctor_id: UUID,
+        facility_id: UUID,
+        start_at: datetime,
+        end_at: datetime,
+        price: Money | None,
+        status: AppointmentStatus,
+        version: int,
+        checked_in_at: datetime | None = None,
+        cancellation_reason: str | None = None,
+        cancelled_by: UUID | None = None,
+    ) -> "Appointment":
+        """Restore an existing appointment from persisted data."""
+
+        if not isinstance(status, AppointmentStatus):
+            raise ValueError("Invalid persisted appointment status")
+
+        if not isinstance(version, int) or isinstance(version, bool) or version < 1:
+            raise ValueError("Appointment version must be a positive integer")
+
+        appointment = cls(
+            id=id,
+            patient_id=patient_id,
+            doctor_id=doctor_id,
+            facility_id=facility_id,
+            start_at=start_at,
+            end_at=end_at,
+            price=price,
+            checked_in_at=checked_in_at,
+            cancellation_reason=cancellation_reason,
+            cancelled_by=cancelled_by,
+        )
+
+        appointment._validate_price_for_status(status)
+        appointment.__status = status
+        appointment.version = version
+
+        return appointment
+
     @property
     def status(self) -> AppointmentStatus:
         """Expose the current status without allowing direct assignment."""
@@ -109,7 +153,6 @@ class Appointment:
             )
 
         self._validate_price_for_status(new_status)
-
         self.__status = new_status
 
     def cancel(
