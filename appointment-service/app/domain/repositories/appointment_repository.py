@@ -1,4 +1,6 @@
+
 from abc import ABC, abstractmethod
+from datetime import date, datetime
 from uuid import UUID
 
 from app.domain.entities.appointment import Appointment
@@ -14,3 +16,25 @@ class AppointmentRepository(ABC):
     @abstractmethod
     def save(self, appointment: Appointment) -> None:
         """Save a new appointment or update an existing one."""
+
+    @abstractmethod
+    def find_by_patient_id(
+        self,
+        patient_id: UUID,
+    ) -> list[Appointment]:
+        """Retrieve all appointments belonging to a patient."""
+
+    @abstractmethod
+    def find_by_doctor_and_date(
+        self,
+        doctor_id: UUID,
+        appointment_date: date,
+    ) -> list[Appointment]:
+        """Retrieve a doctor's appointments on a specific date."""
+
+    @abstractmethod
+    def find_expiration_candidates(
+        self,
+        now: datetime,
+    ) -> list[Appointment]:
+        """Retrieve reserved, unchecked-in appointments whose start time has passed."""

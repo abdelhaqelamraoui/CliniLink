@@ -277,3 +277,99 @@ def test_cancellation_rejects_invalid_actor_id(appointment):
     assert appointment.cancellation_reason is None
     assert appointment.cancelled_by is None
     assert appointment.version == 1
+
+
+# Automatic expiration tests
+
+
+def test_appointment_does_not_expire_before_threshold(appointment):
+    appointment.transition_to(AppointmentStatus.RESERVED)
+
+    now = datetime(2027, 3, 15, 10, 5, 59, tzinfo=timezone.utc)
+
+    expired = appointment.expire_if_overdue(now)
+
+    assert expired is False
+    assert appointment.status == AppointmentStatus.RESERVED
+    assert appointment.version == 1
+
+
+def test_appointment_does_not_expire_exactly_at_threshold(appointment):
+    appointment.transition_to(AppointmentStatus.RESERVED)
+
+    # A 30-minute appointment has a 6-minute threshold.
+    now = datetime(2027, 3, 15, 10, 6, tzinfo=timezone.utc)
+
+    expired = appointment.expire_if_overdue(now)
+
+    assert expired is False
+    assert appointment.status == AppointmentStatus.RESERVED
+    assert appointment.version == 1
+
+
+def test_appointment_expires_after_threshold(appointment):
+    appointment.transition_to(AppointmentStatus.RESERVED)
+
+    now = datetime(2027, 3, 15, 10, 6, 1, tzinfo=timezone.utc)
+
+    expired = appointment.expire_if_overdue(now)
+
+    assert expired is True
+    assert appointment.status == AppointmentStatus.EXPIRED
+    assert appointment.version == 2
+
+
+def test_checked_in_appointment_does_not_expire(appointment):
+    appointment.transition_to(AppointmentStatus.RESERVED)
+
+    appointment.checked_in_at = datetime(
+        2027, 3, 15, 10, 5, tzinfo=timezone.utc
+    )
+
+    now = datetime(2027, 3, 15, 10, 20, tzinfo=timezone.utc)
+
+    expired = appointment.expire_if_overdue(now)
+
+    assert expired is False
+    assert appointment.status == AppointmentStatus.RESERVED
+    assert appointment.version == 1
+
+
+def test_non_reserved_appointment_does_not_expire(appointment):
+    now = datetime(2027, 3, 15, 10, 20, tzinfo=timezone.utc)
+
+    expired = appointment.expire_if_overdue(now)
+
+    assert expired is False
+    assert appointment.status == AppointmentStatus.REQUESTED
+    assert appointment.version == 1
+
+
+def test_expired_appointment_cannot_expire_again(appointment):
+    appointment.transition_to(AppointmentStatus.RESERVED)
+
+    now = datetime(2027, 3, 15, 10, 7, tzinfo=timezone.utc)
+
+    first_result = appointment.expire_if_overdue(now)
+    second_result = appointment.expire_if_overdue(now)
+
+    assert first_result is True
+    assert second_result is False
+    assert appointment.status == AppointmentStatus.EXPIRED
+    assert appointment.version == 2
+
+
+def test_expiration_rejects_naive_current_time(appointment):
+    appointment.transition_to(AppointmentStatus.RESERVED)
+
+    now = datetime(2027, 3, 15, 10, 10)
+
+    with pytest.raises(InvalidAppointmentTimeError):
+        appointment.expire_if_overdue(now)
+
+
+def test_expiration_rejects_non_datetime_current_time(appointment):
+    appointment.transition_to(AppointmentStatus.RESERVED)
+
+    with pytest.raises(InvalidAppointmentTimeError):
+        appointment.expire_if_overdue("2027-03-15 10:10")

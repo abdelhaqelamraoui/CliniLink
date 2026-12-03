@@ -1,3 +1,4 @@
+
 from datetime import datetime, timezone
 from decimal import Decimal
 from uuid import uuid4
@@ -23,6 +24,15 @@ class FakeAppointmentRepository(AppointmentRepository):
 
     def save(self, appointment):
         self.saved_appointment = appointment
+
+    def find_by_patient_id(self, patient_id):
+        return []
+
+    def find_by_doctor_and_date(self, doctor_id, appointment_date):
+        return []
+
+    def find_expiration_candidates(self, now):
+        return []
 
 
 class FakeAvailabilityService(AvailabilityService):

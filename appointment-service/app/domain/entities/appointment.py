@@ -55,6 +55,8 @@ class Appointment:
         AppointmentStatus.EXPIRED: set(),
     }
 
+    EXPIRATION_THRESHOLD: ClassVar[float] = 0.20
+
     def __post_init__(self) -> None:
         self._validate_time_range(self.start_at, self.end_at)
 
@@ -163,3 +165,34 @@ class Appointment:
         self.start_at = new_start_at
         self.end_at = new_end_at
         self.version += 1
+
+    def expire_if_overdue(self, now: datetime) -> bool:
+        """Expire a reserved appointment when lateness exceeds 20% of its duration."""
+
+        if not isinstance(now, datetime):
+            raise InvalidAppointmentTimeError(
+                "Current time must be a datetime object"
+            )
+
+        if now.tzinfo is None or now.utcoffset() is None:
+            raise InvalidAppointmentTimeError(
+                "Current time must be timezone-aware"
+            )
+
+        if self.__status != AppointmentStatus.RESERVED:
+            return False
+
+        if self.checked_in_at is not None:
+            return False
+
+        duration = self.end_at - self.start_at
+        allowed_lateness = duration * self.EXPIRATION_THRESHOLD
+        expiration_time = self.start_at + allowed_lateness
+
+        if now <= expiration_time:
+            return False
+
+        self.transition_to(AppointmentStatus.EXPIRED)
+        self.version += 1
+
+        return True
