@@ -1,0 +1,70 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://clinilink.local/schemas/common/event-envelope.schema.json",
+  "title": "CliniLink event envelope",
+  "description": "Common envelope carried by every CliniLink domain event. The event-specific payload is the `data` object and is constrained by the individual event schema.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "eventId",
+    "eventType",
+    "eventVersion",
+    "occurredAt",
+    "source",
+    "correlationId",
+    "data"
+  ],
+  "properties": {
+    "eventId": {
+      "type": "string",
+      "format": "uuid",
+      "description": "Unique identifier of this event occurrence. Used by consumers as the idempotency key and set as the AMQP message_id header."
+    },
+    "eventType": {
+      "type": "string",
+      "pattern": "^[a-z][a-z0-9_]*(\\.[a-z][a-z0-9_]*)+$",
+      "description": "Event name in <domain>.<action> form, for example appointment.booked or doctor.absence_recorded. The same value is used as the AMQP routing key."
+    },
+    "eventVersion": {
+      "type": "integer",
+      "minimum": 1,
+      "description": "Version of the event contract. Starts at 1 and is incremented only for breaking changes."
+    },
+    "occurredAt": {
+      "type": "string",
+      "format": "date-time",
+      "description": "Instant at which the business fact occurred, as an RFC 3339 timestamp with an offset (UTC recommended)."
+    },
+    "source": {
+      "type": "string",
+      "pattern": "^[a-z][a-z0-9-]*$",
+      "description": "Publishing microservice, for example appointment-service."
+    },
+    "correlationId": {
+      "type": "string",
+      "minLength": 1,
+      "description": "Identifier used to trace one business operation across HTTP calls and asynchronous events. Propagated from the X-Correlation-ID request header, or generated for scheduled jobs."
+    },
+    "data": {
+      "type": "object",
+      "description": "Event-specific payload. Each event schema defines its required properties and forbids unknown properties."
+    }
+  },
+  "examples": [
+    {
+      "eventId": "3b1f0c2e-8a4d-4c1e-9c7b-2f6a1d5e8b90",
+      "eventType": "appointment.booked",
+      "eventVersion": 1,
+      "occurredAt": "2026-12-03T10:00:00Z",
+      "source": "appointment-service",
+      "correlationId": "request-123",
+      "data": {
+        "appointmentId": "a-0001",
+        "patientId": "p-0001",
+        "doctorId": "d-0001",
+        "start": "2026-12-03T10:30:00+01:00",
+        "end": "2026-12-03T11:00:00+01:00"
+      }
+    }
+  ]
+}

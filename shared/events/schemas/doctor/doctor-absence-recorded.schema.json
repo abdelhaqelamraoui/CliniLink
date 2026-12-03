@@ -1,0 +1,80 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://clinilink.local/schemas/doctor/doctor-absence-recorded.schema.json",
+  "title": "doctor.absence_recorded",
+  "description": "Published by doctor-availability-service after an absence is recorded for a doctor. appointment-service cancels the affected appointments and notification-service informs the affected patients. Dates are inclusive and interpreted in the clinic time zone.",
+  "allOf": [
+    {
+      "$ref": "../common/event-envelope.schema.json"
+    },
+    {
+      "properties": {
+        "eventType": {
+          "const": "doctor.absence_recorded"
+        },
+        "eventVersion": {
+          "const": 1
+        },
+        "source": {
+          "const": "doctor-availability-service"
+        },
+        "data": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "absenceId",
+            "doctorId",
+            "fromDate",
+            "toDate",
+            "reason"
+          ],
+          "properties": {
+            "absenceId": {
+              "type": "string",
+              "minLength": 1,
+              "description": "Identifier of the absence in the doctor-availability-service database."
+            },
+            "doctorId": {
+              "type": "string",
+              "minLength": 1,
+              "description": "Identifier of the absent doctor."
+            },
+            "fromDate": {
+              "type": "string",
+              "format": "date",
+              "description": "First day of the absence (inclusive), clinic-local date (Europe/Paris in the current deployment)."
+            },
+            "toDate": {
+              "type": "string",
+              "format": "date",
+              "description": "Last day of the absence (inclusive), clinic-local date."
+            },
+            "reason": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 100,
+              "description": "Reason recorded by the doctor (for example 'Medical conference'). Avoid sensitive medical details."
+            }
+          }
+        }
+      }
+    }
+  ],
+  "examples": [
+    {
+      "eventId": "1a2b3c4d-5e6f-4a7b-8c9d-0e1f2a3b4c5d",
+      "eventType": "doctor.absence_recorded",
+      "eventVersion": 1,
+      "occurredAt": "2026-12-03T09:00:00Z",
+      "source": "doctor-availability-service",
+      "correlationId": "d38e9f0a-1b2c-4d3e-a5f6-7a8b9c0d1e23",
+      "data": {
+        "absenceId": "abs-1",
+        "doctorId": "d-0001",
+        "fromDate": "2026-12-10",
+        "toDate": "2026-12-14",
+        "reason": "Medical conference"
+      }
+    }
+  ]
+}

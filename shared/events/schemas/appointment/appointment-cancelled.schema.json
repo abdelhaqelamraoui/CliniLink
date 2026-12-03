@@ -1,0 +1,85 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://clinilink.local/schemas/appointment/appointment-cancelled.schema.json",
+  "title": "appointment.cancelled",
+  "description": "Published by appointment-service when an appointment is cancelled by a patient or a staff member. Cancellations caused by a doctor absence or by the late auto-cancel job use their dedicated events instead; publishers must not also emit this event for those causes.",
+  "allOf": [
+    {
+      "$ref": "../common/event-envelope.schema.json"
+    },
+    {
+      "properties": {
+        "eventType": {
+          "const": "appointment.cancelled"
+        },
+        "eventVersion": {
+          "const": 1
+        },
+        "source": {
+          "const": "appointment-service"
+        },
+        "data": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "appointmentId",
+            "patientId",
+            "doctorId",
+            "start",
+            "end"
+          ],
+          "properties": {
+            "appointmentId": {
+              "type": "string",
+              "minLength": 1,
+              "description": "Identifier of the appointment."
+            },
+            "patientId": {
+              "type": "string",
+              "minLength": 1,
+              "description": "Identifier of the patient."
+            },
+            "doctorId": {
+              "type": "string",
+              "minLength": 1,
+              "description": "Identifier of the doctor."
+            },
+            "start": {
+              "type": "string",
+              "format": "date-time",
+              "description": "Start of the cancelled slot as an RFC 3339 timestamp with offset."
+            },
+            "end": {
+              "type": "string",
+              "format": "date-time",
+              "description": "End of the cancelled slot as an RFC 3339 timestamp with offset."
+            },
+            "cancellationReason": {
+              "type": "string",
+              "minLength": 1,
+              "description": "Optional free-text reason supplied by the cancelling patient or staff member. Do not use this field for sensitive medical information."
+            }
+          }
+        }
+      }
+    }
+  ],
+  "examples": [
+    {
+      "eventId": "2e4d6f80-1a3c-4b5d-8e70-9f1a2b3c4d5e",
+      "eventType": "appointment.cancelled",
+      "eventVersion": 1,
+      "occurredAt": "2026-12-03T12:00:00Z",
+      "source": "appointment-service",
+      "correlationId": "8e3f4a5b-6c7d-4e8f-9a01-2b3c4d5e6f70",
+      "data": {
+        "appointmentId": "a-0001",
+        "patientId": "p-0001",
+        "doctorId": "d-0001",
+        "start": "2026-12-03T10:30:00+01:00",
+        "end": "2026-12-03T11:00:00+01:00",
+        "cancellationReason": "Patient is unavailable"
+      }
+    }
+  ]
+}

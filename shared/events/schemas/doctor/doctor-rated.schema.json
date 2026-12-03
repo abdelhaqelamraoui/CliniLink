@@ -1,0 +1,73 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://clinilink.local/schemas/doctor/doctor-rated.schema.json",
+  "title": "doctor.rated",
+  "description": "Published by feedback-service after a patient rates a completed appointment. doctor-availability-service consumes it to update the doctor's average rating and rating count. The free-text comment stays in feedback-service and is not part of the event.",
+  "allOf": [
+    {
+      "$ref": "../common/event-envelope.schema.json"
+    },
+    {
+      "properties": {
+        "eventType": {
+          "const": "doctor.rated"
+        },
+        "eventVersion": {
+          "const": 1
+        },
+        "source": {
+          "const": "feedback-service"
+        },
+        "data": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "feedbackId",
+            "doctorId",
+            "appointmentId",
+            "score"
+          ],
+          "properties": {
+            "feedbackId": {
+              "type": "string",
+              "minLength": 1,
+              "description": "Identifier of the rating in the feedback-service database."
+            },
+            "doctorId": {
+              "type": "string",
+              "minLength": 1,
+              "description": "Identifier of the rated doctor."
+            },
+            "appointmentId": {
+              "type": "string",
+              "minLength": 1,
+              "description": "Identifier of the completed appointment that was rated. feedback-service enforces one rating per appointment."
+            },
+            "score": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 5,
+              "description": "Rating score from 1 to 5. The patient API calls this field `stars`."
+            }
+          }
+        }
+      }
+    }
+  ],
+  "examples": [
+    {
+      "eventId": "2b3c4d5e-6f7a-4b8c-9d0e-1f2a3b4c5d6e",
+      "eventType": "doctor.rated",
+      "eventVersion": 1,
+      "occurredAt": "2026-12-03T14:00:00Z",
+      "source": "feedback-service",
+      "correlationId": "e49f0a1b-2c3d-4e4f-b6a7-8b9c0d1e2f34",
+      "data": {
+        "feedbackId": "fb-0001",
+        "doctorId": "d-0001",
+        "appointmentId": "a-0003",
+        "score": 5
+      }
+    }
+  ]
+}

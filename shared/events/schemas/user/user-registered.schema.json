@@ -1,0 +1,64 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://clinilink.local/schemas/user/user-registered.schema.json",
+  "title": "user.registered",
+  "description": "Proposed event published by user-auth-service when a patient, doctor or staff account is created. No consumer is defined in the current architecture, so this event has no queue or binding yet. Implement it only when a consumer requirement exists.",
+  "allOf": [
+    {
+      "$ref": "../common/event-envelope.schema.json"
+    },
+    {
+      "properties": {
+        "eventType": {
+          "const": "user.registered"
+        },
+        "eventVersion": {
+          "const": 1
+        },
+        "source": {
+          "const": "user-auth-service"
+        },
+        "data": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "userId",
+            "role"
+          ],
+          "properties": {
+            "userId": {
+              "type": "string",
+              "minLength": 1,
+              "description": "Identifier of the new user account."
+            },
+            "role": {
+              "type": "string",
+              "enum": [
+                "PATIENT",
+                "DOCTOR",
+                "STAFF",
+                "ADMIN",
+                "SUPER_ADMIN"
+              ],
+              "description": "Role assigned at registration."
+            }
+          }
+        }
+      }
+    }
+  ],
+  "examples": [
+    {
+      "eventId": "3c4d5e6f-7a8b-4c9d-0e1f-2a3b4c5d6e7f",
+      "eventType": "user.registered",
+      "eventVersion": 1,
+      "occurredAt": "2026-12-03T08:00:00Z",
+      "source": "user-auth-service",
+      "correlationId": "f5a0b1c2-3d4e-4f5a-a7b8-9c0d1e2f3a45",
+      "data": {
+        "userId": "p-0002",
+        "role": "PATIENT"
+      }
+    }
+  ]
+}

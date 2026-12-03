@@ -1,0 +1,86 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://clinilink.local/schemas/appointment/appointment-cancelled-doctor-absent.schema.json",
+  "title": "appointment.cancelled_doctor_absent",
+  "description": "Published by appointment-service for each appointment it cancels after consuming doctor.absence_recorded (status CANCELLED_DOCTOR_ABSENT). This is the only cancellation event for that cause; do not also publish appointment.cancelled.",
+  "allOf": [
+    {
+      "$ref": "../common/event-envelope.schema.json"
+    },
+    {
+      "properties": {
+        "eventType": {
+          "const": "appointment.cancelled_doctor_absent"
+        },
+        "eventVersion": {
+          "const": 1
+        },
+        "source": {
+          "const": "appointment-service"
+        },
+        "data": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "appointmentId",
+            "patientId",
+            "doctorId",
+            "start",
+            "end",
+            "absenceId"
+          ],
+          "properties": {
+            "appointmentId": {
+              "type": "string",
+              "minLength": 1,
+              "description": "Identifier of the appointment."
+            },
+            "patientId": {
+              "type": "string",
+              "minLength": 1,
+              "description": "Identifier of the patient."
+            },
+            "doctorId": {
+              "type": "string",
+              "minLength": 1,
+              "description": "Identifier of the absent doctor."
+            },
+            "start": {
+              "type": "string",
+              "format": "date-time",
+              "description": "Scheduled start of the cancelled appointment as an RFC 3339 timestamp with offset."
+            },
+            "end": {
+              "type": "string",
+              "format": "date-time",
+              "description": "Scheduled end of the cancelled appointment as an RFC 3339 timestamp with offset."
+            },
+            "absenceId": {
+              "type": "string",
+              "minLength": 1,
+              "description": "Identifier of the doctor absence that caused the cancellation, copied from doctor.absence_recorded."
+            }
+          }
+        }
+      }
+    }
+  ],
+  "examples": [
+    {
+      "eventId": "8d9e0f1a-2b3c-4d5e-9f6a-7b8c9d0e1f2a",
+      "eventType": "appointment.cancelled_doctor_absent",
+      "eventVersion": 1,
+      "occurredAt": "2026-12-03T09:05:00Z",
+      "source": "appointment-service",
+      "correlationId": "c27d8e9f-0a1b-4c2d-b4e5-6f7a8b9c0d12",
+      "data": {
+        "appointmentId": "a-0001",
+        "patientId": "p-0001",
+        "doctorId": "d-0001",
+        "start": "2026-12-10T10:30:00+01:00",
+        "end": "2026-12-10T11:00:00+01:00",
+        "absenceId": "abs-1"
+      }
+    }
+  ]
+}

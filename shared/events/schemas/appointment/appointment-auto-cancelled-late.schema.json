@@ -1,0 +1,79 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://clinilink.local/schemas/appointment/appointment-auto-cancelled-late.schema.json",
+  "title": "appointment.auto_cancelled_late",
+  "description": "Published by appointment-service's scheduled job when a late appointment is automatically cancelled (status AUTO_CANCELLED_LATE). This is the only cancellation event for that cause; do not also publish appointment.cancelled.",
+  "allOf": [
+    {
+      "$ref": "../common/event-envelope.schema.json"
+    },
+    {
+      "properties": {
+        "eventType": {
+          "const": "appointment.auto_cancelled_late"
+        },
+        "eventVersion": {
+          "const": 1
+        },
+        "source": {
+          "const": "appointment-service"
+        },
+        "data": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "appointmentId",
+            "patientId",
+            "doctorId",
+            "start",
+            "end"
+          ],
+          "properties": {
+            "appointmentId": {
+              "type": "string",
+              "minLength": 1,
+              "description": "Identifier of the appointment."
+            },
+            "patientId": {
+              "type": "string",
+              "minLength": 1,
+              "description": "Identifier of the patient."
+            },
+            "doctorId": {
+              "type": "string",
+              "minLength": 1,
+              "description": "Identifier of the doctor."
+            },
+            "start": {
+              "type": "string",
+              "format": "date-time",
+              "description": "Scheduled start of the cancelled appointment as an RFC 3339 timestamp with offset."
+            },
+            "end": {
+              "type": "string",
+              "format": "date-time",
+              "description": "Scheduled end of the cancelled appointment as an RFC 3339 timestamp with offset."
+            }
+          }
+        }
+      }
+    }
+  ],
+  "examples": [
+    {
+      "eventId": "7c8d9e0f-1a2b-4c3d-8e4f-5a6b7c8d9e0f",
+      "eventType": "appointment.auto_cancelled_late",
+      "eventVersion": 1,
+      "occurredAt": "2026-12-03T11:30:00Z",
+      "source": "appointment-service",
+      "correlationId": "b16c7d8e-9f0a-4b1c-a3d4-5e6f7a8b9c01",
+      "data": {
+        "appointmentId": "a-0001",
+        "patientId": "p-0001",
+        "doctorId": "d-0001",
+        "start": "2026-12-03T10:30:00+01:00",
+        "end": "2026-12-03T11:00:00+01:00"
+      }
+    }
+  ]
+}

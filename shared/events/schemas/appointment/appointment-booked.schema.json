@@ -1,0 +1,79 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://clinilink.local/schemas/appointment/appointment-booked.schema.json",
+  "title": "appointment.booked",
+  "description": "Published by appointment-service after an appointment has been successfully created and persisted with status CONFIRMED. Consumers use it to send the booking confirmation and to keep the doctor/resource queue in sync.",
+  "allOf": [
+    {
+      "$ref": "../common/event-envelope.schema.json"
+    },
+    {
+      "properties": {
+        "eventType": {
+          "const": "appointment.booked"
+        },
+        "eventVersion": {
+          "const": 1
+        },
+        "source": {
+          "const": "appointment-service"
+        },
+        "data": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "appointmentId",
+            "patientId",
+            "doctorId",
+            "start",
+            "end"
+          ],
+          "properties": {
+            "appointmentId": {
+              "type": "string",
+              "minLength": 1,
+              "description": "Identifier of the appointment in the appointment-service database."
+            },
+            "patientId": {
+              "type": "string",
+              "minLength": 1,
+              "description": "Identifier of the patient. The event intentionally carries no name, email or phone number."
+            },
+            "doctorId": {
+              "type": "string",
+              "minLength": 1,
+              "description": "Identifier of the doctor."
+            },
+            "start": {
+              "type": "string",
+              "format": "date-time",
+              "description": "Appointment start as an RFC 3339 timestamp with offset. The appointment model stores a Europe/Paris wall-clock value; the publisher must attach the offset."
+            },
+            "end": {
+              "type": "string",
+              "format": "date-time",
+              "description": "Appointment end as an RFC 3339 timestamp with offset."
+            }
+          }
+        }
+      }
+    }
+  ],
+  "examples": [
+    {
+      "eventId": "3b1f0c2e-8a4d-4c1e-9c7b-2f6a1d5e8b90",
+      "eventType": "appointment.booked",
+      "eventVersion": 1,
+      "occurredAt": "2026-12-03T10:00:00Z",
+      "source": "appointment-service",
+      "correlationId": "6c1f2e8a-9b0d-4e7a-a3f1-2d5c8b9e0f14",
+      "data": {
+        "appointmentId": "a-0001",
+        "patientId": "p-0001",
+        "doctorId": "d-0001",
+        "start": "2026-12-03T10:30:00+01:00",
+        "end": "2026-12-03T11:00:00+01:00"
+      }
+    }
+  ]
+}

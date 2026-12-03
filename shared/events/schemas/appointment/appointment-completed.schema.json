@@ -1,0 +1,79 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://clinilink.local/schemas/appointment/appointment-completed.schema.json",
+  "title": "appointment.completed",
+  "description": "Published by appointment-service when a consultation is marked COMPLETED. queue-resource-service closes the matching queue entry. Medical records and ratings remain synchronous operations in the current design.",
+  "allOf": [
+    {
+      "$ref": "../common/event-envelope.schema.json"
+    },
+    {
+      "properties": {
+        "eventType": {
+          "const": "appointment.completed"
+        },
+        "eventVersion": {
+          "const": 1
+        },
+        "source": {
+          "const": "appointment-service"
+        },
+        "data": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "appointmentId",
+            "patientId",
+            "doctorId",
+            "start",
+            "end"
+          ],
+          "properties": {
+            "appointmentId": {
+              "type": "string",
+              "minLength": 1,
+              "description": "Identifier of the appointment."
+            },
+            "patientId": {
+              "type": "string",
+              "minLength": 1,
+              "description": "Identifier of the patient."
+            },
+            "doctorId": {
+              "type": "string",
+              "minLength": 1,
+              "description": "Identifier of the doctor."
+            },
+            "start": {
+              "type": "string",
+              "format": "date-time",
+              "description": "Scheduled start of the appointment as an RFC 3339 timestamp with offset."
+            },
+            "end": {
+              "type": "string",
+              "format": "date-time",
+              "description": "Scheduled end of the appointment as an RFC 3339 timestamp with offset."
+            }
+          }
+        }
+      }
+    }
+  ],
+  "examples": [
+    {
+      "eventId": "6b7c8d9e-0f1a-4b2c-9d3e-4f5a6b7c8d9e",
+      "eventType": "appointment.completed",
+      "eventVersion": 1,
+      "occurredAt": "2026-12-03T11:05:00Z",
+      "source": "appointment-service",
+      "correlationId": "a05b6c7d-8e9f-4a1b-b2c3-4d5e6f7a8b90",
+      "data": {
+        "appointmentId": "a-0001",
+        "patientId": "p-0001",
+        "doctorId": "d-0001",
+        "start": "2026-12-03T10:30:00+01:00",
+        "end": "2026-12-03T11:00:00+01:00"
+      }
+    }
+  ]
+}
