@@ -202,6 +202,7 @@ services:
       MS1_KC_ADMIN_CLIENT_SECRET: ${MS1_KC_ADMIN_CLIENT_SECRET:?set MS1_KC_ADMIN_CLIENT_SECRET in infra/.env}
       # Bind mounts on Windows do not always deliver file events: poll instead.
       WATCHFILES_FORCE_POLLING: "true"
+      MS1_INTERNAL_API_KEY: ${MS1_INTERNAL_API_KEY:?set MS1_INTERNAL_API_KEY in infra/.env}
     command:
       - sh
       - -c

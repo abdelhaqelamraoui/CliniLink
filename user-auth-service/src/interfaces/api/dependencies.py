@@ -36,6 +36,7 @@ class Container:
     identity: IdentityProvider | None = None
     # Empty policy = nobody is allowed anything (deny by default).
     policy: Mapping[RoleName, Role] = field(default_factory=dict)
+    internal_api_key: str | None = None
 
 
 bearer_scheme = HTTPBearer(

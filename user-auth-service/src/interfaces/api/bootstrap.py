@@ -63,4 +63,5 @@ def build_container(settings: Settings) -> Container:
         close=close,
         identity=identity,
         policy=policy,
+        internal_api_key=settings.internal_api_key.get_secret_value(),
     )
