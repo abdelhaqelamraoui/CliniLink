@@ -1,94 +1,121 @@
-"""Runs an operation at most once per (actor, Idempotency-Key)."""
+"""Idempotency store on the ``idempotency_keys`` table."""
 
 from __future__ import annotations
 
-import asyncio
-import logging
-from collections.abc import Awaitable, Callable, Mapping
-from dataclasses import dataclass
-from datetime import datetime
+from collections.abc import Mapping
+from datetime import datetime, timedelta
 from typing import Any
 from uuid import UUID
 
-from src.application.idempotency import IdempotencyOutcome, request_fingerprint
-from src.application.ports import UnitOfWork
-from src.domain.errors import IdempotencyKeyReused, RequestInProgress
+import sqlalchemy as sa
+from sqlalchemy import delete, select, update
+from sqlalchemy.dialects.postgresql import insert as pg_insert
+from sqlalchemy.ext.asyncio import AsyncSession
 
-logger = logging.getLogger(__name__)
+from src.application.idempotency import IdempotencyDecision, IdempotencyOutcome
+from src.infrastructure.persistence.models import IdempotencyKeyModel as Row
 
-UowFactory = Callable[[], UnitOfWork]
-
-IDEMPOTENCY_TTL_SECONDS = 24 * 3600
-IN_PROGRESS_TIMEOUT_SECONDS = 120
-
-
-@dataclass(frozen=True, slots=True)
-class IdempotentResult:
-    body: Mapping[str, Any]
-    replayed: bool
+_IN_PROGRESS = "IN_PROGRESS"
+_COMPLETED = "COMPLETED"
+_MAX_ATTEMPTS = 3
 
 
-async def _release_key(uow_factory: UowFactory, actor_id: UUID, key: UUID) -> None:
-    try:
-        async with uow_factory() as uow:
-            await uow.idempotency.release(actor_id=actor_id, key=key)
-            await uow.commit()
-    except Exception:
-        logger.error("could not release idempotency key %s; it expires on its own", key)
+class SqlAlchemyIdempotencyStore:
+    def __init__(self, session: AsyncSession) -> None:
+        self._session = session
 
+    async def begin(
+        self,
+        *,
+        actor_id: UUID,
+        key: UUID,
+        method: str,
+        path: str,
+        fingerprint: str,
+        now: datetime,
+        ttl_seconds: int,
+        in_progress_timeout_seconds: int,
+    ) -> IdempotencyDecision:
+        claim: dict[str, Any] = {
+            "method": method,
+            "path": path,
+            "request_fingerprint": fingerprint,
+            "state": _IN_PROGRESS,
+            "response_status": None,
+            "response_body": None,
+            "created_at": now,
+            "expires_at": now + timedelta(seconds=ttl_seconds),
+        }
+        stale_before = now - timedelta(seconds=in_progress_timeout_seconds)
 
-async def run_idempotent(
-    uow_factory: UowFactory,
-    *,
-    actor_id: UUID,
-    key: UUID,
-    method: str,
-    path: str,
-    payload: Mapping[str, Any],
-    now: datetime,
-    status: int,
-    execute: Callable[[], Awaitable[Mapping[str, Any]]],
-) -> IdempotentResult:
-    """Claim the key, run ``execute`` once, store its (personal-data-free) result.
-
-    ``execute`` returns the small body to store (ids and flags only). A failure releases the key
-    so the client can retry with the SAME key.
-    """
-    fingerprint = request_fingerprint(method, path, payload)
-
-    async with uow_factory() as uow:
-        decision = await uow.idempotency.begin(
-            actor_id=actor_id,
-            key=key,
-            method=method,
-            path=path,
-            fingerprint=fingerprint,
-            now=now,
-            ttl_seconds=IDEMPOTENCY_TTL_SECONDS,
-            in_progress_timeout_seconds=IN_PROGRESS_TIMEOUT_SECONDS,
-        )
-        await uow.commit()  # visible to concurrent duplicates before the work starts
-
-    if decision.outcome is IdempotencyOutcome.REUSED:
-        raise IdempotencyKeyReused("this Idempotency-Key was already used for a different request")
-    if decision.outcome is IdempotencyOutcome.IN_PROGRESS:
-        raise RequestInProgress("this request is still being processed; retry shortly")
-    if decision.outcome is IdempotencyOutcome.REPLAY:
-        return IdempotentResult(decision.response_body or {}, replayed=True)
-
-    try:
-        body = await execute()
-    except BaseException:
-        await asyncio.shield(_release_key(uow_factory, actor_id, key))
-        raise
-
-    try:
-        async with uow_factory() as uow:
-            await uow.idempotency.complete(
-                actor_id=actor_id, key=key, status=status, body=dict(body)
+        for _ in range(_MAX_ATTEMPTS):
+            inserted = await self._session.execute(
+                pg_insert(Row)
+                .values(actor_id=actor_id, key=key, **claim)
+                .on_conflict_do_nothing(index_elements=[Row.actor_id, Row.key])
+                .returning(Row.key)
             )
-            await uow.commit()
-    except Exception:
-        # The work is done; only the replay record is missing. Do not fail the request.
-        logger.error("could not store the idempotent result for key %s", key)
-    return IdempotentResult(body, replayed=False)
+            if inserted.first() is not None:
+                return IdempotencyDecision(IdempotencyOutcome.NEW)
+
+            row = (
+                await self._session.execute(
+                    select(Row)
+                    .where(Row.actor_id == actor_id, Row.key == key)
+                    .execution_options(populate_existing=True)
+                )
+            ).scalar_one_or_none()
+            if row is None:
+                continue  # deleted concurrently: try to insert again
+
+            if row.expires_at <= now:
+                if await self._take_over(actor_id, key, claim, Row.expires_at <= now):
+                    return IdempotencyDecision(IdempotencyOutcome.NEW)
+                continue
+            if row.request_fingerprint != fingerprint:
+                return IdempotencyDecision(IdempotencyOutcome.REUSED)
+            if row.state == _COMPLETED:
+                return IdempotencyDecision(
+                    IdempotencyOutcome.REPLAY,
+                    response_status=row.response_status,
+                    response_body=row.response_body,
+                )
+            if row.created_at <= stale_before and await self._take_over(
+                actor_id,
+                key,
+                claim,
+                sa.and_(Row.state == _IN_PROGRESS, Row.created_at == row.created_at),
+            ):
+                return IdempotencyDecision(IdempotencyOutcome.NEW)
+            return IdempotencyDecision(IdempotencyOutcome.IN_PROGRESS)
+        return IdempotencyDecision(IdempotencyOutcome.IN_PROGRESS)
+
+    async def complete(
+        self, *, actor_id: UUID, key: UUID, status: int, body: Mapping[str, Any]
+    ) -> None:
+        await self._session.execute(
+            update(Row)
+            .where(Row.actor_id == actor_id, Row.key == key)
+            .values(state=_COMPLETED, response_status=status, response_body=dict(body))
+            .execution_options(synchronize_session=False)
+        )
+
+    async def release(self, *, actor_id: UUID, key: UUID) -> None:
+        await self._session.execute(
+            delete(Row).where(Row.actor_id == actor_id, Row.key == key, Row.state == _IN_PROGRESS)
+        )
+
+    async def _take_over(
+        self,
+        actor_id: UUID,
+        key: UUID,
+        claim: Mapping[str, Any],
+        condition: sa.ColumnElement[bool],
+    ) -> bool:
+        result = await self._session.execute(
+            update(Row)
+            .where(Row.actor_id == actor_id, Row.key == key, condition)
+            .values(**claim)
+            .execution_options(synchronize_session=False)
+        )
+        return result.rowcount == 1
