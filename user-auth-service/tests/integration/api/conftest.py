@@ -1,3 +1,4 @@
+
 from __future__ import annotations
 
 from collections.abc import AsyncIterator, Callable
@@ -16,7 +17,14 @@ from tests.fakes.auth import FakeTokenValidator
 from tests.fakes.identity import FakeIdentityProvider
 
 FIXED_NOW = datetime(2026, 12, 2, 9, 0, tzinfo=UTC)
-POLICY_FILE = Path(__file__).resolve().parents[4] / "shared" / "policy" / "role-permissions.yaml"
+TEST_INTERNAL_KEY = "test-only-internal-api-key-0123456789"
+
+POLICY_FILE = (
+    Path(__file__).resolve().parents[4]
+    / "shared"
+    / "policy"
+    / "role-permissions.yaml"
+)
 
 
 @pytest.fixture
@@ -46,8 +54,14 @@ async def client(
         clock=lambda: FIXED_NOW,
         identity=identity,
         policy={role.name: role for role in load_role_policy(POLICY_FILE).roles},
+        internal_api_key=TEST_INTERNAL_KEY,
     )
+
     app = create_app(container)
     transport = httpx.ASGITransport(app=app, raise_app_exceptions=False)
-    async with httpx.AsyncClient(transport=transport, base_url="http://test") as http_client:
+
+    async with httpx.AsyncClient(
+        transport=transport,
+        base_url="http://test",
+    ) as http_client:
         yield http_client
