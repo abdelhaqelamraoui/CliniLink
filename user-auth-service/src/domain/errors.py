@@ -76,7 +76,7 @@ class RequestInProgressError(DomainError):
     code = "REQUEST_IN_PROGRESS"
 
 
-class LastSuperAdmin(DomainError):
+class LastSuperAdminError(DomainError):
     """The change would leave the system without an active SUPER_ADMIN (HTTP 409)."""
 
     code = "LAST_SUPER_ADMIN"
