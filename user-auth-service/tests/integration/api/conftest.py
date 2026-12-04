@@ -1,4 +1,3 @@
-
 from __future__ import annotations
 
 from collections.abc import AsyncIterator, Callable
@@ -19,12 +18,7 @@ from tests.fakes.identity import FakeIdentityProvider
 FIXED_NOW = datetime(2026, 12, 2, 9, 0, tzinfo=UTC)
 TEST_INTERNAL_KEY = "test-only-internal-api-key-0123456789"
 
-POLICY_FILE = (
-    Path(__file__).resolve().parents[4]
-    / "shared"
-    / "policy"
-    / "role-permissions.yaml"
-)
+POLICY_FILE = Path(__file__).resolve().parents[4] / "shared" / "policy" / "role-permissions.yaml"
 
 
 @pytest.fixture

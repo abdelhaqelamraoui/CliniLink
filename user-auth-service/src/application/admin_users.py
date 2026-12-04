@@ -8,9 +8,9 @@ from datetime import datetime
 from typing import Any
 from uuid import UUID
 
+from src.application.idempotency_runner import run_idempotent
 from src.application.identity import IdentityProvider
 from src.application.identity_sagas import create_privileged_account
-from src.application.idempotency_runner import run_idempotent
 from src.application.ports import UnitOfWork
 from src.domain.errors import UserNotFoundError
 from src.domain.repositories import UserPage

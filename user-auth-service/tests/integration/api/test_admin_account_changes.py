@@ -417,6 +417,7 @@ async def test_deactivation_rules(client: httpx.AsyncClient) -> None:
     patient = await act(client, "tok-patient", DOCTOR_ID, "deactivate")
     assert (patient.status_code, patient.json()["code"]) == (403, "FORBIDDEN")
 
+
 @pytest.mark.usefixtures("accounts")
 async def test_two_super_admins_cannot_deactivate_each_other_at_the_same_time(
     client: httpx.AsyncClient, engine: AsyncEngine

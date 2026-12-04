@@ -16,8 +16,8 @@ from datetime import datetime
 from typing import Any
 from uuid import UUID
 
-from src.application.identity import IdentityProvider
 from src.application.idempotency_runner import run_idempotent
+from src.application.identity import IdentityProvider
 from src.application.ports import AuditEntry, UnitOfWork
 from src.domain.errors import (
     IdentityProviderUnavailableError,

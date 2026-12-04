@@ -45,7 +45,13 @@ async def world(new_uow: Callable[[], UnitOfWork]) -> None:
         for account in (admin, doctor, staff_a, staff_b, staff_c):
             await uow.users.save(account)
         for staff, targets in (
-            (staff_a, [AssignmentTarget(TargetKind.DOCTOR, DOC_A), AssignmentTarget(TargetKind.FACILITY, FAC_A)]),
+            (
+                staff_a,
+                [
+                    AssignmentTarget(TargetKind.DOCTOR, DOC_A),
+                    AssignmentTarget(TargetKind.FACILITY, FAC_A),
+                ],
+            ),
             (staff_b, [AssignmentTarget(TargetKind.DOCTOR, DOC_B)]),
         ):
             assignment = await uow.staff_assignments.get(staff.id)
@@ -172,7 +178,9 @@ async def test_a_deactivated_account_has_no_permissions_and_no_assignments(
 async def test_context_errors_and_privacy(client: httpx.AsyncClient) -> None:
     unknown = await client.get(context_url(UUID(int=12345)), headers=KEY)
     assert (unknown.status_code, unknown.json()["code"]) == (404, "USER_NOT_FOUND")
-    assert (await client.get("/internal/v1/users/not-a-uuid/authorization-context", headers=KEY)).status_code == 400
+    assert (
+        await client.get("/internal/v1/users/not-a-uuid/authorization-context", headers=KEY)
+    ).status_code == 400
     assert "@" not in (await client.get(context_url(STAFF_A), headers=KEY)).text
 
 
@@ -251,4 +259,8 @@ async def test_openapi_documents_the_internal_endpoints_and_their_scheme(
     assert "/internal/v1/staff-assignments" in spec["paths"]
     assert "/internal/v1/users/{user_id}/authorization-context" in spec["paths"]
     scheme = spec["components"]["securitySchemes"]["InternalApiKey"]
-    assert (scheme["type"], scheme["in"], scheme["name"]) == ("apiKey", "header", "X-Internal-Api-Key")
+    assert (scheme["type"], scheme["in"], scheme["name"]) == (
+        "apiKey",
+        "header",
+        "X-Internal-Api-Key",
+    )
