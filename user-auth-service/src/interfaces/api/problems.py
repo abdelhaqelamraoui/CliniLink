@@ -16,11 +16,11 @@ from src.domain.errors import DomainError, UnauthenticatedError
 logger = logging.getLogger(__name__)
 
 PROBLEM_MEDIA_TYPE = "application/problem+json"
-UnauthenticatedError_DETAIL = "The access token is missing, invalid or expired."
+UNAUTHENTICATED_DETAIL = "The access token is missing, invalid or expired."
 
 STATUS_BY_CODE: dict[str, int] = {
     "VALIDATION_FAILED": 400,
-    "UnauthenticatedError": 401,
+    "UNAUTHENTICATED": 401,
     "FORBIDDEN": 403,
     "ROLE_NOT_ASSIGNABLE": 403,
     "ACCOUNT_DEACTIVATED": 403,
@@ -29,13 +29,14 @@ STATUS_BY_CODE: dict[str, int] = {
     "PROFILE_ALREADY_EXISTS": 409,
     "VERSION_CONFLICT": 409,
     "REQUEST_IN_PROGRESS": 409,
+    "LAST_SUPER_ADMIN": 409,
     "IDEMPOTENCY_KEY_REUSED": 422,
     "RATE_LIMITED": 429,
     "IDENTITY_PROVIDER_UNAVAILABLE": 503,
 }
 TITLE_BY_CODE: dict[str, str] = {
     "VALIDATION_FAILED": "Validation Failed",
-    "UnauthenticatedError": "UnauthenticatedError",
+    "UNAUTHENTICATED": "Unauthenticated",
     "FORBIDDEN": "Forbidden",
     "ROLE_NOT_ASSIGNABLE": "Role Not Assignable",
     "ACCOUNT_DEACTIVATED": "Account Deactivated",
@@ -44,6 +45,7 @@ TITLE_BY_CODE: dict[str, str] = {
     "PROFILE_ALREADY_EXISTS": "Profile Already Exists",
     "VERSION_CONFLICT": "Version Conflict",
     "REQUEST_IN_PROGRESS": "Request In Progress",
+    "LAST_SUPER_ADMIN": "Last Super Administrator",
     "IDEMPOTENCY_KEY_REUSED": "Idempotency Key Reused",
     "IDENTITY_PROVIDER_UNAVAILABLE": "Identity Provider Unavailable",
     "NOT_FOUND": "Not Found",
@@ -91,7 +93,7 @@ async def _domain_error(request: Request, exc: Exception) -> JSONResponse:
             request,
             status=401,
             code=error.code,
-            detail=UnauthenticatedError_DETAIL,
+            detail=UNAUTHENTICATED_DETAIL,
             headers={"WWW-Authenticate": "Bearer"},
         )
     return problem(request, status=status, code=error.code, detail=error.message)
