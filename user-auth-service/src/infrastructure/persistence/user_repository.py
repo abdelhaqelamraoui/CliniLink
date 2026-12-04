@@ -11,10 +11,10 @@ from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from src.domain.errors import (
-    EmailAlreadyRegistered,
-    InvalidValue,
-    ProfileAlreadyExists,
-    VersionConflict,
+    EmailAlreadyRegisteredError,
+    InvalidValueError,
+    ProfileAlreadyExistsError,
+    VersionConflictError,
 )
 from src.domain.repositories import UserPage
 from src.domain.user_account import UserAccount
@@ -90,7 +90,7 @@ class SqlAlchemyUserAccountRepository:
         limit: int,
     ) -> UserPage:
         if page < 1 or not 1 <= limit <= _MAX_PAGE_SIZE:
-            raise InvalidValue("pagination", "page must be >= 1 and limit between 1 and 100")
+            raise InvalidValueError("pagination", "page must be >= 1 and limit between 1 and 100")
 
         conditions: list[sa.ColumnElement[bool]] = []
         if text:
@@ -178,9 +178,9 @@ class SqlAlchemyUserAccountRepository:
         except IntegrityError as error:
             message = str(error.orig)
             if "uq_users_email" in message:
-                raise EmailAlreadyRegistered("an account with this email already exists") from error
+                raise EmailAlreadyRegisteredError("an account with this email already exists") from error
             if "users_pkey" in message:
-                raise ProfileAlreadyExists("a profile already exists for this user") from error
+                raise ProfileAlreadyExistsError("a profile already exists for this user") from error
             raise
 
     async def _update(self, account: UserAccount) -> None:
@@ -199,7 +199,7 @@ class SqlAlchemyUserAccountRepository:
             .execution_options(synchronize_session=False)
         )
         if result.rowcount == 0:
-            raise VersionConflict("the account was modified concurrently; reload and retry")
+            raise VersionConflictError("the account was modified concurrently; reload and retry")
         await self._sync_roles(account)
         await self._session.flush()
 

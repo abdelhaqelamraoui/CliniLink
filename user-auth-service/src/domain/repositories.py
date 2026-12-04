@@ -1,3 +1,5 @@
+"""Repository interfaces (ports). Implemented in infrastructure; no framework imports here."""
+
 from __future__ import annotations
 
 from collections.abc import Sequence
@@ -39,6 +41,13 @@ class UserAccountRepository(Protocol):
         limit: int,
     ) -> UserPage: ...
 
+    async def lock_super_admin_guard(self) -> None:
+        """Serialise changes that could remove the last active SUPER_ADMIN.
+
+        The lock is held until the current transaction ends. Read fresh data AFTER taking it.
+        """
+        ...
+
 
 class StaffAssignmentRepository(Protocol):
     async def get(self, staff_user_id: UUID) -> StaffAssignment:
@@ -46,7 +55,7 @@ class StaffAssignmentRepository(Protocol):
         ...
 
     async def save(self, assignment: StaffAssignment) -> None:
-        """Raises VersionConflict on concurrent changes or UserNotFound for unknown staff."""
+        """Raises VersionConflict on concurrent change, UserNotFound if the staff user is unknown."""
         ...
 
     async def list_all(self) -> list[StaffAssignment]:
