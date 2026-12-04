@@ -26,6 +26,9 @@ class Settings(BaseSettings):
     keycloak_admin_client_id: str = "user-auth-service-admin"
     keycloak_admin_client_secret: SecretStr = Field(validation_alias="MS1_KC_ADMIN_CLIENT_SECRET")
 
+    # Shared secret that protects /internal/v1 (service-to-service calls). At least 24 characters.
+    internal_api_key: SecretStr = Field(validation_alias="MS1_INTERNAL_API_KEY", min_length=24)
+
     # Static role-to-permission policy (shared/policy/role-permissions.yaml).
     policy_file: str
 
