@@ -74,3 +74,9 @@ class RequestInProgressError(DomainError):
     """The same request is still being processed under this Idempotency-Key (HTTP 409)."""
 
     code = "REQUEST_IN_PROGRESS"
+
+
+class LastSuperAdmin(DomainError):
+    """The change would leave the system without an active SUPER_ADMIN (HTTP 409)."""
+
+    code = "LAST_SUPER_ADMIN"
