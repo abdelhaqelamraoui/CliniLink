@@ -101,10 +101,23 @@ def migrated_database(database_url: str) -> str:
 
 @pytest_asyncio.fixture
 async def engine(migrated_database: str) -> AsyncIterator[AsyncEngine]:
-    engine = create_async_engine(migrated_database, poolclass=NullPool)
+    engine = create_async_engine(
+        migrated_database, poolclass=NullPool, connect_args={"timeout": 15}
+    )
     try:
-        async with engine.begin() as connection:
-            await connection.execute(sa.text(f"TRUNCATE {MUTABLE_TABLES} RESTART IDENTITY CASCADE"))
+        for attempt in range(3):
+            try:
+                async with engine.begin() as connection:
+                    await connection.execute(
+                        sa.text(f"TRUNCATE {MUTABLE_TABLES} RESTART IDENTITY CASCADE")
+                    )
+                    # admin_audit_log is append-only: only this controlled purge mode may clear it.
+                    await connection.execute(sa.text("SET LOCAL clinilink.audit_purge = 'on'"))
+                    await connection.execute(sa.text("DELETE FROM admin_audit_log"))
+                break
+            except (TimeoutError, OSError):
+                if attempt == 2:
+                    raise
         yield engine
     finally:
         await engine.dispose()

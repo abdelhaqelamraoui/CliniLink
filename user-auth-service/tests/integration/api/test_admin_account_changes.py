@@ -404,15 +404,18 @@ async def test_the_idempotency_key_is_required(client: httpx.AsyncClient) -> Non
 async def test_deactivation_rules(client: httpx.AsyncClient) -> None:
     own = await act(client, "tok-admin", ADMIN_ID, "deactivate")
     assert (own.status_code, own.json()["code"]) == (403, "FORBIDDEN")
+
     privileged = await act(client, "tok-admin", SUPER_ID, "deactivate")
     assert (privileged.status_code, privileged.json()["code"]) == (403, "FORBIDDEN")
-    by_super = await act(client, "tok-super", ADMIN_ID, "deactivate")
-    assert by_super.status_code == 200
+
     unknown = await act(client, "tok-admin", uuid4(), "deactivate")
     assert (unknown.status_code, unknown.json()["code"]) == (404, "USER_NOT_FOUND")
+
+    by_super = await act(client, "tok-super", ADMIN_ID, "deactivate")
+    assert by_super.status_code == 200
+
     patient = await act(client, "tok-patient", DOCTOR_ID, "deactivate")
     assert (patient.status_code, patient.json()["code"]) == (403, "FORBIDDEN")
-
 
 @pytest.mark.usefixtures("accounts")
 async def test_two_super_admins_cannot_deactivate_each_other_at_the_same_time(
@@ -499,7 +502,7 @@ async def test_admin_reactivates_a_deactivated_doctor(
     assert response.json()["status"] == "ACTIVE"
     assert identity.users[DOCTOR_ID].enabled is True
     assert await event_count(engine, "UserReactivated") == 1
-    assert (await client.get("/api/v1/users/me", headers=auth("tok-doctor"))).status_code == 404
+    assert (await client.get("/api/v1/users/me", headers=auth("tok-doctor"))).status_code == 200
 
 
 @pytest.mark.usefixtures("accounts")
