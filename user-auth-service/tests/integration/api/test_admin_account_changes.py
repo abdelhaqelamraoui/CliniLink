@@ -88,12 +88,16 @@ async def scalar(engine: AsyncEngine, query: str) -> Any:
 
 async def event_count(engine: AsyncEngine, event_type: str) -> int:
     return int(
-        await scalar(engine, f"SELECT count(*) FROM outbox_events WHERE event_type = '{event_type}'")
+        await scalar(
+            engine, f"SELECT count(*) FROM outbox_events WHERE event_type = '{event_type}'"
+        )
     )
 
 
 async def db_role(engine: AsyncEngine, user_id: UUID) -> str:
-    return str(await scalar(engine, f"SELECT role_name FROM user_roles WHERE user_id = '{user_id}'"))
+    return str(
+        await scalar(engine, f"SELECT role_name FROM user_roles WHERE user_id = '{user_id}'")
+    )
 
 
 async def db_status(engine: AsyncEngine, user_id: UUID) -> str:
@@ -187,7 +191,9 @@ async def test_two_super_admins_cannot_demote_each_other_at_the_same_time(
     assert sorted([first.status_code, second.status_code]) == [200, 409]
     loser = first if first.status_code == 409 else second
     assert loser.json()["code"] == "LAST_SUPER_ADMIN"
-    assert await scalar(engine, "SELECT count(*) FROM user_roles WHERE role_name = 'SUPER_ADMIN'") == 1
+    assert (
+        await scalar(engine, "SELECT count(*) FROM user_roles WHERE role_name = 'SUPER_ADMIN'") == 1
+    )
 
 
 @pytest.mark.usefixtures("accounts")
@@ -266,7 +272,12 @@ async def test_keycloak_failure_changes_nothing_in_ms1(
     assert (response.status_code, response.json()["code"]) == (503, "IDENTITY_PROVIDER_UNAVAILABLE")
     assert await db_role(engine, PATIENT_ID) == "PATIENT"
     assert await event_count(engine, "UserRoleChanged") == 0
-    assert await scalar(engine, "SELECT count(*) FROM admin_audit_log WHERE action = 'user.role_changed'") == 0
+    assert (
+        await scalar(
+            engine, "SELECT count(*) FROM admin_audit_log WHERE action = 'user.role_changed'"
+        )
+        == 0
+    )
 
 
 @pytest.mark.usefixtures("accounts")
@@ -281,7 +292,9 @@ async def test_an_account_missing_in_keycloak_is_reported_as_503_not_404(
 
 @pytest.mark.usefixtures("accounts")
 async def test_role_endpoint_validation_and_lookup(client: httpx.AsyncClient) -> None:
-    assert (await put_role(client, "tok-admin", uuid4(), "DOCTOR")).json()["code"] == "USER_NOT_FOUND"
+    assert (await put_role(client, "tok-admin", uuid4(), "DOCTOR")).json()[
+        "code"
+    ] == "USER_NOT_FOUND"
     assert (await put_role(client, "tok-admin", PATIENT_ID, "ROOT")).status_code == 400
     missing = await client.put(f"{URL}/{PATIENT_ID}/roles", headers=auth("tok-admin"), json={})
     assert missing.status_code == 400

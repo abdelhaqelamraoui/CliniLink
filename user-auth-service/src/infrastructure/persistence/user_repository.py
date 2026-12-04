@@ -54,7 +54,9 @@ class SqlAlchemyUserAccountRepository:
 
     async def get(self, user_id: UUID) -> UserAccount | None:
         statement = (
-            select(UserModel).where(UserModel.id == user_id).execution_options(populate_existing=True)
+            select(UserModel)
+            .where(UserModel.id == user_id)
+            .execution_options(populate_existing=True)
         )
         model = (await self._session.execute(statement)).scalar_one_or_none()
         return await self._hydrate_one(model)
@@ -178,7 +180,9 @@ class SqlAlchemyUserAccountRepository:
         except IntegrityError as error:
             message = str(error.orig)
             if "uq_users_email" in message:
-                raise EmailAlreadyRegisteredError("an account with this email already exists") from error
+                raise EmailAlreadyRegisteredError(
+                    "an account with this email already exists"
+                ) from error
             if "users_pkey" in message:
                 raise ProfileAlreadyExistsError("a profile already exists for this user") from error
             raise
