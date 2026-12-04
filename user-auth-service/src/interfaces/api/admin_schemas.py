@@ -1,3 +1,5 @@
+"""HTTP DTOs of the administrative endpoints."""
+
 from __future__ import annotations
 
 from datetime import date
@@ -23,6 +25,21 @@ class CreateUserRequest(BaseModel):
     )
     phone: str | None = Field(default=None, max_length=32, examples=["+33612345678"])
     date_of_birth: date | None = Field(default=None, examples=["1985-03-02"])
+
+
+class ChangeRoleRequest(BaseModel):
+    """Replace the single role of an account."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    role: RoleName = Field(
+        description="ADMIN may assign DOCTOR and STAFF; SUPER_ADMIN may assign any role."
+    )
+    version: int | None = Field(
+        default=None,
+        ge=1,
+        description="Optional optimistic lock: the account version you last read. Mismatch gives 409.",
+    )
 
 
 class CreatedUserResponse(UserProfileResponse):
