@@ -127,7 +127,8 @@ async def test_admin_promotes_a_patient_to_doctor_in_ms1_and_keycloak(
     assert (
         await scalar(
             engine,
-            "SELECT details ->> 'previous_role' FROM admin_audit_log WHERE action = 'user.role_changed'",
+            "SELECT details ->> 'previous_role' FROM admin_audit_log "
+            "WHERE action = 'user.role_changed'",
         )
         == "PATIENT"
     )

@@ -38,7 +38,7 @@ class ChangeRoleRequest(BaseModel):
     version: int | None = Field(
         default=None,
         ge=1,
-        description="Optional optimistic lock: the account version you last read. Mismatch gives 409.",
+        description="Optional optimistic lock: account version last read. Mismatch returns 409.",
     )
 
 

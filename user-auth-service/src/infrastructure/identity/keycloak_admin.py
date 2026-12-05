@@ -190,7 +190,9 @@ class KeycloakAdminIdentityProvider:
             },
             json=_SETUP_ACTIONS,
             idempotent=False,
-            timeout=httpx.Timeout(self._config.email_timeout, connect=self._config.connect_timeout),
+            request_timeout=httpx.Timeout(
+                self._config.email_timeout, connect=self._config.connect_timeout
+            ),
             tolerate_server_error=True,
         )
         if response.status_code == 404:
@@ -214,14 +216,14 @@ class KeycloakAdminIdentityProvider:
         json: Any = None,
         params: dict[str, str] | None = None,
         idempotent: bool = True,
-        timeout: httpx.Timeout | None = None,
+        request_timeout: httpx.Timeout | None = None,
         tolerate_server_error: bool = False,
     ) -> httpx.Response:
         try:
             breaker = await self._breakers.get_breaker(_BREAKER_NAME)
             async with breaker:
                 return await self._with_retry(
-                    method, path, json, params, idempotent, timeout, tolerate_server_error
+                    method, path, json, params, idempotent, request_timeout, tolerate_server_error
                 )
         except IdentityProviderUnavailableError:
             raise
@@ -239,7 +241,7 @@ class KeycloakAdminIdentityProvider:
         json: Any,
         params: dict[str, str] | None,
         idempotent: bool,
-        timeout: httpx.Timeout | None,
+        request_timeout: httpx.Timeout | None,
         tolerate_server_error: bool,
     ) -> httpx.Response:
         def worth_retrying(error: BaseException) -> bool:
@@ -255,7 +257,7 @@ class KeycloakAdminIdentityProvider:
             async for attempt in retrying:
                 with attempt:
                     return await self._attempt(
-                        method, path, json, params, timeout, tolerate_server_error
+                        method, path, json, params, request_timeout, tolerate_server_error
                     )
         except _Transient as error:
             raise IdentityProviderUnavailableError(
@@ -269,12 +271,14 @@ class KeycloakAdminIdentityProvider:
         path: str,
         json: Any,
         params: dict[str, str] | None,
-        timeout: httpx.Timeout | None,
+        request_timeout: httpx.Timeout | None,
         tolerate_server_error: bool,
     ) -> httpx.Response:
-        response = await self._send(method, path, json, params, timeout, force_token=False)
+        response = await self._send(method, path, json, params, request_timeout, force_token=False)
         if response.status_code == 401:
-            response = await self._send(method, path, json, params, timeout, force_token=True)
+            response = await self._send(
+                method, path, json, params, request_timeout, force_token=True
+            )
         if response.status_code == 401:
             raise IdentityProviderUnavailableError(
                 "the identity provider rejected the adapter credentials"
@@ -295,7 +299,7 @@ class KeycloakAdminIdentityProvider:
         path: str,
         json: Any,
         params: dict[str, str] | None,
-        timeout: httpx.Timeout | None,
+        request_timeout: httpx.Timeout | None,
         *,
         force_token: bool,
     ) -> httpx.Response:
@@ -307,7 +311,7 @@ class KeycloakAdminIdentityProvider:
                 json=json,
                 params=params,
                 headers={"Authorization": f"Bearer {token}"},
-                timeout=timeout or self._timeout,
+                timeout=request_timeout or self._timeout,
             )
         except (httpx.ConnectError, httpx.ConnectTimeout) as error:
             raise _Transient("connection failed", not_processed=True) from error

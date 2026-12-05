@@ -5,17 +5,17 @@ from pathlib import Path
 import httpx
 import sqlalchemy as sa
 
+from src.application.auth_redirect import AuthRedirectConfig, AuthRedirectService
 from src.infrastructure.identity.keycloak_admin import (
     KeycloakAdminConfig,
     KeycloakAdminIdentityProvider,
 )
+from src.infrastructure.identity.keycloak_logout import KeycloakSessionRevoker
 from src.infrastructure.persistence.database import create_engine, create_session_factory
 from src.infrastructure.persistence.unit_of_work import SqlAlchemyUnitOfWork
 from src.infrastructure.security.jwks import JwksCache
 from src.infrastructure.security.jwt_validator import JwtTokenValidator
 from src.infrastructure.seed_data import load_role_policy
-from src.application.auth_redirect import AuthRedirectConfig, AuthRedirectService
-from src.infrastructure.identity.keycloak_logout import KeycloakSessionRevoker
 from src.infrastructure.settings import Settings, split_csv
 from src.interfaces.api.dependencies import Container
 

@@ -122,7 +122,9 @@ async def test_invalid_requests_are_400_problems(
 # ========================================================================== logout
 
 
-def known_user(validator: FakeTokenValidator, token: str = "tok-user", user_id: UUID = USER) -> dict[str, str]:
+def known_user(
+    validator: FakeTokenValidator, token: str = "tok-user", user_id: UUID = USER
+) -> dict[str, str]:
     validator.add(token, principal(user_id))
     return {"Authorization": f"Bearer {token}"}
 
@@ -230,7 +232,9 @@ async def test_the_refresh_token_never_appears_in_an_error_response(
     client: httpx.AsyncClient, validator: FakeTokenValidator
 ) -> None:
     refresh = make_refresh_token(uuid4())
-    response = await client.post(LOGOUT, headers=known_user(validator), json={"refresh_token": refresh})
+    response = await client.post(
+        LOGOUT, headers=known_user(validator), json={"refresh_token": refresh}
+    )
     assert response.status_code == 403
     assert refresh not in response.text
 
