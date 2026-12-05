@@ -9,7 +9,8 @@ from uuid import uuid4
 from fastapi import Depends, Request
 from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
 
-from src.application.auth import Principal, TokenValidator
+from src.application.auth import Principal, SessionRevoker, TokenValidator
+from src.application.auth_redirect import AuthRedirectService
 from src.application.authorization import authorize
 from src.application.identity import IdentityProvider
 from src.application.ports import UnitOfWork
@@ -37,6 +38,9 @@ class Container:
     # Empty policy = nobody is allowed anything (deny by default).
     policy: Mapping[RoleName, Role] = field(default_factory=dict)
     internal_api_key: str | None = None
+    session_revoker: SessionRevoker | None = None
+    auth_redirects: AuthRedirectService | None = None
+    logout_client_ids: frozenset[str] = frozenset({"clinilink-web"})
 
 
 bearer_scheme = HTTPBearer(

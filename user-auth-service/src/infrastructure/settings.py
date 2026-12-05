@@ -32,6 +32,11 @@ class Settings(BaseSettings):
     # Static role-to-permission policy (shared/policy/role-permissions.yaml).
     policy_file: str
 
+    # Authentication endpoints (login / register / logout). Comma-separated lists.
+    auth_client_id: str = "clinilink-web"
+    auth_allowed_redirect_uris: str = "http://localhost:5173/*,http://localhost:3000/*"
+    auth_logout_client_ids: str = "clinilink-web"
+
     app_env: str = "dev"
 
     @property
@@ -41,3 +46,7 @@ class Settings(BaseSettings):
 
 def load_settings() -> Settings:
     return Settings()
+
+
+def split_csv(value: str) -> tuple[str, ...]:
+    return tuple(item.strip() for item in value.split(",") if item.strip())

@@ -14,7 +14,9 @@ from src.infrastructure.persistence.unit_of_work import SqlAlchemyUnitOfWork
 from src.infrastructure.security.jwks import JwksCache
 from src.infrastructure.security.jwt_validator import JwtTokenValidator
 from src.infrastructure.seed_data import load_role_policy
-from src.infrastructure.settings import Settings
+from src.application.auth_redirect import AuthRedirectConfig, AuthRedirectService
+from src.infrastructure.identity.keycloak_logout import KeycloakSessionRevoker
+from src.infrastructure.settings import Settings, split_csv
 from src.interfaces.api.dependencies import Container
 
 
@@ -47,6 +49,19 @@ def build_container(settings: Settings) -> Container:
         ),
         http_client,
     )
+    redirects = AuthRedirectService(
+        AuthRedirectConfig(
+            issuer=settings.keycloak_issuer,
+            client_id=settings.auth_client_id,
+            allowed_redirect_uris=split_csv(settings.auth_allowed_redirect_uris),
+        )
+    )
+    revoker = KeycloakSessionRevoker(
+        http_client,
+        base_url=settings.keycloak_base_url,
+        realm=settings.keycloak_realm,
+        timeout=settings.http_timeout_seconds,
+    )
 
     async def check_database() -> None:
         async with engine.connect() as connection:
@@ -64,4 +79,7 @@ def build_container(settings: Settings) -> Container:
         identity=identity,
         policy=policy,
         internal_api_key=settings.internal_api_key.get_secret_value(),
+        session_revoker=revoker,
+        auth_redirects=redirects,
+        logout_client_ids=frozenset(split_csv(settings.auth_logout_client_ids)),
     )

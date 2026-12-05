@@ -13,8 +13,7 @@ from src.interfaces.api.bootstrap import build_container
 from src.interfaces.api.dependencies import Container
 from src.interfaces.api.middleware import CorrelationIdMiddleware
 from src.interfaces.api.problems import register_exception_handlers
-from src.interfaces.api.routers import admin_staff, admin_users, health, internal, users
-
+from src.interfaces.api.routers import admin_staff, admin_users, auth, health, internal, users
 _DESCRIPTION = (
     "MS1 of CliniLink: user profiles, roles and staff assignments. "
     "Authentication is done by Keycloak; send its access token as `Authorization: Bearer <token>`."
@@ -56,6 +55,7 @@ def create_app(container: Container | None = None) -> FastAPI:
     app.add_middleware(CorrelationIdMiddleware)
     register_exception_handlers(app)
     app.include_router(health.router)
+    app.include_router(auth.router)
     app.include_router(users.router)
     app.include_router(admin_users.router)
     app.include_router(admin_staff.router)

@@ -55,7 +55,7 @@ class StaffAssignmentRepository(Protocol):
         ...
 
     async def save(self, assignment: StaffAssignment) -> None:
-        """Raises VersionConflict on concurrent change, 
+        """Raises VersionConflict on concurrent change,
         UserNotFound if the staff user is unknown.
         """
         ...
