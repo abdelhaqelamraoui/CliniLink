@@ -13,7 +13,16 @@ from src.interfaces.api.bootstrap import build_container
 from src.interfaces.api.dependencies import Container
 from src.interfaces.api.middleware import CorrelationIdMiddleware
 from src.interfaces.api.problems import register_exception_handlers
-from src.interfaces.api.routers import admin_staff, admin_users, auth, health, internal, users
+from src.interfaces.api.routers import (
+    admin_staff,
+    admin_users,
+    auth,
+    health,
+    internal,
+    metrics,
+    users,
+)
+from src.interfaces.api.routers.metrics import HttpMetricsMiddleware
 
 _DESCRIPTION = (
     "MS1 of CliniLink: user profiles, roles and staff assignments. "
@@ -53,9 +62,13 @@ def create_app(container: Container | None = None) -> FastAPI:
     if container is not None:
         app.state.container = container
 
+    # Starlette wraps middleware in reverse order; adding CorrelationIdMiddleware last
+    # keeps it outermost so correlation_id_var and X-Correlation-ID are active first.
+    app.add_middleware(HttpMetricsMiddleware)
     app.add_middleware(CorrelationIdMiddleware)
     register_exception_handlers(app)
     app.include_router(health.router)
+    app.include_router(metrics.router)
     app.include_router(auth.router)
     app.include_router(users.router)
     app.include_router(admin_users.router)
