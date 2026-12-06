@@ -6,9 +6,20 @@ from pydantic import Field, SecretStr
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 
-class Settings(BaseSettings):
+class RelaySettings(BaseSettings):
     model_config = SettingsConfigDict(case_sensitive=False, extra="ignore")
 
+    rabbitmq_url: str = "amqp://guest:guest@rabbitmq:5672/%2F"
+    outbox_exchange: str = "clinilink.events"
+    outbox_dlx_exchange: str = "clinilink.dlx"
+    outbox_batch_size: int = Field(default=50, ge=1, le=1000)
+    outbox_poll_interval_seconds: float = Field(default=1.0, gt=0)
+    outbox_max_attempts: int = Field(default=5, ge=1, le=20)
+    outbox_retry_base_delay_seconds: float = Field(default=0.5, gt=0)
+    outbox_consumer_name: str = "user-auth-outbox-relay"
+
+
+class Settings(RelaySettings):
     ms1_database_url: str
     # The EXACT issuer string found in tokens (the public URL, see infra/keycloak/README.md).
     keycloak_issuer: str
@@ -42,6 +53,10 @@ class Settings(BaseSettings):
     @property
     def docs_enabled(self) -> bool:
         return self.app_env == "dev"
+
+
+def load_relay_settings() -> RelaySettings:
+    return RelaySettings()
 
 
 def load_settings() -> Settings:
