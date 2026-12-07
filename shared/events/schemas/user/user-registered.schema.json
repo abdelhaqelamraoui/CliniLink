@@ -2,34 +2,38 @@
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "https://clinilink.local/schemas/user/user-registered.schema.json",
   "title": "user.registered",
-  "description": "Proposed event published by user-auth-service when a patient, doctor or staff account is created. No consumer is defined in the current architecture, so this event has no queue or binding yet. Implement it only when a consumer requirement exists.",
+  "description": "Published by user-auth-service after an account is created. Proposed: no consumer, queue or binding yet.",
+  "x-routing-key": "user.registered",
   "allOf": [
     {
       "$ref": "../common/event-envelope.schema.json"
     },
     {
       "properties": {
-        "eventType": {
-          "const": "user.registered"
+        "event_type": {
+          "const": "UserRegistered"
         },
-        "eventVersion": {
+        "event_version": {
           "const": 1
         },
-        "source": {
+        "producer": {
           "const": "user-auth-service"
         },
-        "data": {
+        "aggregate_id": {
+          "description": "Identifier of the user account."
+        },
+        "payload": {
           "type": "object",
           "additionalProperties": false,
           "required": [
-            "userId",
+            "user_id",
             "role"
           ],
           "properties": {
-            "userId": {
+            "user_id": {
               "type": "string",
-              "minLength": 1,
-              "description": "Identifier of the new user account."
+              "format": "uuid",
+              "description": "New account."
             },
             "role": {
               "type": "string",
@@ -40,7 +44,7 @@
                 "ADMIN",
                 "SUPER_ADMIN"
               ],
-              "description": "Role assigned at registration."
+              "description": "Keycloak realm role of the account."
             }
           }
         }
@@ -49,14 +53,16 @@
   ],
   "examples": [
     {
-      "eventId": "3c4d5e6f-7a8b-4c9d-0e1f-2a3b4c5d6e7f",
-      "eventType": "user.registered",
-      "eventVersion": 1,
-      "occurredAt": "2026-12-03T08:00:00Z",
-      "source": "user-auth-service",
-      "correlationId": "f5a0b1c2-3d4e-4f5a-a7b8-9c0d1e2f3a45",
-      "data": {
-        "userId": "p-0002",
+      "event_id": "26b8258d-2e3a-5f65-90ee-3e14dcc5d5d3",
+      "event_type": "UserRegistered",
+      "event_version": 1,
+      "aggregate_id": "c0ffee00-1234-4abc-8def-0123456789ab",
+      "aggregate_version": 1,
+      "occurred_at": "2026-12-01T08:00:00Z",
+      "correlation_id": "6c1f2e8a-9b0d-4e7a-a3f1-2d5c8b9e0f14",
+      "producer": "user-auth-service",
+      "payload": {
+        "user_id": "c0ffee00-1234-4abc-8def-0123456789ab",
         "role": "PATIENT"
       }
     }

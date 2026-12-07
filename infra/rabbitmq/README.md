@@ -47,9 +47,10 @@ After changing `rabbitmq.conf` or `definitions.json`, rebuild the image (`--buil
 
 | Event | Publisher | Routing key |
 |---|---|---|
-| Appointment events | appointment-service | `appointment.booked`, `appointment.rescheduled`, `appointment.cancelled`, `appointment.checked_in`, `appointment.completed`, `appointment.auto_cancelled_late`, `appointment.cancelled_doctor_absent` |
+| Appointment events | appointment-service | `appointment.booked`, `appointment.rescheduled`, `appointment.cancelled`, `appointment.checked_in`, `appointment.completed`, `appointment.auto_cancelled_late`, `appointment.cancelled_doctor_absent`, `appointment.no_show`, `appointment.expired` |
 | DoctorAbsenceRecorded | doctor-availability-service | `doctor.absence_recorded` |
 | DoctorRated | feedback-service | `doctor.rated` |
+| ReportCreated | medical-records-service | `report.created` |
 | UserRegistered (proposed) | user-auth-service | `user.registered` (no consumer, no binding) |
 
 The complete event contract is in [`shared/events/event-catalog.md`](../../shared/events/event-catalog.md).
@@ -65,6 +66,9 @@ The complete event contract is in [`shared/events/event-catalog.md`](../../share
 | `notification-service.doctor-absence` | notification-service | `doctor.absence_recorded` |
 | `queue-resource-service.appointment-events` | queue-resource-service | `appointment.*` |
 | `doctor-availability-service.doctor-rated` | doctor-availability-service | `doctor.rated` |
+| `doctor-availability-service.appointment-completed` | doctor-availability-service | `appointment.completed` |
+| `medical-records-service.appointment-completed` | medical-records-service | `appointment.completed` |
+| `notification-service.report-events` | notification-service | `report.created` |
 
 Every service has its own queue, so each one gets its own copy of an event, and a slow or
 stopped consumer does not affect the others. Messages wait in the queue until the service comes back.
@@ -76,11 +80,14 @@ stopped consumer does not affect the others. Messages wait in the queue until th
 - **Retries and dead-letter queue:** a consumer acks a message only after processing it. A failed
   message is nacked and requeued. After 3 failed deliveries (`x-delivery-limit`) it moves through
   `clinilink.dlx` to `<queue>.dlq`, where it can be inspected and replayed from the management UI.
-  Requeue is immediate: there is no backoff. See [`docs/messaging/reliability.md`](../../docs/messaging/reliability.md).
-- **Idempotency:** a message can be delivered more than once, so every event carries an `eventId`
+  The broker requeues immediately, so the consumer should wait before nacking (queue-resource-service
+  waits min(2^attempt, 10) s). See [`docs/messaging/reliability.md`](../../docs/messaging/reliability.md).
+- **Idempotency:** a message can be delivered more than once, so every event carries an `event_id`
   and consumers must ignore IDs they have already processed.
-- **Implementation status:** the topology is ready, but no publisher or consumer code exists in
-  the services yet. The reliability requirements are the target contract, not current behavior.
+- **Ordering:** every event carries `aggregate_id` and `aggregate_version`; consumers ignore an event
+  whose version is not higher than the last one they applied for that entity.
+- **Implementation status:** queue-resource-service's consumer implements all of the above (on its
+  branch and in `develop`). No service publishes yet.
 
 ## Message format
 
@@ -89,29 +96,32 @@ JSON body, with `content_type = application/json`, using the common envelope in
 
 ```json
 {
-  "eventId": "e3b0c442-98fc-4c14-9afb-f4c8996fb924",
-  "eventType": "appointment.booked",
-  "eventVersion": 1,
-  "occurredAt": "2026-11-04T22:30:00.100Z",
-  "source": "appointment-service",
-  "correlationId": "6c1f2e8a-9b0d-4e7a-a3f1-2d5c8b9e0f14",
-  "data": {
-    "appointmentId": "a-0001",
-    "patientId": "p-0001",
-    "doctorId": "d-0001",
-    "start": "2026-11-10T10:00:00+01:00",
-    "end": "2026-11-10T10:30:00+01:00"
+  "event_id": "e3b0c442-98fc-4c14-9afb-f4c8996fb924",
+  "event_type": "AppointmentBooked",
+  "event_version": 1,
+  "aggregate_id": "a1b2c3d4-e5f6-4890-a234-56789abcdef0",
+  "aggregate_version": 1,
+  "occurred_at": "2026-12-03T09:00:00Z",
+  "correlation_id": "6c1f2e8a-9b0d-4e7a-a3f1-2d5c8b9e0f14",
+  "producer": "appointment-service",
+  "payload": {
+    "patient_id": "5e8d7c6b-4a39-4f2e-9d1c-0b7a6e5f4d3c",
+    "doctor_id": "d7b1a234-5c6d-4e7f-8a9b-0c1d2e3f4a5b",
+    "facility_id": "f0e1d2c3-b4a5-4697-8879-6a5b4c3d2e1f",
+    "resource_id": "7a6b5c4d-3e2f-4109-8a7b-6c5d4e3f2a1b",
+    "appointment_date": "2026-12-10",
+    "start_time": "10:00",
+    "end_time": "10:30"
   }
 }
 ```
 
-The exact `data` fields of each event are defined by its JSON Schema and documented in
-[`shared/events/event-catalog.md`](../../shared/events/event-catalog.md). The earlier snake_case
-envelope (`event_id`, `aggregate_id`, `producer`, `payload`) was a draft; no publisher exists, so
-it was replaced by the camelCase contract above.
+This is the envelope of report section 6.5. The routing key is `appointment.booked`; `event_type` is the
+same name in PascalCase. The `payload` fields of each event are defined by its JSON Schema and documented
+in [`shared/events/event-catalog.md`](../../shared/events/event-catalog.md).
 
-AMQP properties: `content_type=application/json`, `delivery_mode=2`, `message_id=eventId`,
-`correlation_id=correlationId`, `type=eventType`.
+AMQP properties: `content_type=application/json`, `delivery_mode=2`, `message_id=event_id`,
+`correlation_id=correlation_id`, `type=event_type`.
 
 ## Adding a consumer
 

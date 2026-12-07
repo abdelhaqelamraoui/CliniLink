@@ -1,249 +1,360 @@
 # CliniLink Event Catalog
 
-This catalog lists the business events justified by the current Clinilink application. It is the human-readable contract; the machine-readable schemas are in [`schemas/`](schemas/).
+The approved business events, their publishers and subscribers. This is the human-readable contract;
+the machine-readable schemas are in [`schemas/`](schemas/) and the field tables below are taken from them.
+
+## Envelope
+
+Every event uses the common envelope of report section 6.5
+([`schemas/common/event-envelope.schema.json`](schemas/common/event-envelope.schema.json)):
+
+```json
+{
+  "event_id": "e3b0c442-98fc-4c14-9afb-f4c8996fb924",
+  "event_type": "AppointmentBooked",
+  "event_version": 1,
+  "aggregate_id": "a1b2c3d4-e5f6-4890-a234-56789abcdef0",
+  "aggregate_version": 1,
+  "occurred_at": "2026-12-03T09:00:00Z",
+  "correlation_id": "6c1f2e8a-9b0d-4e7a-a3f1-2d5c8b9e0f14",
+  "producer": "appointment-service",
+  "payload": { "...": "event-specific, see below" }
+}
+```
+
+| Field | Meaning |
+|---|---|
+| `event_id` | UUID of this occurrence; consumers' idempotency key; AMQP `message_id`. |
+| `event_type` | The routing key in PascalCase: `appointment.booked` → `AppointmentBooked`. |
+| `event_version` | Contract version, 1 for every event today. |
+| `aggregate_id` | The entity the event is about (appointment, absence, rating, report, user). |
+| `aggregate_version` | Version of that entity after the change. Consumers ignore an event whose version is not higher than the last one applied: this is how late or out-of-order copies are handled. |
+| `occurred_at` | When the fact happened (RFC 3339, with offset). |
+| `correlation_id` | Traces one operation across HTTP calls and events. |
+| `producer` | Publishing service. |
+| `payload` | Event-specific fields, snake_case. |
 
 ## Status legend
 
 | Status | Meaning |
 |---|---|
-| **Topology ready, implementation pending** | The RabbitMQ queue and binding exist in `infra/rabbitmq/definitions.json`, but no publisher or consumer code exists in the services yet. |
-| **Proposed, no topology** | The event is justified by a documented business operation, but no consumer requirement exists yet. No queue or binding is created. |
-| **Candidate, not approved** | Functionality or a model field exists in the frontend but is not confirmed by the owning service's documented contract. Do not publish or bind yet. |
-
-All event contracts are at version **1**. No event is implemented in service code at the time of writing.
+| **Topology ready** | The queue and binding exist in `infra/rabbitmq/definitions.json`. |
+| **Consumer implemented** | A consumer exists in service code. Today only queue-resource-service (`app/consumer.py`, on its branch and in `develop`). |
+| **Publisher pending** | No service publishes the event yet. appointment-service is in progress (`feature/appointment-service`). |
+| **Proposed, no topology** | Justified by a business operation, but no consumer requirement yet; no queue or binding. |
 
 ## Naming rules
 
-- Event type and routing key are identical: `<domain>.<action>`.
-- Domains are singular nouns: `appointment`, `doctor`, `user`.
-- Actions are past-tense verbs or completed facts: `booked`, `rescheduled`, `cancelled`, `checked_in`, `completed`, `absence_recorded`, `rated`, `registered`.
-- Compound actions use lowercase snake_case after the dot: `auto_cancelled_late`, `cancelled_doctor_absent`.
-- The existing project name `appointment.booked` is preserved instead of introducing `appointment.created`; publishing both would duplicate the same fact.
+- Routing key `<domain>.<action>`, lowercase, snake_case after the dot: `auto_cancelled_late`, `cancelled_doctor_absent`, `absence_recorded`.
+- Domains are singular nouns: `appointment`, `doctor`, `report`, `user`.
+- Actions are completed facts: `booked`, `rescheduled`, `cancelled`, `checked_in`, `completed`, `no_show`, `expired`, `absence_recorded`, `rated`, `created`, `registered`.
+- `event_type` is the routing key in PascalCase (report section 6.5): `appointment.cancelled_doctor_absent` → `AppointmentCancelledDoctorAbsent`.
 
 ## Catalog summary
 
 | Event | Routing key | Publisher | Subscribers | Business trigger | Status |
 |---|---|---|---|---|---|
-| `appointment.booked` | `appointment.booked` | appointment-service | notification-service, queue-resource-service | A new appointment is confirmed and persisted | Topology ready, implementation pending |
-| `appointment.rescheduled` | `appointment.rescheduled` | appointment-service | notification-service, queue-resource-service | An existing appointment is moved to a new slot | Topology ready, implementation pending |
-| `appointment.cancelled` | `appointment.cancelled` | appointment-service | notification-service, queue-resource-service | A patient or staff member cancels an appointment | Topology ready, implementation pending |
-| `appointment.checked_in` | `appointment.checked_in` | appointment-service | queue-resource-service | A patient is marked as arrived | Topology ready, implementation pending |
-| `appointment.completed` | `appointment.completed` | appointment-service | queue-resource-service | A consultation is marked completed | Topology ready, implementation pending |
-| `appointment.auto_cancelled_late` | `appointment.auto_cancelled_late` | appointment-service | notification-service, queue-resource-service | The scheduled job auto-cancels a late appointment | Topology ready, implementation pending |
-| `appointment.cancelled_doctor_absent` | `appointment.cancelled_doctor_absent` | appointment-service | notification-service, queue-resource-service | A doctor absence cancels an affected appointment | Topology ready, implementation pending |
-| `doctor.absence_recorded` | `doctor.absence_recorded` | doctor-availability-service | appointment-service, notification-service | A doctor records an absence | Topology ready, implementation pending |
-| `doctor.rated` | `doctor.rated` | feedback-service | doctor-availability-service | A patient rates a completed appointment | Topology ready, implementation pending |
-| `user.registered` | `user.registered` | user-auth-service | None | A patient, doctor or staff account is created | Proposed, no topology |
+| `appointment.booked` | `appointment.booked` (`AppointmentBooked`) | appointment-service | notification-service, queue-resource-service | The booking transaction commits (slot validated, appointment stored). | Topology ready. queue-resource-service consumer implemented; publisher pending. |
+| `appointment.rescheduled` | `appointment.rescheduled` (`AppointmentRescheduled`) | appointment-service | notification-service, queue-resource-service | The reschedule transaction commits. | Topology ready. queue-resource-service consumer implemented; publisher pending. |
+| `appointment.cancelled` | `appointment.cancelled` (`AppointmentCancelled`) | appointment-service | notification-service, queue-resource-service | A patient or staff member cancels. | Topology ready. queue-resource-service consumer implemented; publisher pending. |
+| `appointment.checked_in` | `appointment.checked_in` (`AppointmentCheckedIn`) | appointment-service | queue-resource-service | The patient is marked as arrived. | Topology ready. queue-resource-service consumer implemented; publisher pending. |
+| `appointment.completed` | `appointment.completed` (`AppointmentCompleted`) | appointment-service | queue-resource-service, medical-records-service, doctor-availability-service | The consultation is marked completed. | Topology ready. queue-resource-service consumer implemented; publisher pending. medical-records and doctor-availability consumers pending. |
+| `appointment.auto_cancelled_late` | `appointment.auto_cancelled_late` (`AppointmentAutoCancelledLate`) | appointment-service | notification-service, queue-resource-service | The scheduled job cancels an appointment past its grace period. | Topology ready. queue-resource-service consumer implemented; publisher pending. |
+| `appointment.cancelled_doctor_absent` | `appointment.cancelled_doctor_absent` (`AppointmentCancelledDoctorAbsent`) | appointment-service | notification-service, queue-resource-service | appointment-service consumes `doctor.absence_recorded` and cancels each appointment in the range. | Topology ready. queue-resource-service consumer implemented; publisher pending. |
+| `appointment.no_show` | `appointment.no_show` (`AppointmentNoShow`) | appointment-service | queue-resource-service | Staff mark that the patient did not come. | Topology ready. queue-resource-service consumer implemented; publisher pending. |
+| `appointment.expired` | `appointment.expired` (`AppointmentExpired`) | appointment-service | queue-resource-service | The appointment reaches status `EXPIRED`. | Topology ready. queue-resource-service consumer implemented; publisher pending. |
+| `doctor.absence_recorded` | `doctor.absence_recorded` (`DoctorAbsenceRecorded`) | doctor-availability-service | appointment-service, notification-service | A doctor's absence is recorded. | Topology ready; publisher and consumers pending. |
+| `doctor.rated` | `doctor.rated` (`DoctorRated`) | feedback-service | doctor-availability-service | A patient rates a completed appointment (feedback-service has checked it is completed and not already rated). | Topology ready; publisher and consumers pending. |
+| `report.created` | `report.created` (`ReportCreated`) | medical-records-service | notification-service | A doctor saves the report of a consultation. | Topology ready; publisher and consumers pending. |
+| `user.registered` | `user.registered` (`UserRegistered`) | user-auth-service | None | An account is created. | Proposed, no topology. |
 
 ## Event details
 
 ### `appointment.booked`
 
-- **Description:** A new appointment has been created and persisted with status `CONFIRMED`.
-- **Publisher:** appointment-service.
-- **Consumers:** notification-service (booking confirmation), queue-resource-service (prepare or refresh the day's queue projection).
-- **Business trigger:** successful completion of the booking transaction, including slot validation and optimistic locking. The event is published only after the database commit.
+- **Description:** Published by appointment-service after an appointment has been created and committed. notification-service sends the confirmation; queue-resource-service adds the patient to the doctor's queue, and to the resource's queue when resource_id is set.
+- **`event_type`:** `AppointmentBooked`. **Publisher:** appointment-service. **`aggregate_id`:** identifier of the appointment.
+- **Consumers:** notification-service (send the booking confirmation); queue-resource-service (add the patient to the doctor's queue, and to the resource's queue when `resource_id` is set).
+- **Business trigger:** The booking transaction commits (slot validated, appointment stored).
 - **Schema:** [`schemas/appointment/appointment-booked.schema.json`](schemas/appointment/appointment-booked.schema.json)
-- **Status:** Topology ready through the `appointment.*` binding; publisher and consumers pending.
+- **Status:** Topology ready. queue-resource-service consumer implemented; publisher pending.
 
 | Field | Type | Required | Description |
 |---|---|---|---|
-| `appointmentId` | string | yes | Appointment identifier. |
-| `patientId` | string | yes | Patient identifier; no name or contact data. |
-| `doctorId` | string | yes | Doctor identifier. |
-| `start` | date-time (RFC 3339) | yes | Appointment start with offset. |
-| `end` | date-time (RFC 3339) | yes | Appointment end with offset. |
+| `patient_id` | string (uuid) | yes | Patient. The event carries no name, email or phone number. |
+| `doctor_id` | string (uuid) | yes | Doctor. |
+| `facility_id` | string (uuid) | yes | Facility where the appointment takes place. |
+| `resource_id` | string or null (uuid) | no | Room, equipment or lab the appointment also uses, if any. queue-resource-service adds the patient to that resource's queue (FR20). |
+| `appointment_date` | string (date) | yes | Appointment day, clinic-local (Europe/Paris). |
+| `start_time` | string (HH:MM) | yes | Start, clinic-local wall-clock time (HH:MM). |
+| `end_time` | string (HH:MM) | yes | End, clinic-local wall-clock time (HH:MM). |
 
-**Notes:** The existing `appointment.*` binding already routes this event to both consumer queues. Do not add a second generic "created" event.
+**Notes:** The project name `appointment.booked` is kept; do not also publish `appointment.created` for the same fact.
 
 ### `appointment.rescheduled`
 
-- **Description:** An existing appointment has been moved to a new slot.
-- **Publisher:** appointment-service.
-- **Consumers:** notification-service (change alert), queue-resource-service (update the expected time).
-- **Business trigger:** successful reschedule transaction. The appointment remains `CONFIRMED`.
+- **Description:** Published by appointment-service after an appointment has been moved. The payload holds the new values (day, time, doctor, resource) and the previous slot, so notification-service can explain the change and queue-resource-service can move the entry.
+- **`event_type`:** `AppointmentRescheduled`. **Publisher:** appointment-service. **`aggregate_id`:** identifier of the appointment.
+- **Consumers:** notification-service (send a change alert with the old and new slot); queue-resource-service (move the entry to the new day, doctor or resource, or update its time).
+- **Business trigger:** The reschedule transaction commits.
 - **Schema:** [`schemas/appointment/appointment-rescheduled.schema.json`](schemas/appointment/appointment-rescheduled.schema.json)
-- **Status:** Topology ready through the `appointment.*` binding; implementation pending.
+- **Status:** Topology ready. queue-resource-service consumer implemented; publisher pending.
 
 | Field | Type | Required | Description |
 |---|---|---|---|
-| `appointmentId` | string | yes | Appointment identifier. |
-| `patientId` | string | yes | Patient identifier. |
-| `doctorId` | string | yes | Doctor identifier. |
-| `start` | date-time (RFC 3339) | yes | New start. |
-| `end` | date-time (RFC 3339) | yes | New end. |
-| `previousStart` | date-time (RFC 3339) | yes | Replaced start. |
-| `previousEnd` | date-time (RFC 3339) | yes | Replaced end. |
+| `patient_id` | string (uuid) | yes | Patient. The event carries no name, email or phone number. |
+| `doctor_id` | string (uuid) | yes | Doctor. |
+| `facility_id` | string (uuid) | yes | Facility where the appointment takes place. |
+| `resource_id` | string or null (uuid) | no | Room, equipment or lab the appointment also uses, if any. queue-resource-service adds the patient to that resource's queue (FR20). |
+| `appointment_date` | string (date) | yes | Appointment day, clinic-local (Europe/Paris). |
+| `start_time` | string (HH:MM) | yes | Start, clinic-local wall-clock time (HH:MM). |
+| `end_time` | string (HH:MM) | yes | End, clinic-local wall-clock time (HH:MM). |
+| `previous_appointment_date` | string (date) | yes | Day of the slot that was replaced. |
+| `previous_start_time` | string (HH:MM) | yes | Start of the slot that was replaced. |
+| `previous_end_time` | string (HH:MM) | yes | End of the slot that was replaced. |
 
-**Notes:** `previousStart`/`previousEnd` are required so notification-service can explain the change without calling another service.
+**Notes:** The payload holds the **new** values; `previous_*` fields describe the replaced slot, so notification-service needs no extra call.
 
 ### `appointment.cancelled`
 
-- **Description:** An appointment has been cancelled by a patient or a staff member.
-- **Publisher:** appointment-service.
-- **Consumers:** notification-service (cancellation notice), queue-resource-service (remove the entry).
-- **Business trigger:** cancellation transaction resulting in status `CANCELLED`.
+- **Description:** Published by appointment-service when a patient or staff member cancels. Not published for cancellations caused by a doctor absence or the late auto-cancel job: those have their own events.
+- **`event_type`:** `AppointmentCancelled`. **Publisher:** appointment-service. **`aggregate_id`:** identifier of the appointment.
+- **Consumers:** notification-service (tell the patient); queue-resource-service (remove the entry).
+- **Business trigger:** A patient or staff member cancels.
 - **Schema:** [`schemas/appointment/appointment-cancelled.schema.json`](schemas/appointment/appointment-cancelled.schema.json)
-- **Status:** Topology ready through the `appointment.*` binding; implementation pending.
+- **Status:** Topology ready. queue-resource-service consumer implemented; publisher pending.
 
 | Field | Type | Required | Description |
 |---|---|---|---|
-| `appointmentId` | string | yes | Appointment identifier. |
-| `patientId` | string | yes | Patient identifier. |
-| `doctorId` | string | yes | Doctor identifier. |
-| `start` | date-time (RFC 3339) | yes | Cancelled slot start. |
-| `end` | date-time (RFC 3339) | yes | Cancelled slot end. |
-| `cancellationReason` | string | no | Optional free-text reason; avoid sensitive medical data. |
+| `patient_id` | string (uuid) | yes | Patient. The event carries no name, email or phone number. |
+| `doctor_id` | string (uuid) | yes | Doctor. |
+| `facility_id` | string (uuid) | yes | Facility where the appointment takes place. |
+| `resource_id` | string or null (uuid) | no | Room, equipment or lab the appointment also uses, if any. queue-resource-service adds the patient to that resource's queue (FR20). |
+| `appointment_date` | string (date) | yes | Appointment day, clinic-local (Europe/Paris). |
+| `start_time` | string (HH:MM) | yes | Start, clinic-local wall-clock time (HH:MM). |
+| `end_time` | string (HH:MM) | yes | End, clinic-local wall-clock time (HH:MM). |
+| `cancellation_reason` | string or null | no | Optional reason chosen by the user. No medical detail. |
 
-**Notes:** This event must **not** be published for a cancellation caused by a doctor absence or by the late auto-cancel job. Those causes use their dedicated events, so consumers receive exactly one cancellation fact per appointment.
+**Notes:** Not published for cancellations caused by a doctor absence or the late auto-cancel job: those causes have their own events, so consumers receive exactly one cancellation fact per appointment.
 
 ### `appointment.checked_in`
 
-- **Description:** A patient has arrived and the appointment status is `CHECKED_IN`.
-- **Publisher:** appointment-service.
-- **Consumers:** queue-resource-service (create or activate the waiting entry).
-- **Business trigger:** successful check-in transaction.
+- **Description:** Published by appointment-service when the patient is marked as arrived. queue-resource-service marks the queue entry as checked in.
+- **`event_type`:** `AppointmentCheckedIn`. **Publisher:** appointment-service. **`aggregate_id`:** identifier of the appointment.
+- **Consumers:** queue-resource-service (mark the entry as checked in).
+- **Business trigger:** The patient is marked as arrived.
 - **Schema:** [`schemas/appointment/appointment-checked-in.schema.json`](schemas/appointment/appointment-checked-in.schema.json)
-- **Status:** Topology ready through the `appointment.*` binding; implementation pending.
+- **Status:** Topology ready. queue-resource-service consumer implemented; publisher pending.
 
 | Field | Type | Required | Description |
 |---|---|---|---|
-| `appointmentId` | string | yes | Appointment identifier. |
-| `patientId` | string | yes | Patient identifier. |
-| `doctorId` | string | yes | Doctor whose queue receives the patient. |
-| `start` | date-time (RFC 3339) | yes | Scheduled start. |
-| `end` | date-time (RFC 3339) | yes | Scheduled end. |
+| `patient_id` | string (uuid) | yes | Patient. The event carries no name, email or phone number. |
+| `doctor_id` | string (uuid) | yes | Doctor. |
+| `facility_id` | string (uuid) | yes | Facility where the appointment takes place. |
+| `resource_id` | string or null (uuid) | no | Room, equipment or lab the appointment also uses, if any. queue-resource-service adds the patient to that resource's queue (FR20). |
+| `appointment_date` | string (date) | yes | Appointment day, clinic-local (Europe/Paris). |
+| `start_time` | string (HH:MM) | yes | Start, clinic-local wall-clock time (HH:MM). |
+| `end_time` | string (HH:MM) | yes | End, clinic-local wall-clock time (HH:MM). |
 
-**Notes:** notification-service is technically bound to this event through `appointment.*`, but no notification use is documented. Its consumer should acknowledge and ignore it, or the binding can be narrowed after implementation. See `event-subscriptions.md`.
+**Notes:** notification-service also receives it through `appointment.*` but has no use for it: it acknowledges and ignores it.
 
 ### `appointment.completed`
 
-- **Description:** A consultation has been marked `COMPLETED`.
-- **Publisher:** appointment-service.
-- **Consumers:** queue-resource-service (close the queue entry).
-- **Business trigger:** successful completion transaction.
+- **Description:** Published by appointment-service when the consultation is completed. queue-resource-service closes the entry; medical-records-service allows a report for it; doctor-availability-service records the completed visit (rating eligibility).
+- **`event_type`:** `AppointmentCompleted`. **Publisher:** appointment-service. **`aggregate_id`:** identifier of the appointment.
+- **Consumers:** queue-resource-service (close the entry (DONE)); medical-records-service (allow a report for this consultation); doctor-availability-service (record the completed visit (rating eligibility)).
+- **Business trigger:** The consultation is marked completed.
 - **Schema:** [`schemas/appointment/appointment-completed.schema.json`](schemas/appointment/appointment-completed.schema.json)
-- **Status:** Topology ready through the `appointment.*` binding; implementation pending.
+- **Status:** Topology ready. queue-resource-service consumer implemented; publisher pending. medical-records and doctor-availability consumers pending.
 
 | Field | Type | Required | Description |
 |---|---|---|---|
-| `appointmentId` | string | yes | Appointment identifier. |
-| `patientId` | string | yes | Patient identifier. |
-| `doctorId` | string | yes | Doctor identifier. |
-| `start` | date-time (RFC 3339) | yes | Scheduled start. |
-| `end` | date-time (RFC 3339) | yes | Scheduled end. |
+| `patient_id` | string (uuid) | yes | Patient. The event carries no name, email or phone number. |
+| `doctor_id` | string (uuid) | yes | Doctor. |
+| `facility_id` | string (uuid) | yes | Facility where the appointment takes place. |
+| `resource_id` | string or null (uuid) | no | Room, equipment or lab the appointment also uses, if any. queue-resource-service adds the patient to that resource's queue (FR20). |
+| `appointment_date` | string (date) | yes | Appointment day, clinic-local (Europe/Paris). |
+| `start_time` | string (HH:MM) | yes | Start, clinic-local wall-clock time (HH:MM). |
+| `end_time` | string (HH:MM) | yes | End, clinic-local wall-clock time (HH:MM). |
 
-**Notes:** feedback-service and medical-records-service do not subscribe. Their documented contracts say they consume nothing, and their eligibility checks are synchronous. This event is nevertheless a valid future integration point for them; adding a subscription requires a service change and a new queue.
+**Notes:** Subscribers as in report section 6.5. notification-service also receives it through `appointment.*` and ignores it.
 
 ### `appointment.auto_cancelled_late`
 
-- **Description:** The appointment-service scheduled job has automatically cancelled a late appointment (status `AUTO_CANCELLED_LATE`).
-- **Publisher:** appointment-service.
-- **Consumers:** notification-service (patient notice), queue-resource-service (remove/close the entry).
-- **Business trigger:** scheduled job finds a `CONFIRMED` appointment past its grace period.
+- **Description:** Published by appointment-service's scheduled job when it cancels a late appointment. Not published together with appointment.cancelled.
+- **`event_type`:** `AppointmentAutoCancelledLate`. **Publisher:** appointment-service. **`aggregate_id`:** identifier of the appointment.
+- **Consumers:** notification-service (tell the patient); queue-resource-service (remove the entry).
+- **Business trigger:** The scheduled job cancels an appointment past its grace period.
 - **Schema:** [`schemas/appointment/appointment-auto-cancelled-late.schema.json`](schemas/appointment/appointment-auto-cancelled-late.schema.json)
-- **Status:** Topology ready through the `appointment.*` binding; implementation pending.
+- **Status:** Topology ready. queue-resource-service consumer implemented; publisher pending.
 
 | Field | Type | Required | Description |
 |---|---|---|---|
-| `appointmentId` | string | yes | Appointment identifier. |
-| `patientId` | string | yes | Patient identifier. |
-| `doctorId` | string | yes | Doctor identifier. |
-| `start` | date-time (RFC 3339) | yes | Scheduled start. |
-| `end` | date-time (RFC 3339) | yes | Scheduled end. |
+| `patient_id` | string (uuid) | yes | Patient. The event carries no name, email or phone number. |
+| `doctor_id` | string (uuid) | yes | Doctor. |
+| `facility_id` | string (uuid) | yes | Facility where the appointment takes place. |
+| `resource_id` | string or null (uuid) | no | Room, equipment or lab the appointment also uses, if any. queue-resource-service adds the patient to that resource's queue (FR20). |
+| `appointment_date` | string (date) | yes | Appointment day, clinic-local (Europe/Paris). |
+| `start_time` | string (HH:MM) | yes | Start, clinic-local wall-clock time (HH:MM). |
+| `end_time` | string (HH:MM) | yes | End, clinic-local wall-clock time (HH:MM). |
 
-**Notes:** Do not publish `appointment.cancelled` as well. The cause-specific event carries the same identifiers.
+**Notes:** Do not publish `appointment.cancelled` as well.
 
 ### `appointment.cancelled_doctor_absent`
 
-- **Description:** An appointment has been cancelled because the doctor recorded an absence (status `CANCELLED_DOCTOR_ABSENT`).
-- **Publisher:** appointment-service, as a consequence of consuming `doctor.absence_recorded`.
-- **Consumers:** notification-service (patient notice), queue-resource-service (remove the entry).
-- **Business trigger:** appointment-service finds a confirmed appointment inside the absence date range and cancels it.
+- **Description:** Published by appointment-service for each appointment it cancels after consuming doctor.absence_recorded. Reuse the correlation_id of that absence event. Not published together with appointment.cancelled.
+- **`event_type`:** `AppointmentCancelledDoctorAbsent`. **Publisher:** appointment-service. **`aggregate_id`:** identifier of the appointment.
+- **Consumers:** notification-service (tell the patient the doctor is absent); queue-resource-service (remove the entry).
+- **Business trigger:** appointment-service consumes `doctor.absence_recorded` and cancels each appointment in the range.
 - **Schema:** [`schemas/appointment/appointment-cancelled-doctor-absent.schema.json`](schemas/appointment/appointment-cancelled-doctor-absent.schema.json)
-- **Status:** Topology ready through the `appointment.*` binding; implementation pending.
+- **Status:** Topology ready. queue-resource-service consumer implemented; publisher pending.
 
 | Field | Type | Required | Description |
 |---|---|---|---|
-| `appointmentId` | string | yes | Appointment identifier. |
-| `patientId` | string | yes | Patient identifier. |
-| `doctorId` | string | yes | Absent doctor identifier. |
-| `start` | date-time (RFC 3339) | yes | Scheduled start. |
-| `end` | date-time (RFC 3339) | yes | Scheduled end. |
-| `absenceId` | string | yes | Absence that caused the cancellation. |
+| `patient_id` | string (uuid) | yes | Patient. The event carries no name, email or phone number. |
+| `doctor_id` | string (uuid) | yes | Doctor. |
+| `facility_id` | string (uuid) | yes | Facility where the appointment takes place. |
+| `resource_id` | string or null (uuid) | no | Room, equipment or lab the appointment also uses, if any. queue-resource-service adds the patient to that resource's queue (FR20). |
+| `appointment_date` | string (date) | yes | Appointment day, clinic-local (Europe/Paris). |
+| `start_time` | string (HH:MM) | yes | Start, clinic-local wall-clock time (HH:MM). |
+| `end_time` | string (HH:MM) | yes | End, clinic-local wall-clock time (HH:MM). |
+| `absence_id` | string (uuid) | yes | Absence that caused the cancellation. |
 
-**Notes:** The publisher should reuse the correlation ID of the triggering `doctor.absence_recorded` event so the absence, the cancellations and the notifications are traceable as one operation. Do not publish `appointment.cancelled` as well.
+**Notes:** Reuse the `correlation_id` of the triggering absence event, so the absence, the cancellations and the notifications trace as one operation. Do not publish `appointment.cancelled` as well.
+
+### `appointment.no_show`
+
+- **Description:** Published by appointment-service when staff mark that the patient did not come. queue-resource-service removes the entry.
+- **`event_type`:** `AppointmentNoShow`. **Publisher:** appointment-service. **`aggregate_id`:** identifier of the appointment.
+- **Consumers:** queue-resource-service (remove the entry).
+- **Business trigger:** Staff mark that the patient did not come.
+- **Schema:** [`schemas/appointment/appointment-no-show.schema.json`](schemas/appointment/appointment-no-show.schema.json)
+- **Status:** Topology ready. queue-resource-service consumer implemented; publisher pending.
+
+| Field | Type | Required | Description |
+|---|---|---|---|
+| `patient_id` | string (uuid) | yes | Patient. The event carries no name, email or phone number. |
+| `doctor_id` | string (uuid) | yes | Doctor. |
+| `facility_id` | string (uuid) | yes | Facility where the appointment takes place. |
+| `resource_id` | string or null (uuid) | no | Room, equipment or lab the appointment also uses, if any. queue-resource-service adds the patient to that resource's queue (FR20). |
+| `appointment_date` | string (date) | yes | Appointment day, clinic-local (Europe/Paris). |
+| `start_time` | string (HH:MM) | yes | Start, clinic-local wall-clock time (HH:MM). |
+| `end_time` | string (HH:MM) | yes | End, clinic-local wall-clock time (HH:MM). |
+
+**Notes:** notification-service receives it through `appointment.*` and ignores it. Confirm the status name with appointment-service (see Open questions).
+
+### `appointment.expired`
+
+- **Description:** Published by appointment-service when an appointment expires without being honoured (status EXPIRED). queue-resource-service removes the entry.
+- **`event_type`:** `AppointmentExpired`. **Publisher:** appointment-service. **`aggregate_id`:** identifier of the appointment.
+- **Consumers:** queue-resource-service (remove the entry).
+- **Business trigger:** The appointment reaches status `EXPIRED`.
+- **Schema:** [`schemas/appointment/appointment-expired.schema.json`](schemas/appointment/appointment-expired.schema.json)
+- **Status:** Topology ready. queue-resource-service consumer implemented; publisher pending.
+
+| Field | Type | Required | Description |
+|---|---|---|---|
+| `patient_id` | string (uuid) | yes | Patient. The event carries no name, email or phone number. |
+| `doctor_id` | string (uuid) | yes | Doctor. |
+| `facility_id` | string (uuid) | yes | Facility where the appointment takes place. |
+| `resource_id` | string or null (uuid) | no | Room, equipment or lab the appointment also uses, if any. queue-resource-service adds the patient to that resource's queue (FR20). |
+| `appointment_date` | string (date) | yes | Appointment day, clinic-local (Europe/Paris). |
+| `start_time` | string (HH:MM) | yes | Start, clinic-local wall-clock time (HH:MM). |
+| `end_time` | string (HH:MM) | yes | End, clinic-local wall-clock time (HH:MM). |
+
+**Notes:** `EXPIRED` exists in appointment-service's code (`AppointmentStatus`). notification-service receives it through `appointment.*` and ignores it.
 
 ### `doctor.absence_recorded`
 
-- **Description:** A doctor has recorded an absence for an inclusive date range.
-- **Publisher:** doctor-availability-service.
-- **Consumers:** appointment-service (cancel affected appointments), notification-service (inform affected patients).
-- **Business trigger:** successful absence-creation transaction.
+- **Description:** Published by doctor-availability-service after a doctor's absence is recorded. appointment-service cancels the appointments in the range (and publishes appointment.cancelled_doctor_absent for each); notification-service informs the patients.
+- **`event_type`:** `DoctorAbsenceRecorded`. **Publisher:** doctor-availability-service. **`aggregate_id`:** identifier of the absence.
+- **Consumers:** appointment-service (cancel the appointments in the range); notification-service (inform the affected patients).
+- **Business trigger:** A doctor's absence is recorded.
 - **Schema:** [`schemas/doctor/doctor-absence-recorded.schema.json`](schemas/doctor/doctor-absence-recorded.schema.json)
-- **Status:** Topology ready (two queues and two bindings); implementation pending.
+- **Status:** Topology ready; publisher and consumers pending.
 
 | Field | Type | Required | Description |
 |---|---|---|---|
-| `absenceId` | string | yes | Absence identifier. |
-| `doctorId` | string | yes | Doctor identifier. |
-| `fromDate` | date | yes | First day, inclusive, clinic-local. |
-| `toDate` | date | yes | Last day, inclusive, clinic-local. |
-| `reason` | string | yes | Reason (max 100 characters in the current UI). Avoid sensitive medical detail. |
+| `absence_id` | string (uuid) | yes | Absence. |
+| `doctor_id` | string (uuid) | yes | Doctor. |
+| `from_date` | string (date) | yes | First day, inclusive, clinic-local. |
+| `to_date` | string (date) | yes | Last day, inclusive, clinic-local. |
+| `reason` | string | yes | Reason shown to staff. No medical detail. |
 
-**Notes:** The frontend's stale comment says `doctor.absence.recorded`; the implemented routing key is `doctor.absence_recorded`. Dates, not timestamps, match the absence model (`from`/`to`). appointment-service must query its own database for appointments in the range; the event does not carry the affected appointment list.
+**Notes:** Dates, not timestamps, as in the absence model. appointment-service finds the affected appointments in its own database; the event does not list them.
 
 ### `doctor.rated`
 
-- **Description:** A patient has submitted a rating for a completed appointment.
-- **Publisher:** feedback-service.
-- **Consumers:** doctor-availability-service (update average rating and rating count).
-- **Business trigger:** successful rating transaction, after feedback-service has verified that the appointment is completed and not already rated.
+- **Description:** Published by feedback-service after a patient rates a completed appointment. doctor-availability-service updates the doctor's average rating and count.
+- **`event_type`:** `DoctorRated`. **Publisher:** feedback-service. **`aggregate_id`:** identifier of the rating.
+- **Consumers:** doctor-availability-service (update the average rating and rating count).
+- **Business trigger:** A patient rates a completed appointment (feedback-service has checked it is completed and not already rated).
 - **Schema:** [`schemas/doctor/doctor-rated.schema.json`](schemas/doctor/doctor-rated.schema.json)
-- **Status:** Topology ready (one queue and binding); implementation pending.
+- **Status:** Topology ready; publisher and consumers pending.
 
 | Field | Type | Required | Description |
 |---|---|---|---|
-| `feedbackId` | string | yes | Rating identifier. |
-| `doctorId` | string | yes | Rated doctor. |
-| `appointmentId` | string | yes | Completed appointment; enforces one rating per appointment. |
-| `score` | integer 1–5 | yes | Rating score. The patient API calls this `stars`. |
+| `rating_id` | string (uuid) | yes | Rating. |
+| `doctor_id` | string (uuid) | yes | Doctor. |
+| `appointment_id` | string (uuid) | yes | Rated appointment (one rating per appointment). |
+| `score` | integer 1–5 | yes | 1 to 5 stars. The comment stays in feedback-service. |
 
-**Notes:** The free-text comment stays in feedback-service; doctor-availability-service does not need it and it may contain sensitive content. The event carries no patient identifier.
+**Notes:** The comment stays in feedback-service. The patient API calls the score `stars`.
+
+### `report.created`
+
+- **Description:** Published by medical-records-service after a doctor saves the report of a consultation. notification-service tells the patient a report is available. The report content never leaves medical-records-service.
+- **`event_type`:** `ReportCreated`. **Publisher:** medical-records-service. **`aggregate_id`:** identifier of the medical report.
+- **Consumers:** notification-service (tell the patient a report is available).
+- **Business trigger:** A doctor saves the report of a consultation.
+- **Schema:** [`schemas/report/report-created.schema.json`](schemas/report/report-created.schema.json)
+- **Status:** Topology ready; publisher and consumers pending.
+
+| Field | Type | Required | Description |
+|---|---|---|---|
+| `report_id` | string (uuid) | yes | Medical report. |
+| `appointment_id` | string (uuid) | yes | Consultation the report belongs to. |
+| `patient_id` | string (uuid) | yes | Patient to notify. |
+| `doctor_id` | string (uuid) | yes | Author. |
+
+**Notes:** Report section 6.5. The report content (diagnosis, prescription) never leaves medical-records-service.
 
 ### `user.registered`
 
-- **Description:** A user account has been created.
-- **Publisher:** user-auth-service.
-- **Consumers:** None currently.
-- **Business trigger:** successful patient sign-up, doctor registration or staff-account creation.
+- **Description:** Published by user-auth-service after an account is created. Proposed: no consumer, queue or binding yet.
+- **`event_type`:** `UserRegistered`. **Publisher:** user-auth-service. **`aggregate_id`:** identifier of the user account.
+- **Consumers:** none.
+- **Business trigger:** An account is created.
 - **Schema:** [`schemas/user/user-registered.schema.json`](schemas/user/user-registered.schema.json)
 - **Status:** Proposed, no topology.
 
 | Field | Type | Required | Description |
 |---|---|---|---|
-| `userId` | string | yes | New account identifier. |
-| `role` | enum | yes | `PATIENT`, `DOCTOR`, `STAFF`, `ADMIN` or `SUPER_ADMIN`. |
+| `user_id` | string (uuid) | yes | New account. |
+| `role` | `PATIENT` / `DOCTOR` / `STAFF` / `ADMIN` / `SUPER_ADMIN` | yes | Keycloak realm role of the account. |
 
-**Notes:** The user-auth README says "user events (to be defined)". This is the only concrete event justified by its operations. No service has a documented need for it; do not create a queue or binding until that need is agreed. Contact data (email/phone) is deliberately excluded from the event.
+**Notes:** No consumer is defined, so no queue or binding exists. Contact data is deliberately excluded.
 
 ## Candidate events not approved
 
-These are recorded so they are not silently invented later.
+Recorded so they are not silently invented later.
 
 | Candidate | Evidence | Why it is not in the catalog |
 |---|---|---|
-| `appointment.no_show` | Frontend `markNoShow()` and `NO_SHOW` status; `POST /appointments/{id}/no-show` TODO | appointment-service README's status list does not include `NO_SHOW`. Confirm the service contract and whether a no-show is distinct from `AUTO_CANCELLED_LATE` before publishing. If approved, it would likely have the same payload as `appointment.cancelled` and the same subscribers. |
-| `doctor.working_hours_changed` | Doctor schedule editor | No documented consumer. Slot availability is read synchronously by the booking flow. |
-| `doctor.price_changed` | Doctor price form | No documented consumer. Price is read synchronously during search/booking. |
-| `medical_report.created` | Medical report form | medical-records-service README says it publishes nothing; no consumer is documented. |
-| `queue.entry_called` / `queue.entry_status_changed` | Queue manager UI | queue-resource-service README says it publishes nothing; live views use WebSocket. |
+| `doctor.working_hours_changed` | Doctor schedule editor | No documented consumer. Slots are read synchronously by the booking flow. |
+| `doctor.price_changed` | Doctor price form | No documented consumer. The price is read synchronously during search and booking. |
+| `queue.entry_called` / `queue.entry_status_changed` | Queue manager UI | queue-resource-service publishes nothing; live views use WebSocket. |
 | `user.role_changed` | Admin user management | No documented consumer. |
 | `notification.sent` / `notification.failed` | Notification status model | Operational state, not a cross-service business fact. |
 
 ## Events explicitly not created
 
-- **A second appointment event for the same fact.** Each appointment state change has exactly one event. In particular, a doctor-absence cancellation emits only `appointment.cancelled_doctor_absent`, and a late auto-cancel emits only `appointment.auto_cancelled_late`.
-- **Database-level events.** Row inserts/updates that are not meaningful business facts are not published.
-- **Commands.** Events describe what happened. A service must not publish `appointment.cancel` to ask another service to cancel; the owning service performs the operation and publishes the resulting fact.
+- **A second event for the same fact.** Each appointment change has exactly one event. A doctor-absence cancellation emits only `appointment.cancelled_doctor_absent`; a late auto-cancel only `appointment.auto_cancelled_late`.
+- **Database-level events.** Row inserts and updates that are not business facts are not published.
+- **Commands.** Events describe what happened. A service never publishes `appointment.cancel` to ask another service to act.
 - **PII-rich events.** Names, emails, phone numbers, free-text medical data and full database entities are excluded. Consumers use identifiers and their own data or synchronous APIs.
+
+## Open questions
+
+1. **Appointment status names.** These events follow appointment-service's README (`CONFIRMED`, `CHECKED_IN`, `COMPLETED`, `CANCELLED`, `AUTO_CANCELLED_LATE`, `CANCELLED_DOCTOR_ABSENT`) and report section 6.5. Its current code (`AppointmentStatus`, branch `feature/appointment-service`) has `REQUESTED`, `RESERVED`, `REJECTED`, `CANCELLED`, `COMPLETED` and `EXPIRED`: no check-in status, no no-show and no cause-specific cancellations. appointment-service and these contracts must be aligned before it publishes.
+2. **Notification contact data.** Events carry identifiers only. notification-service gets contact details from user-auth-service or keeps its own contact projection.

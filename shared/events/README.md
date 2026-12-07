@@ -20,43 +20,62 @@ shared/events/
     │   ├── appointment-checked-in.schema.json
     │   ├── appointment-completed.schema.json
     │   ├── appointment-auto-cancelled-late.schema.json
-    │   └── appointment-cancelled-doctor-absent.schema.json
+    │   ├── appointment-cancelled-doctor-absent.schema.json
+    │   ├── appointment-no-show.schema.json
+    │   └── appointment-expired.schema.json
     ├── doctor/
     │   ├── doctor-absence-recorded.schema.json
     │   └── doctor-rated.schema.json
+    ├── report/
+    │   └── report-created.schema.json
     └── user/
         └── user-registered.schema.json
 ```
 
-There are intentionally no `availability/`, `feedback/`, `medical-record/` or `queue/` schema directories: those services publish no events in the current design. `doctor.rated` is filed under `doctor/` because that is its event domain, even though feedback-service publishes it.
+Schemas are filed by event domain (the first word of the routing key), not by publisher: `doctor.rated`
+is under `doctor/` although feedback-service publishes it, and `report.created` is published by
+medical-records-service. availability, feedback and queue publish no other events.
 
 ## Contract rules
 
-- Every event uses the common envelope in `schemas/common/event-envelope.schema.json`.
-- The event type is the routing key and follows `<domain>.<action>`.
-- The payload is `data` and contains only what subscribers need. Do not copy database entities into events.
+- Every event uses the common envelope of report section 6.5, in `schemas/common/event-envelope.schema.json`:
+  `event_id`, `event_type`, `event_version`, `aggregate_id`, `aggregate_version`, `occurred_at`,
+  `correlation_id`, `producer`, `payload`. All field names are snake_case.
+- The routing key is `<domain>.<action>` (`appointment.booked`) and is given in each schema's
+  `x-routing-key`. `event_type` is the same name in PascalCase (`AppointmentBooked`).
+- `aggregate_version` is the version of the entity after the change (1 when created, +1 per change).
+  It is what lets consumers ignore an event that arrives after a newer one.
+- The `payload` contains only what subscribers need. Do not copy database entities into events.
 - No PII (names, emails, phone numbers, free-text medical data) in envelopes or payloads.
-- Identifiers are opaque strings. Only `eventId` is required to be a UUID.
-- Timestamps use RFC 3339 with an offset. Absence dates use `date` and are clinic-local.
-- A breaking change increments `eventVersion`; compatible additions keep the current version and are optional fields.
+- Identifiers are UUIDs.
+- `occurred_at` is an RFC 3339 instant with an offset. Appointment days and times are clinic-local
+  wall-clock values (`appointment_date` + `start_time`/`end_time`, Europe/Paris), as in the report;
+  absence dates are clinic-local dates.
+- A breaking change increments `event_version`; compatible additions keep the current version and are optional fields.
 - Events describe facts that already happened. They are not commands.
 
 ## For publishers
 
 1. Perform the business change in your own database.
 2. Write the event to a transactional outbox in the same transaction (recommended; see `docs/messaging/reliability.md`).
-3. A relay publishes the envelope to `clinilink.events` with the event type as routing key, `content_type=application/json`, `delivery_mode=2`, `message_id=eventId`, and `correlation_id`.
+3. A relay publishes the envelope to `clinilink.events` with the schema's `x-routing-key` as routing key, `content_type=application/json`, `delivery_mode=2`, `message_id=event_id`, `correlation_id=correlation_id` and `type=event_type`.
 4. Use publisher confirms and wait for the broker acknowledgement before marking the outbox row as sent.
-5. Validate the payload against the event schema before publishing.
+5. Set `aggregate_version` from the entity's version column in the same transaction.
+6. Validate the payload against the event schema before publishing.
 
 ## For consumers
 
 1. Consume only from your service's queue.
-2. Validate the envelope and `eventType` before processing.
-3. Deduplicate by `eventId` (unique constraint or inbox table) before applying side effects.
-4. Acknowledge manually only after the local transaction commits.
-5. On a transient failure, nack with requeue so the delivery limit can apply; on a permanent failure, route to the DLQ according to the error policy in `docs/messaging/conventions.md`.
-6. Tolerate unknown optional fields and unknown event versions; do not crash the consumer on a new version.
+2. Validate the envelope and `event_type` before processing.
+3. Deduplicate by `event_id` (unique constraint or inbox table) before applying side effects.
+4. Store the last applied `aggregate_version` per `aggregate_id` and ignore an event whose version is
+   not higher: it is a late or replayed copy of an older change.
+5. Acknowledge manually only after the local transaction commits.
+6. On a transient failure, nack with requeue so the delivery limit can apply; on a permanent failure, route to the DLQ according to the error policy in `docs/messaging/conventions.md`.
+7. Tolerate unknown optional fields and unknown event versions; do not crash the consumer on a new version.
+
+queue-resource-service already implements steps 2–7 (`queue-resource-service/app/consumer.py`, on its
+branch and in `develop`); use it as the reference consumer.
 
 ## Validation
 
@@ -79,6 +98,8 @@ The script checks:
 - All JSON files parse.
 - Every schema is a valid Draft 2020-12 schema.
 - Every schema's `examples` validate against that schema.
+- Every event schema has an `x-routing-key`, and its `event_type` is that key in PascalCase.
+- Payload fields are snake_case, documented, and unknown fields are forbidden.
 - Every queue/exchange referenced by a binding exists.
 - Every dead-lettered queue has a matching DLX binding and `.dlq` queue.
 - No duplicate bindings.

@@ -4,17 +4,16 @@ The topology is declared in [`../../infra/rabbitmq/definitions.json`](../../infr
 
 ## 1. Review outcome
 
-The existing definitions were reviewed against the approved event catalog. **No topology change was required.** The five existing queues and their bindings already cover every approved subscription:
+The definitions were reviewed against the event catalog and report section 6.5. The five original queues covered most subscriptions; **three queues were added** for subscriptions the report specifies:
 
 - appointment-service consumes `doctor.absence_recorded`;
-- notification-service consumes `appointment.*` and `doctor.absence_recorded`;
-- queue-resource-service consumes `appointment.*`;
-- doctor-availability-service consumes `doctor.rated`;
+- notification-service consumes `appointment.*`, `doctor.absence_recorded` and `report.created` (**added**: `notification-service.report-events`);
+- queue-resource-service consumes `appointment.*` (consumer implemented);
+- doctor-availability-service consumes `doctor.rated` and `appointment.completed` (**added**: `doctor-availability-service.appointment-completed`);
+- medical-records-service consumes `appointment.completed` (**added**: `medical-records-service.appointment-completed`);
 - every queue has a matching `.dlq` and a dead-letter binding.
 
-`user.registered` is proposed and has no consumer, so it deliberately has no queue or binding.
-
-This is a valid "no change" result: adding queues that no service consumes would create idle infrastructure and imply a subscription that does not exist.
+`user.registered` is proposed and has no consumer, so it deliberately has no queue or binding: a queue nobody consumes is idle infrastructure that implies a subscription that does not exist.
 
 ## 2. Virtual host and users
 
@@ -23,13 +22,13 @@ This is a valid "no change" result: adding queues that no service consumes would
 | Virtual host | `clinilink` | All exchanges, queues and bindings live here. |
 | User | `clinilink` | `administrator` tag, password hash in definitions, password in compose. **Development only.** |
 
-See [`security.md`](security.md) for the least-privilege recommendation. No per-service users were added in this phase because the services do not exist yet and the task requires checking operational requirements before introducing a complicated permission model.
+See [`security.md`](security.md) for the least-privilege recommendation. No per-service users were added in this phase because most services have no messaging code yet and the task requires checking operational requirements before introducing a complicated permission model.
 
 ## 3. Exchanges
 
 | Exchange | Type | Durable | Auto-delete | Internal | Purpose |
 |---|---|---|---|---|---|
-| `clinilink.events` | topic | yes | no | no | All domain events. Publishers use the event type as routing key. |
+| `clinilink.events` | topic | yes | no | no | All domain events. The routing key is the event name (`appointment.booked`). |
 | `clinilink.dlx` | direct | yes | no | no | Dead-letter routing. Routing key is the original queue name. |
 
 The topic exchange is the correct choice because subscribers bind patterns such as `appointment.*`. The direct DLX is correct because each failed queue maps to exactly one DLQ by queue name; no pattern matching is needed.
@@ -45,6 +44,9 @@ All application queues are quorum queues, durable, non-auto-delete, with a deliv
 | `notification-service.doctor-absence` | notification-service | quorum | 3 | `clinilink.dlx` | `notification-service.doctor-absence` |
 | `queue-resource-service.appointment-events` | queue-resource-service | quorum | 3 | `clinilink.dlx` | `queue-resource-service.appointment-events` |
 | `doctor-availability-service.doctor-rated` | doctor-availability-service | quorum | 3 | `clinilink.dlx` | `doctor-availability-service.doctor-rated` |
+| `medical-records-service.appointment-completed` | medical-records-service | quorum | 3 | `clinilink.dlx` | `medical-records-service.appointment-completed` |
+| `doctor-availability-service.appointment-completed` | doctor-availability-service | quorum | 3 | `clinilink.dlx` | `doctor-availability-service.appointment-completed` |
+| `notification-service.report-events` | notification-service | quorum | 3 | `clinilink.dlx` | `notification-service.report-events` |
 
 ### Dead-letter queues
 
@@ -55,6 +57,9 @@ All application queues are quorum queues, durable, non-auto-delete, with a deliv
 | `notification-service.doctor-absence.dlq` | `notification-service.doctor-absence` | none | Inspect/replay failed absence notifications. |
 | `queue-resource-service.appointment-events.dlq` | `queue-resource-service.appointment-events` | none | Inspect/replay failed queue projections. |
 | `doctor-availability-service.doctor-rated.dlq` | `doctor-availability-service.doctor-rated` | none | Inspect/replay failed rating updates. |
+| `medical-records-service.appointment-completed.dlq` | `medical-records-service.appointment-completed` | none | Inspect/replay failed report-eligibility updates. |
+| `doctor-availability-service.appointment-completed.dlq` | `doctor-availability-service.appointment-completed` | none | Inspect/replay failed completed-visit updates. |
+| `notification-service.report-events.dlq` | `notification-service.report-events` | none | Inspect/replay failed report notifications. |
 
 DLQs are quorum queues with no dead-letter route of their own. They are terminal: a message stays there until an operator inspects or replays it. They have no consumer by design.
 
@@ -69,6 +74,9 @@ DLQs are quorum queues with no dead-letter route of their own. They are terminal
 | `clinilink.events` | `doctor.absence_recorded` | `notification-service.doctor-absence` | queue |
 | `clinilink.events` | `appointment.*` | `queue-resource-service.appointment-events` | queue |
 | `clinilink.events` | `doctor.rated` | `doctor-availability-service.doctor-rated` | queue |
+| `clinilink.events` | `appointment.completed` | `medical-records-service.appointment-completed` | queue |
+| `clinilink.events` | `appointment.completed` | `doctor-availability-service.appointment-completed` | queue |
+| `clinilink.events` | `report.created` | `notification-service.report-events` | queue |
 
 ### Dead-letter bindings
 
@@ -79,6 +87,9 @@ DLQs are quorum queues with no dead-letter route of their own. They are terminal
 | `clinilink.dlx` | `notification-service.doctor-absence` | `notification-service.doctor-absence.dlq` | queue |
 | `clinilink.dlx` | `queue-resource-service.appointment-events` | `queue-resource-service.appointment-events.dlq` | queue |
 | `clinilink.dlx` | `doctor-availability-service.doctor-rated` | `doctor-availability-service.doctor-rated.dlq` | queue |
+| `clinilink.dlx` | `medical-records-service.appointment-completed` | `medical-records-service.appointment-completed.dlq` | queue |
+| `clinilink.dlx` | `doctor-availability-service.appointment-completed` | `doctor-availability-service.appointment-completed.dlq` | queue |
+| `clinilink.dlx` | `notification-service.report-events` | `notification-service.report-events.dlq` | queue |
 
 ## 6. Routing key matrix
 
@@ -88,14 +99,17 @@ DLQs are quorum queues with no dead-letter route of their own. They are terminal
 | `appointment.rescheduled` | `notification-service.appointment-events`, `queue-resource-service.appointment-events` |
 | `appointment.cancelled` | `notification-service.appointment-events`, `queue-resource-service.appointment-events` |
 | `appointment.checked_in` | `notification-service.appointment-events`, `queue-resource-service.appointment-events` |
-| `appointment.completed` | `notification-service.appointment-events`, `queue-resource-service.appointment-events` |
+| `appointment.completed` | `notification-service.appointment-events`, `queue-resource-service.appointment-events`, `medical-records-service.appointment-completed`, `doctor-availability-service.appointment-completed` |
 | `appointment.auto_cancelled_late` | `notification-service.appointment-events`, `queue-resource-service.appointment-events` |
 | `appointment.cancelled_doctor_absent` | `notification-service.appointment-events`, `queue-resource-service.appointment-events` |
+| `appointment.no_show` | `notification-service.appointment-events`, `queue-resource-service.appointment-events` |
+| `appointment.expired` | `notification-service.appointment-events`, `queue-resource-service.appointment-events` |
 | `doctor.absence_recorded` | `appointment-service.doctor-absence`, `notification-service.doctor-absence` |
 | `doctor.rated` | `doctor-availability-service.doctor-rated` |
+| `report.created` | `notification-service.report-events` |
 | `user.registered` | none (proposed, no binding) |
 
-`appointment.*` matches exactly one word after `appointment.`. All seven appointment events have that shape. A future event such as `appointment.foo.bar` would **not** match and would need an additional binding, which is a deliberate constraint.
+`appointment.*` matches exactly one word after `appointment.`. All nine appointment events have that shape. A future event such as `appointment.foo.bar` would **not** match and would need an additional binding, which is a deliberate constraint.
 
 ## 7. Naming conventions used by the topology
 
@@ -109,7 +123,7 @@ DLQs are quorum queues with no dead-letter route of their own. They are terminal
 
 ## 8. Why the wildcard binding is acceptable
 
-`notification-service.appointment-events` and `queue-resource-service.appointment-events` bind `appointment.*` instead of seven separate keys. This is intentional:
+`notification-service.appointment-events` and `queue-resource-service.appointment-events` bind `appointment.*` instead of nine separate keys. This is intentional:
 
 - every appointment event has the same `appointment.<action>` shape;
 - both consumers need most of the family;
@@ -126,7 +140,7 @@ All queues use `x-queue-type: quorum`. Quorum queues are replicated via Raft and
 - `x-delivery-limit` is supported (a quorum-queue feature);
 - a production deployment should run at least three RabbitMQ nodes, or the team must explicitly accept single-node risk.
 
-Quorum queues also have operational costs: more disk, more CPU, and a Raft leader per queue. For the current five low-volume queues this is acceptable. If the deployment stays single-node permanently, classic durable queues would use fewer resources, but that would be a deliberate change and is not recommended while the platform is expected to grow.
+Quorum queues also have operational costs: more disk, more CPU, and a Raft leader per queue. For the current eight low-volume queues this is acceptable. If the deployment stays single-node permanently, classic durable queues would use fewer resources, but that would be a deliberate change and is not recommended while the platform is expected to grow.
 
 ## 10. Applying topology changes
 

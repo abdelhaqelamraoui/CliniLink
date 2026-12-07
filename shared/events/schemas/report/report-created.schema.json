@@ -1,0 +1,78 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://clinilink.local/schemas/report/report-created.schema.json",
+  "title": "report.created",
+  "description": "Published by medical-records-service after a doctor saves the report of a consultation. notification-service tells the patient a report is available. The report content never leaves medical-records-service.",
+  "x-routing-key": "report.created",
+  "allOf": [
+    {
+      "$ref": "../common/event-envelope.schema.json"
+    },
+    {
+      "properties": {
+        "event_type": {
+          "const": "ReportCreated"
+        },
+        "event_version": {
+          "const": 1
+        },
+        "producer": {
+          "const": "medical-records-service"
+        },
+        "aggregate_id": {
+          "description": "Identifier of the medical report."
+        },
+        "payload": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "report_id",
+            "appointment_id",
+            "patient_id",
+            "doctor_id"
+          ],
+          "properties": {
+            "report_id": {
+              "type": "string",
+              "format": "uuid",
+              "description": "Medical report."
+            },
+            "appointment_id": {
+              "type": "string",
+              "format": "uuid",
+              "description": "Consultation the report belongs to."
+            },
+            "patient_id": {
+              "type": "string",
+              "format": "uuid",
+              "description": "Patient to notify."
+            },
+            "doctor_id": {
+              "type": "string",
+              "format": "uuid",
+              "description": "Author."
+            }
+          }
+        }
+      }
+    }
+  ],
+  "examples": [
+    {
+      "event_id": "d9562a45-1843-52a4-b6dc-705c6849c8da",
+      "event_type": "ReportCreated",
+      "event_version": 1,
+      "aggregate_id": "4e900001-2b3c-4d5e-8f6a-7b8c9d0e1f2a",
+      "aggregate_version": 1,
+      "occurred_at": "2026-12-10T10:50:00Z",
+      "correlation_id": "6c1f2e8a-9b0d-4e7a-a3f1-2d5c8b9e0f14",
+      "producer": "medical-records-service",
+      "payload": {
+        "report_id": "4e900001-2b3c-4d5e-8f6a-7b8c9d0e1f2a",
+        "appointment_id": "a1b2c3d4-e5f6-4890-a234-56789abcdef0",
+        "patient_id": "5e8d7c6b-4a39-4f2e-9d1c-0b7a6e5f4d3c",
+        "doctor_id": "d7b1a234-5c6d-4e7f-8a9b-0c1d2e3f4a5b"
+      }
+    }
+  ]
+}

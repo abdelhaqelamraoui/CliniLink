@@ -21,4 +21,4 @@ Architecture and contracts for asynchronous communication between Clinilink serv
 
 ## Scope
 
-This phase defines the event architecture, contracts and topology. It does not implement publishers or consumers, change database models, change service APIs or modify frontend behavior. The backend services currently contain only README documentation; see the [current architecture analysis](current-architecture-analysis.md) for evidence and open questions.
+This defines the event architecture, contracts and topology; services implement them. The envelope is the one of report section 6.5. queue-resource-service already consumes appointment events with this contract; appointment-service (in progress) and the other services do not publish or consume yet. See the [current architecture analysis](current-architecture-analysis.md) for the evidence and open questions.

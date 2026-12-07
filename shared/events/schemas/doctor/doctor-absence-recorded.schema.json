@@ -2,58 +2,62 @@
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "https://clinilink.local/schemas/doctor/doctor-absence-recorded.schema.json",
   "title": "doctor.absence_recorded",
-  "description": "Published by doctor-availability-service after an absence is recorded for a doctor. appointment-service cancels the affected appointments and notification-service informs the affected patients. Dates are inclusive and interpreted in the clinic time zone.",
+  "description": "Published by doctor-availability-service after a doctor's absence is recorded. appointment-service cancels the appointments in the range (and publishes appointment.cancelled_doctor_absent for each); notification-service informs the patients.",
+  "x-routing-key": "doctor.absence_recorded",
   "allOf": [
     {
       "$ref": "../common/event-envelope.schema.json"
     },
     {
       "properties": {
-        "eventType": {
-          "const": "doctor.absence_recorded"
+        "event_type": {
+          "const": "DoctorAbsenceRecorded"
         },
-        "eventVersion": {
+        "event_version": {
           "const": 1
         },
-        "source": {
+        "producer": {
           "const": "doctor-availability-service"
         },
-        "data": {
+        "aggregate_id": {
+          "description": "Identifier of the absence."
+        },
+        "payload": {
           "type": "object",
           "additionalProperties": false,
           "required": [
-            "absenceId",
-            "doctorId",
-            "fromDate",
-            "toDate",
+            "absence_id",
+            "doctor_id",
+            "from_date",
+            "to_date",
             "reason"
           ],
           "properties": {
-            "absenceId": {
+            "absence_id": {
               "type": "string",
-              "minLength": 1,
-              "description": "Identifier of the absence in the doctor-availability-service database."
+              "format": "uuid",
+              "description": "Absence."
             },
-            "doctorId": {
+            "doctor_id": {
               "type": "string",
-              "minLength": 1,
-              "description": "Identifier of the absent doctor."
+              "format": "uuid",
+              "description": "Doctor."
             },
-            "fromDate": {
+            "from_date": {
               "type": "string",
               "format": "date",
-              "description": "First day of the absence (inclusive), clinic-local date (Europe/Paris in the current deployment)."
+              "description": "First day, inclusive, clinic-local."
             },
-            "toDate": {
+            "to_date": {
               "type": "string",
               "format": "date",
-              "description": "Last day of the absence (inclusive), clinic-local date."
+              "description": "Last day, inclusive, clinic-local."
             },
             "reason": {
               "type": "string",
               "minLength": 1,
               "maxLength": 100,
-              "description": "Reason recorded by the doctor (for example 'Medical conference'). Avoid sensitive medical details."
+              "description": "Reason shown to staff. No medical detail."
             }
           }
         }
@@ -62,17 +66,19 @@
   ],
   "examples": [
     {
-      "eventId": "1a2b3c4d-5e6f-4a7b-8c9d-0e1f2a3b4c5d",
-      "eventType": "doctor.absence_recorded",
-      "eventVersion": 1,
-      "occurredAt": "2026-12-03T09:00:00Z",
-      "source": "doctor-availability-service",
-      "correlationId": "d38e9f0a-1b2c-4d3e-a5f6-7a8b9c0d1e23",
-      "data": {
-        "absenceId": "abs-1",
-        "doctorId": "d-0001",
-        "fromDate": "2026-12-10",
-        "toDate": "2026-12-14",
+      "event_id": "62a42c77-8221-513f-805b-5eef5108d3f2",
+      "event_type": "DoctorAbsenceRecorded",
+      "event_version": 1,
+      "aggregate_id": "ab5e0c1d-2e3f-4a5b-8c7d-9e0f1a2b3c4d",
+      "aggregate_version": 1,
+      "occurred_at": "2026-12-05T07:59:00Z",
+      "correlation_id": "6c1f2e8a-9b0d-4e7a-a3f1-2d5c8b9e0f14",
+      "producer": "doctor-availability-service",
+      "payload": {
+        "absence_id": "ab5e0c1d-2e3f-4a5b-8c7d-9e0f1a2b3c4d",
+        "doctor_id": "d7b1a234-5c6d-4e7f-8a9b-0c1d2e3f4a5b",
+        "from_date": "2026-12-10",
+        "to_date": "2026-12-14",
         "reason": "Medical conference"
       }
     }

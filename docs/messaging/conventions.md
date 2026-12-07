@@ -28,7 +28,7 @@ user.registered
 
 ## 2. Routing keys
 
-- The routing key is exactly the event type. No prefixes, suffixes or environment names.
+- The routing key is the event name in `<domain>.<action>` form (`appointment.booked`), given in each schema's `x-routing-key`. The envelope's `event_type` is the same name in PascalCase (`AppointmentBooked`). No prefixes, suffixes or environment names.
 - Publishers never put wildcards in a routing key.
 - Subscribers may bind wildcards (`appointment.*`), but the published key must be concrete.
 - The topic exchange `clinilink.events` uses `.` as the word separator and `*` for exactly one word. Event names are two words, so `appointment.*` covers them.
@@ -52,31 +52,35 @@ Rules:
 
 ## 4. Event envelope
 
-Every event uses the camelCase envelope from `shared/events/schemas/common/event-envelope.schema.json`:
+Every event uses the envelope of report section 6.5, defined in `shared/events/schemas/common/event-envelope.schema.json`:
 
 ```json
 {
-  "eventId": "3b1f0c2e-8a4d-4c1e-9c7b-2f6a1d5e8b90",
-  "eventType": "appointment.booked",
-  "eventVersion": 1,
-  "occurredAt": "2026-12-03T10:00:00Z",
-  "source": "appointment-service",
-  "correlationId": "6c1f2e8a-9b0d-4e7a-a3f1-2d5c8b9e0f14",
-  "data": {}
+  "event_id": "e3b0c442-98fc-4c14-9afb-f4c8996fb924",
+  "event_type": "AppointmentBooked",
+  "event_version": 1,
+  "aggregate_id": "a1b2c3d4-e5f6-4890-a234-56789abcdef0",
+  "aggregate_version": 1,
+  "occurred_at": "2026-12-03T09:00:00Z",
+  "correlation_id": "6c1f2e8a-9b0d-4e7a-a3f1-2d5c8b9e0f14",
+  "producer": "appointment-service",
+  "payload": {}
 }
 ```
 
 | Field | Type | Required | Convention |
 |---|---|---|---|
-| `eventId` | UUID string | yes | New UUID per event occurrence; equals AMQP `message_id`; idempotency key. |
-| `eventType` | string | yes | `<domain>.<action>`; equals routing key. |
-| `eventVersion` | integer ≥ 1 | yes | Contract version. |
-| `occurredAt` | RFC 3339 date-time | yes | When the fact happened, with offset (UTC recommended). |
-| `source` | string | yes | Publishing service, e.g. `appointment-service`. |
-| `correlationId` | string | yes | Trace ID; from `X-Correlation-ID` or generated for scheduled jobs. |
-| `data` | object | yes | Event-specific payload, defined by the individual schema. |
+| `event_id` | UUID | yes | New UUID per event occurrence; equals AMQP `message_id`; idempotency key. |
+| `event_type` | string | yes | The routing key in PascalCase: `appointment.booked` → `AppointmentBooked`. The routing key itself is the schema's `x-routing-key`. |
+| `event_version` | integer ≥ 1 | yes | Contract version. |
+| `aggregate_id` | UUID | yes | The entity the event is about: appointment, absence, rating, report or user. |
+| `aggregate_version` | integer ≥ 1 | yes | Version of that entity after the change: 1 when created, +1 per change (the entity's version column). Consumers use it to ignore late or out-of-order copies. |
+| `occurred_at` | RFC 3339 date-time | yes | When the fact happened, with offset (UTC recommended). |
+| `correlation_id` | string | yes | Trace ID; from `X-Correlation-ID` or generated for scheduled jobs. |
+| `producer` | string | yes | Publishing service, e.g. `appointment-service`. |
+| `payload` | object | yes | Event-specific fields, snake_case, defined by the individual schema. |
 
-No additional top-level fields. Do not add `aggregateId`, `aggregateVersion`, `producer` or `payload`; those were an earlier draft and are not part of the current contract. The event-specific identifiers live in `data`.
+No other top-level fields. Event-specific identifiers live in `payload`.
 
 ## 5. Payload rules
 
@@ -84,17 +88,17 @@ No additional top-level fields. Do not add `aggregateId`, `aggregateVersion`, `p
 - Do not copy a database entity wholesale.
 - Do not include PII: names, emails, phone numbers, addresses, free-text medical data.
 - Do not include secrets, tokens or passwords.
-- Use opaque string identifiers; only `eventId` is a UUID.
-- Use ISO 8601/RFC 3339 for timestamps with an offset. Use `date` (`YYYY-MM-DD`) for inclusive clinic-local dates (absences).
+- Field names are snake_case. Identifiers are UUIDs.
+- `occurred_at` is RFC 3339 with an offset. Appointment slots are clinic-local wall-clock values: `appointment_date` (`YYYY-MM-DD`) plus `start_time`/`end_time` (`HH:MM`), as in the report. Absences use inclusive clinic-local dates.
 - Use enums for closed sets (roles, statuses) and document the meaning of each value.
 - Optional fields must be safe for old consumers to ignore.
 - Do not include a field "just in case"; add it when a consumer needs it and version the change if it is breaking.
 
 ## 6. Schema versioning
 
-- `eventVersion` starts at `1`.
+- `event_version` starts at `1`.
 - **Compatible change** (new optional field, new enum value that consumers can ignore, clarification): keep the version. Update the schema and the catalog.
-- **Breaking change** (remove/rename a field, change a type, make an optional field required, change semantics): increment `eventVersion` and keep the old schema for the migration window.
+- **Breaking change** (remove/rename a field, change a type, make an optional field required, change semantics): increment `event_version` and keep the old schema for the migration window.
 - Name schema files without a version suffix for v1 (`appointment-booked.schema.json`); a future breaking version may use `appointment-booked-v2.schema.json`.
 - A publisher must not emit a version a consumer does not support unless a migration plan exists.
 - Consumers must tolerate unknown optional fields and log unknown versions rather than crash.
@@ -105,10 +109,10 @@ No additional top-level fields. Do not add `aggregateId`, `aggregateVersion`, `p
 |---|---|
 | `content_type` | `application/json` |
 | `delivery_mode` | `2` (persistent) |
-| `message_id` | `eventId` |
-| `correlation_id` | `correlationId` |
-| `type` | `eventType` |
-| `timestamp` | Optional; `occurredAt` is authoritative |
+| `message_id` | `event_id` |
+| `correlation_id` | `correlation_id` |
+| `type` | `event_type` |
+| `timestamp` | Optional; `occurred_at` is authoritative |
 
 Do not use AMQP headers for business data that belongs in the envelope. Headers may carry tracing metadata.
 
@@ -123,8 +127,8 @@ Do not use AMQP headers for business data that belongs in the envelope. Headers 
 
 ## 9. Idempotency
 
-- Publishers use the HTTP `Idempotency-Key` for client retries (booking, cancellation, report creation) and a unique `eventId` for the event.
-- Consumers deduplicate by `eventId` in an inbox table or by a natural business key.
+- Publishers use the HTTP `Idempotency-Key` for client retries (booking, cancellation, report creation) and a unique `event_id` for the event.
+- Consumers deduplicate by `event_id` in an inbox table or by a natural business key, and ignore an event whose `aggregate_version` is not higher than the last one applied for that `aggregate_id`.
 - A duplicate event must produce no duplicate side effect (no second email, no second queue entry, no double rating update).
 - Replays from the DLQ are subject to the same rules.
 
@@ -135,8 +139,8 @@ Do not use AMQP headers for business data that belongs in the envelope. Headers 
 | Database/broker transient failure | Keep the outbox row; retry with backoff. | Nack with `requeue=true`; delivery limit applies. |
 | Unroutable event (mandatory return) | Do not mark sent; alert. | — |
 | Schema invalid at publish time | Do not publish; fail the operation/alert. | Permanent error; log and DLQ. |
-| Unknown `eventType` | — | Log and DLQ (or ack if the subscription intentionally receives a family and ignores unknown members). |
-| Duplicate `eventId` | — | Ack immediately. |
+| Unknown `event_type` | — | Log and DLQ (or ack if the subscription intentionally receives a family and ignores unknown members). |
+| Duplicate `event_id` | — | Ack immediately. |
 | Business rule conflict | Reject the originating API request. | Retry if it may resolve; otherwise DLQ. |
 | Poison message after 3 attempts | — | It is in the DLQ; alert and inspect. |
 
@@ -144,9 +148,9 @@ Do not use `requeue=false` for transient errors; it skips the retry budget. Do n
 
 ## 11. Time and time zone
 
-- `occurredAt` is an absolute RFC 3339 instant with an offset; UTC is preferred.
+- `occurred_at` is an absolute RFC 3339 instant with an offset; UTC is preferred.
 - Appointment `start`/`end` are RFC 3339 instants with an offset. The appointment model uses Europe/Paris wall-clock values; the publisher attaches the offset.
-- Absence `fromDate`/`toDate` are inclusive clinic-local dates (`YYYY-MM-DD`), interpreted in Europe/Paris in the current deployment.
+- Absence `from_date`/`to_date` are inclusive clinic-local dates (`YYYY-MM-DD`), interpreted in Europe/Paris in the current deployment.
 - Do not send naive local timestamps without an offset in events.
 - Consumers format for display in the user's/clinic's time zone; they do not reinterpret the instant.
 
@@ -155,7 +159,8 @@ Do not use `requeue=false` for transient errors; it skips the retry budget. Do n
 - [ ] Is the event a fact owned by the publishing service?
 - [ ] Is it distinct from existing events (no duplicate fact)?
 - [ ] Does a named consumer have a documented business need?
-- [ ] Is the event type `<domain>.<action>` and the routing key identical?
+- [ ] Is the routing key `<domain>.<action>`, and is `event_type` the same name in PascalCase?
+- [ ] Does the publisher set `aggregate_id` and `aggregate_version` from the entity's version?
 - [ ] Is there an individual JSON Schema using the common envelope?
 - [ ] Are all fields required by consumers present, and no PII?
 - [ ] Is there a queue per independent subscriber and a DLQ?

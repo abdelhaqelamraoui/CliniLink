@@ -69,8 +69,8 @@ Each service owns its database. The arrows between services are either REST call
 | Concept | In Clinilink | Responsibility |
 |---|---|---|
 | **Exchange** | `clinilink.events` (topic, durable) | Receives published events and routes them by routing key. It stores nothing. |
-| **Routing key** | The event type, e.g. `appointment.booked` | Identifies the event type. Publishers never publish to a queue directly. |
-| **Binding** | `clinilink.events` → queue with a routing key pattern | Decides which queues receive a copy. `appointment.*` matches all seven appointment events. |
+| **Routing key** | The event name, e.g. `appointment.booked` (`event_type` `AppointmentBooked`) | Identifies the event. Publishers never publish to a queue directly. |
+| **Binding** | `clinilink.events` → queue with a routing key pattern | Decides which queues receive a copy. `appointment.*` matches all nine appointment events. |
 | **Queue** | e.g. `notification-service.appointment-events` | Stores a copy of each matching event until that consumer processes it. One queue per independent subscriber. |
 | **Dead-letter exchange** | `clinilink.dlx` (direct, durable) | Receives messages that a consumer could not process after the delivery limit. |
 | **Dead-letter queue** | e.g. `notification-service.appointment-events.dlq` | Terminal storage for failed messages, inspected and replayed manually. |
@@ -84,15 +84,15 @@ A publisher must:
 
 1. Validate the business operation in its own domain and commit the database change.
 2. Record the event in a transactional outbox in the same transaction.
-3. Build the common envelope exactly as defined in `shared/events/schemas/common/event-envelope.schema.json`.
+3. Build the common envelope exactly as defined in `shared/events/schemas/common/event-envelope.schema.json`, with `aggregate_id` and `aggregate_version` taken from the entity (its version column) in the same transaction.
 4. Validate the event against its schema.
 5. Publish to `clinilink.events` with:
-   - routing key = `eventType`
+   - routing key = the schema's `x-routing-key` (`event_type` in dotted form)
    - `content_type = application/json`
    - `delivery_mode = 2` (persistent)
-   - `message_id = eventId`
-   - `correlation_id = correlationId`
-   - `type = eventType`
+   - `message_id = event_id`
+   - `correlation_id = correlation_id`
+   - `type = event_type`
 6. Enable publisher confirms and treat an unconfirmed publish as a failure to retry from the outbox.
 7. Publish with the `mandatory` flag and handle returned messages (no matching queue) as an operational alert. A returned message is not a business success.
 8. Never publish from inside a database transaction without an outbox; the broker call is not transactional with the database.
@@ -111,14 +111,16 @@ A subscriber must:
 
 1. Consume only from its own queue.
 2. Set a bounded prefetch (`basic.qos`) to avoid unbounded in-memory work.
-3. Validate the envelope and the event-specific `data` before acting.
-4. Deduplicate by `eventId` before side effects. At-least-once delivery means duplicates are normal.
+3. Validate the envelope and the event-specific `payload` before acting.
+4. Deduplicate by `event_id` before side effects. At-least-once delivery means duplicates are normal.
 5. Apply the side effect and commit its own database transaction.
 6. Acknowledge manually only after the commit.
 7. On a transient failure, nack with requeue so `x-delivery-limit` applies; on a permanent failure, route to the DLQ according to the error policy.
 8. Tolerate unknown optional fields and future event versions. A new optional field must not break the consumer.
 9. Never call back into the publisher's database. If it needs more data, it uses a REST API or stores a local projection.
-10. Never assume ordering across different appointments or after a redelivery.
+10. Never assume ordering. Store the last applied `aggregate_version` per `aggregate_id` and ignore an event whose version is not higher.
+
+queue-resource-service's consumer (`app/consumer.py`) implements all of the above and is the reference implementation.
 
 ## 7. Synchronous REST versus asynchronous events
 
@@ -184,4 +186,4 @@ See [`event-flow.md`](event-flow.md) for concrete business sequences and [`rabbi
 - It does not use events for queries or commands.
 - It does not put business logic in RabbitMQ definitions.
 - It does not share internal database models through `shared/`.
-- It does not implement publishers and consumers in this phase; it defines the contracts they must implement.
+- It does not implement publishers or consumers itself; services implement the contracts (queue-resource-service already does on the consumer side).
