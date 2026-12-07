@@ -1,6 +1,6 @@
 # CliniLink frontend on its own.
 #
-# Production build (same image as infra/docker-compose.yml):
+# Production build (same image as the root compose.yaml):
 #   docker compose up -d --build                 -> http://localhost:3000
 #
 # Development with hot reload (edit files locally, the page updates):

@@ -21,7 +21,7 @@ class RelaySettings(BaseSettings):
 
 class Settings(RelaySettings):
     ms1_database_url: str
-    # The EXACT issuer string found in tokens (the public URL, see infra/keycloak/README.md).
+    # The EXACT issuer string found in tokens (the public URL, see keycloak/README.md).
     keycloak_issuer: str
     # Where to fetch the signing keys from (the container-reachable URL).
     keycloak_jwks_url: str

@@ -1,8 +1,10 @@
 # Keycloak for CliniLink (realm `clinilink`)
 
 Version: `quay.io/keycloak/keycloak:26.8.2`. Source of truth: `clinilink-realm.json`
-(placeholders `${...}` are filled from `infra/.env` when the realm is imported).
-Compose service: `keycloak` (start-dev). Optional production-style mode: `keycloak-prodlike`.
+(placeholders `${...}` are filled from `user-auth-service/.env` when the realm is imported).
+Part of user-auth-service: [`compose.yaml`](compose.yaml) (Keycloak, its PostgreSQL, and Mailpit from
+notification-service) is included by [`../compose.yaml`](../compose.yaml) with MS1's `.env`
+([template](../.env.example)). Service `keycloak` (start-dev); optional production-style mode: `keycloak-prodlike`.
 
 ## Endpoints
 

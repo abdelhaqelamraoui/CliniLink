@@ -844,7 +844,7 @@
       },
       "KeycloakBearer": {
         "bearerFormat": "JWT",
-        "description": "Keycloak access token for realm `clinilink` (audience `clinilink-api`). In development, get one from the `clinilink-dev-tools` client (see infra/keycloak/README.md) and paste it here without the word Bearer.",
+        "description": "Keycloak access token for realm `clinilink` (audience `clinilink-api`). In development, get one from the `clinilink-dev-tools` client (see keycloak/README.md) and paste it here without the word Bearer.",
         "scheme": "bearer",
         "type": "http"
       }

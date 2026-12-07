@@ -1,0 +1,174 @@
+# user-auth-service (MS1) with its PostgreSQL and its Keycloak (keycloak/), plus the shared
+# message broker (../message-broker) and Mailpit (../notification-service/mailpit, for Keycloak's emails).
+#   cp .env.example .env                                  # once: dev-only values (MS1 and Keycloak)
+#   docker compose up -d --wait                           # databases, Keycloak, Mailpit, RabbitMQ
+#   docker compose --profile app up -d user-auth-service  # MS1 itself, hot reload
+# Dev-only credentials; use secrets in any real deployment.
+
+include:
+  - ../message-broker/compose.yaml
+  # Keycloak reads this folder's .env too, so its settings live in one file with MS1's.
+  - path: keycloak/compose.yaml
+    env_file: .env
+
+x-dev-tools: &dev-tools
+  image: clinilink/user-auth-dev-tools:dev
+  # Local image: built here, never pulled (it does not exist on any registry).
+  build:
+    context: ..
+    dockerfile: user-auth-service/Dockerfile
+    target: dev-tools
+  pull_policy: never
+  working_dir: /workspace/user-auth-service
+  volumes:
+    - .:/workspace/user-auth-service
+    - ../shared:/workspace/shared:ro
+  environment: &dev-tools-env
+    PYTHONPATH: /workspace/user-auth-service
+    MYPYPATH: /workspace/user-auth-service
+
+services:
+  ms1-db:
+    image: postgres:17.2-bookworm
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: ${MS1_DB_NAME:?set MS1_DB_NAME in user-auth-service/.env}
+      POSTGRES_USER: ${MS1_DB_USER:?set MS1_DB_USER in user-auth-service/.env}
+      POSTGRES_PASSWORD: ${MS1_DB_PASSWORD:?set MS1_DB_PASSWORD in user-auth-service/.env}
+    volumes:
+      - ms1-db-data:/var/lib/postgresql/data
+    ports:
+      # DEV-ONLY: lets you connect with a DB client from the host. Remove for anything shared.
+      - "127.0.0.1:${MS1_DB_HOST_PORT:-5433}:5432"
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U $${POSTGRES_USER} -d $${POSTGRES_DB}"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+      start_period: 10s
+
+  # ---- MS1 itself, DEV mode: source mounted + hot reload (profile "app") ----
+  user-auth-service:
+    <<: *dev-tools
+    profiles: ["app"]
+    restart: unless-stopped
+    environment:
+      <<: *dev-tools-env
+      MS1_APP_MODULE: ${MS1_APP_MODULE:-}
+      APP_ENV: ${APP_ENV:-dev}
+      MS1_DATABASE_URL: postgresql+asyncpg://${MS1_DB_USER}:${MS1_DB_PASSWORD}@ms1-db:5432/${MS1_DB_NAME}
+      POLICY_FILE: /workspace/shared/policy/role-permissions.yaml
+      # The EXACT issuer found in tokens (public URL) and where to fetch the keys (container URL).
+      KEYCLOAK_ISSUER: http://localhost:${KEYCLOAK_HTTP_PORT:-8080}/realms/clinilink
+      KEYCLOAK_JWKS_URL: http://keycloak:8080/realms/clinilink/protocol/openid-connect/certs
+      JWT_AUDIENCE: clinilink-api
+      # Keycloak Admin API (MS1 -> Keycloak). Same value Keycloak imports as the client secret.
+      KEYCLOAK_BASE_URL: http://keycloak:8080
+      MS1_KC_ADMIN_CLIENT_SECRET: ${MS1_KC_ADMIN_CLIENT_SECRET:?set MS1_KC_ADMIN_CLIENT_SECRET in user-auth-service/.env}
+      # Bind mounts on Windows do not always deliver file events: poll instead.
+      WATCHFILES_FORCE_POLLING: "true"
+      MS1_INTERNAL_API_KEY: ${MS1_INTERNAL_API_KEY:?set MS1_INTERNAL_API_KEY in user-auth-service/.env}
+      AUTH_ALLOWED_REDIRECT_URIS: http://localhost:5173/*,http://localhost:3000/*
+      AUTH_LOGOUT_CLIENT_IDS: clinilink-web,clinilink-dev-tools
+    command:
+      - sh
+      - -c
+      - >-
+        test -n "$$MS1_APP_MODULE" || { echo "set MS1_APP_MODULE in user-auth-service/.env" >&2; exit 1; };
+        exec uvicorn "$$MS1_APP_MODULE" --host 0.0.0.0 --port 8000 --reload --reload-dir src
+    ports:
+      # DEV-ONLY
+      - "127.0.0.1:${MS1_HOST_PORT:-8000}:8000"
+    depends_on:
+      ms1-db:
+        condition: service_healthy
+    healthcheck:
+      # Readiness endpoint: urlopen raises on HTTP 503, so the check fails when the DB is down.
+      test:
+        - CMD
+        - python
+        - -c
+        - "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/health/ready', timeout=3)"
+      interval: 10s
+      timeout: 5s
+      retries: 6
+      start_period: 15s
+
+  # ---- tools (profile "tools": never started by a plain `up`) ----
+
+  dev-tools:
+    <<: *dev-tools
+    profiles: ["tools"]
+
+  migrate:
+    <<: *dev-tools
+    profiles: ["tools"]
+    environment:
+      <<: *dev-tools-env
+      MS1_DATABASE_URL: postgresql+asyncpg://${MS1_DB_USER}:${MS1_DB_PASSWORD}@ms1-db:5432/${MS1_DB_NAME}
+    depends_on:
+      ms1-db:
+        condition: service_healthy
+    command: ["alembic", "upgrade", "head"]
+
+  # Operational commands: sync-policy | seed-dev | bootstrap-super-admin | relay-outbox
+  ms1-cli:
+    <<: *dev-tools
+    profiles: ["tools"]
+    environment:
+      <<: *dev-tools-env
+      APP_ENV: ${APP_ENV:-dev}
+      MS1_DATABASE_URL: postgresql+asyncpg://${MS1_DB_USER}:${MS1_DB_PASSWORD}@ms1-db:5432/${MS1_DB_NAME}
+      # User and vhost come from message-broker/definitions.json.
+      RABBITMQ_URL: amqp://${RABBITMQ_USER:-clinilink}:${RABBITMQ_PASSWORD:-clinilink}@rabbitmq:5672/clinilink
+      POLICY_FILE: /workspace/shared/policy/role-permissions.yaml
+      DEV_ACCOUNTS_FILE: /workspace/shared/dev/dev-accounts.json
+    depends_on:
+      ms1-db:
+        condition: service_healthy
+      rabbitmq:
+        condition: service_healthy
+    entrypoint: ["python", "-m", "src.interfaces.cli"]
+
+  # Compares the LIVE Keycloak realm and real tokens with what clinilink-realm.json must produce.
+  kc-inspect:
+    <<: *dev-tools
+    profiles: ["tools"]
+    environment:
+      <<: *dev-tools-env
+      KEYCLOAK_URL: http://keycloak:8080
+      KEYCLOAK_PUBLIC_ISSUER: http://localhost:${KEYCLOAK_HTTP_PORT:-8080}/realms/clinilink
+      KEYCLOAK_ADMIN_USER: ${KEYCLOAK_ADMIN_USER:?set KEYCLOAK_ADMIN_USER in user-auth-service/.env}
+      KEYCLOAK_ADMIN_PASSWORD: ${KEYCLOAK_ADMIN_PASSWORD:?set KEYCLOAK_ADMIN_PASSWORD in user-auth-service/.env}
+      KEYCLOAK_DEV_USER_PASSWORD: ${KEYCLOAK_DEV_USER_PASSWORD:?set KEYCLOAK_DEV_USER_PASSWORD in user-auth-service/.env}
+      MS1_KC_ADMIN_CLIENT_SECRET: ${MS1_KC_ADMIN_CLIENT_SECRET:?set MS1_KC_ADMIN_CLIENT_SECRET in user-auth-service/.env}
+      DEV_ACCOUNTS_FILE: /workspace/shared/dev/dev-accounts.json
+    depends_on:
+      keycloak:
+        condition: service_healthy
+    entrypoint: ["python", "scripts/kc_inspect.py"]
+
+  integration-tests:
+    <<: *dev-tools
+    profiles: ["tools"]
+    # DEV-ONLY: root + Docker socket so Testcontainers can start sibling containers
+    # (PostgreSQL, Keycloak). The socket gives root-equivalent control of your Docker.
+    # Never do this in CI/prod.
+    user: root
+    volumes:
+      - .:/workspace/user-auth-service
+      - ../shared:/workspace/shared:ro
+      - ./keycloak:/workspace/keycloak:ro
+      - /var/run/docker.sock:/var/run/docker.sock
+    environment:
+      <<: *dev-tools-env
+      TESTCONTAINERS_HOST_OVERRIDE: host.docker.internal
+      KEYCLOAK_REALM_FILE: /workspace/keycloak/clinilink-realm.json
+      # Uncomment if the Ryuk reaper container cannot start on your machine:
+      # TESTCONTAINERS_RYUK_DISABLED: "true"
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
+    command: ["pytest", "tests/integration", "-q"]
+
+volumes:
+  ms1-db-data:

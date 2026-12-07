@@ -1,10 +1,10 @@
-"""Consumes appointment events from RabbitMQ (queue declared by infra/rabbitmq/definitions.json).
+"""Consumes appointment events from RabbitMQ (queue declared by message-broker/definitions.json).
 
 Delivery rules (report section 6.5):
 - ack only after the database commit
 - duplicates are detected by event_id, out-of-order events by aggregate_version
 - invalid messages are rejected straight to the dead-letter queue
-- transient failures are requeued; RabbitMQ dead-letters after 5 deliveries (x-delivery-limit)"""
+- transient failures are requeued; RabbitMQ dead-letters after 3 deliveries (x-delivery-limit)"""
 import asyncio
 import enum
 import logging

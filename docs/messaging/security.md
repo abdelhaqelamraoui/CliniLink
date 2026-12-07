@@ -9,7 +9,7 @@ This document reviews the current RabbitMQ security configuration and the event 
 | RabbitMQ user | `clinilink` | Shared by every component; a compromise affects the whole broker. |
 | Tag | `administrator` | The application user can manage users, policies, queues and the broker. |
 | Permissions | configure `.*`, write `.*`, read `.*` on vhost `clinilink` | Full control of every exchange, queue and routing key. |
-| Password | `clinilink` in `infra/docker-compose.yml`; SHA-256 hash in `definitions.json` | Dev-only credential committed to source. |
+| Password | `clinilink` in the services' `compose.yaml` and `.env.example` files; SHA-256 hash in `definitions.json` | Dev-only credential committed to source. |
 | AMQP listener | `5672` plain TCP | No encryption or server authentication. |
 | Management UI | `15672` published by compose | Exposed on the host; must not be public. |
 | `loopback_users` | `none` | Allows non-loopback connections (needed in Docker); not a production hardening setting. |
@@ -50,7 +50,7 @@ Notes and caveats:
 
 ## 4. Credential management
 
-- Remove the plaintext password from `infra/docker-compose.yml` for any shared or deployed environment. Use environment variables from a secret store or Docker secrets.
+- Remove the plaintext password from the services' compose and env files for any shared or deployed environment. Use environment variables from a secret store or Docker secrets.
 - Do not commit production password hashes to `definitions.json`. Generate users and permissions through a deployment secret or an operator step.
 - Rotate the dev credentials if the repository is shared outside the team.
 - The `definitions.json` hash is a SHA-256 RabbitMQ password hash, not encryption; it is crackable if the password is weak.
@@ -117,4 +117,4 @@ Rules:
 - No broker user or permission was changed.
 - No TLS or network setting was changed.
 - The event contracts were designed to exclude PII.
-- `infra/rabbitmq/README.md` was updated to document the current single-user setup as development-only and to point to this security review.
+- `message-broker/README.md` was updated to document the current single-user setup as development-only and to point to this security review.

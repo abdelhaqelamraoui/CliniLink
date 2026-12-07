@@ -1,0 +1,17 @@
+# API Gateway: the single public entry point (REST and WebSocket) in front of the services.
+#   cp .env.example .env
+#   docker compose --profile planned up -d --build
+# TEMPLATE: this folder has no code yet, so the gateway is in the "planned" profile and a
+# plain `up` (here or in the root compose.yaml) does not build it.
+
+services:
+  api-gateway:
+    profiles: ["planned"]
+    build: .
+    image: clinilink/api-gateway:dev
+    restart: unless-stopped
+    env_file:
+      - path: .env
+        required: false
+    ports:
+      - "127.0.0.1:${GATEWAY_HOST_PORT:-8090}:8000"

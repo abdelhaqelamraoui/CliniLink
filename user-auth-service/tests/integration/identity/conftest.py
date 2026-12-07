@@ -1,6 +1,6 @@
 """A real Keycloak 26.8.2 in a throw-away container, with the clinilink realm.
 
-The realm is created by POSTing infra/keycloak/clinilink-realm.json to the Admin API
+The realm is created by POSTing keycloak/clinilink-realm.json to the Admin API
 (the two ${...} placeholders replaced by throw-away TEST values), because bind-mounting a path
 from inside the test container is not possible with a host Docker daemon.
 """
@@ -23,7 +23,7 @@ from src.infrastructure.identity.keycloak_admin import (
 
 KEYCLOAK_IMAGE = "quay.io/keycloak/keycloak:26.8.2"
 REALM_FILE = Path(
-    os.environ.get("KEYCLOAK_REALM_FILE", "/workspace/infra/keycloak/clinilink-realm.json")
+    os.environ.get("KEYCLOAK_REALM_FILE", "/workspace/keycloak/clinilink-realm.json")
 )
 MASTER_ADMIN = ("admin", "test-only-master-admin")  # throw-away container
 TEST_CLIENT_SECRET = "test-only-admin-client-secret"
@@ -75,7 +75,7 @@ def _create_realm(url: str) -> None:
 @pytest.fixture(scope="session")
 def keycloak_url() -> Iterator[str]:
     if not REALM_FILE.exists():
-        pytest.skip(f"realm file not found at {REALM_FILE} (mount infra/keycloak, see phase 3e)")
+        pytest.skip(f"realm file not found at {REALM_FILE} (mount keycloak, see phase 3e)")
 
     from testcontainers.core.container import DockerContainer
 

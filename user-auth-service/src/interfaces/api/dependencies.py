@@ -50,7 +50,7 @@ bearer_scheme = HTTPBearer(
     description=(
         "Keycloak access token for realm `clinilink` (audience `clinilink-api`). "
         "In development, get one from the `clinilink-dev-tools` client "
-        "(see infra/keycloak/README.md) and paste it here without the word Bearer."
+        "(see keycloak/README.md) and paste it here without the word Bearer."
     ),
 )
 

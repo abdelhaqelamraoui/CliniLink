@@ -1,6 +1,6 @@
 """Manual Authorization Code + PKCE (S256) flow against the clinilink realm.
 
-  docker compose -f infra/docker-compose.yml run --rm dev-tools python scripts/pkce_flow.py
+  docker compose -f user-auth-service/compose.yaml run --rm dev-tools python scripts/pkce_flow.py
 
 The script prints a login URL. Open it in your browser, sign in, and paste back the full URL
 the browser ends on. The script exchanges the code, validates the tokens, tests refresh-token

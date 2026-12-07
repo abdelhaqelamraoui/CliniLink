@@ -1,0 +1,52 @@
+# Doctor & Availability Service (MS2) with its own PostgreSQL, plus the shared CliniLink broker (../message-broker).
+#   cp .env.example .env        # once: dev-only values
+#   docker compose --profile planned up -d --build   # database, broker and service
+# TEMPLATE: app/main.py (the FastAPI app) does not exist yet, so the service and its database are in
+# the "planned" profile and a plain `up` (here or in the root compose.yaml) does not build it.
+
+include:
+  - ../message-broker/compose.yaml
+
+services:
+  doctor-availability-db:
+    profiles: ["planned"]
+    image: postgres:17.2-bookworm
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: ${DOCTOR_DB_NAME:-doctor_db}
+      POSTGRES_USER: ${DOCTOR_DB_USER:-doctor_user}
+      POSTGRES_PASSWORD: ${DOCTOR_DB_PASSWORD:-local_dev_password}
+    volumes:
+      - doctor-availability-db-data:/var/lib/postgresql/data
+    ports:
+      # DEV-ONLY: for DB clients and for running the service outside Docker.
+      - "127.0.0.1:${DOCTOR_DB_HOST_PORT:-5436}:5432"
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U $${POSTGRES_USER} -d $${POSTGRES_DB}"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+      start_period: 10s
+
+  doctor-availability-service:
+    profiles: ["planned"]
+    build: .
+    image: clinilink/doctor-availability-service:dev
+    restart: unless-stopped
+    env_file:
+      - path: .env
+        required: false
+    environment:
+      DOCTOR_DB_HOST: doctor-availability-db
+      DOCTOR_DB_PORT: "5432"
+      RABBITMQ_URL: amqp://clinilink:clinilink@rabbitmq:5672/clinilink
+    ports:
+      - "127.0.0.1:${DOCTOR_HOST_PORT:-8002}:8000"
+    depends_on:
+      doctor-availability-db:
+        condition: service_healthy
+      rabbitmq:
+        condition: service_healthy
+
+volumes:
+  doctor-availability-db-data:

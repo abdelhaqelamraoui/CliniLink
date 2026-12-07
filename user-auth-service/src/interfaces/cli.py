@@ -1,10 +1,10 @@
 """Operational commands. Run inside a container:
 
-  docker compose -f infra/docker-compose.yml run --rm ms1-cli sync-policy
-  docker compose -f infra/docker-compose.yml run --rm ms1-cli seed-dev
-  docker compose -f infra/docker-compose.yml run --rm ms1-cli bootstrap-super-admin \
+  docker compose -f user-auth-service/compose.yaml run --rm ms1-cli sync-policy
+  docker compose -f user-auth-service/compose.yaml run --rm ms1-cli seed-dev
+  docker compose -f user-auth-service/compose.yaml run --rm ms1-cli bootstrap-super-admin \
       --email <email> --keycloak-sub <uuid>
-  docker compose -f infra/docker-compose.yml run --rm ms1-cli relay-outbox --once
+  docker compose -f user-auth-service/compose.yaml run --rm ms1-cli relay-outbox --once
 
 Exit codes: 0 ok | 1 invalid input or configuration | 2 refused (seed-dev outside dev)
             | 3 precondition failed (e.g. a SUPER_ADMIN already exists, email taken).

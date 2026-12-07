@@ -13,9 +13,9 @@ The analysis was done from the files actually present in the repository, not fro
 | `queue-resource-service/` (branch `queue-resource-service`, merged in `develop`) | The implemented consumer of appointment events: envelope parsing, idempotency, aggregate versions, backoff, DLQ; `contracts/asyncapi.yaml` and `contracts/openapi.yaml`. |
 | `user-auth-service/` (branch `feature/user-authentication-service`, in `develop`) and `appointment-service/` (branch `feature/appointment-service`, in progress) | Implemented domain models: accounts, roles and Keycloak integration; the appointment entity and its statuses. |
 | `frontend/` source (branch `frontend`, in `develop`) | Real client operations and API shapes: booking, reschedule, cancel, check-in, no-show, absences, ratings, medical reports, queues and WebSocket updates. |
-| `infra/docker-compose.yml` | Current runnable components: RabbitMQ, Redis, queue-resource-service and its PostgreSQL database. |
-| `infra/rabbitmq/definitions.json` | The only implemented messaging topology: vhost, exchanges, queues, bindings and DLQs. |
-| `infra/rabbitmq/README.md` and `infra/README.md` | The project's own description of the broker and its intended topology. |
+| the root `compose.yaml` | Includes each folder's `compose.yaml`: the broker (`message-broker/`) and every service (Keycloak in `user-auth-service/keycloak/`, Mailpit in `notification-service/mailpit/`) with its own database. |
+| `message-broker/definitions.json` | The only implemented messaging topology: vhost, exchanges, queues, bindings and DLQs. |
+| `message-broker/README.md` and the root `README.md` | The project's own description of the broker and its intended topology. |
 | `shared/README.md`, `docs/README.md` | Existing placeholders for shared contracts and documentation. |
 
 Most backend services are still README-only on their branches: doctor-availability, feedback, medical-records, notification and the API gateway. queue-resource-service and user-auth-service are implemented; appointment-service is in progress. A statement about a service's internal design is therefore (a) its code when it exists, (b) its README, (c) a frontend API call, or (d) marked as an assumption or open question.
@@ -37,7 +37,7 @@ Consequently, every statement below about a service's internal design is either 
 | **frontend** | Patient app, doctor portal and back-office; talks only to the gateway | None | Search/book/queue/reports/ratings; doctor agenda/schedule/reports; admin users/doctors/queues | No direct messaging | Static UI with placeholder API calls (branch `frontend`, in `develop`) |
 | **shared** | Shared event contracts and common types | None | — | — | Placeholder |
 | **docs** | Diagrams and project report | None | — | — | Placeholder |
-| **infra** | RabbitMQ, Redis, queue DB, queue-resource-service; later Keycloak and Kubernetes | Infrastructure | — | RabbitMQ topology | Implemented |
+| **root `compose.yaml`, `message-broker/`** | The whole platform (includes every folder's compose file) and RabbitMQ; later Kubernetes | Infrastructure | — | RabbitMQ topology | Implemented |
 
 ### Business boundaries
 
@@ -66,7 +66,7 @@ The gateway is the only public entry point, validates Keycloak JWTs, applies rat
 
 ### 3.2 Asynchronous messaging through RabbitMQ
 
-The only implemented topology is in `infra/rabbitmq/definitions.json`:
+The only implemented topology is in `message-broker/definitions.json`:
 
 - Virtual host `clinilink`.
 - Durable topic exchange `clinilink.events` for all domain events.
@@ -124,7 +124,7 @@ The table separates facts that are clearly supported by the application from ope
 ### 5.2 Contract inconsistencies found
 
 4. **Envelope format.** The first version of these contracts used a camelCase envelope (`eventId`, `data`, no aggregate version) and called the report's envelope a draft. That was wrong: report section 6.5 specifies `event_id`, `event_type`, `event_version`, `aggregate_id`, `aggregate_version`, `occurred_at`, `correlation_id`, `producer` and `payload`, and queue-resource-service already parses exactly that, so it would have dead-lettered every camelCase event. The contracts now follow the report. They also add `facility_id` and `resource_id` to appointment payloads: without `resource_id`, resource queues (FR20) could not be filled.
-5. **`doctor.absence_recorded` naming.** The definitions file and current `infra/rabbitmq/README.md` use `doctor.absence_recorded`. The frontend's `lib/api/availability.ts` comment says `doctor.absence.recorded`. The report and the topology win; that comment should be corrected on the `frontend` branch. The event catalog uses the underscore form.
+5. **`doctor.absence_recorded` naming.** The definitions file and current `message-broker/README.md` use `doctor.absence_recorded`. The frontend's `lib/api/availability.ts` comment says `doctor.absence.recorded`. The report and the topology win; that comment should be corrected on the `frontend` branch. The event catalog uses the underscore form.
 6. **`appointment.booked` vs `appointment.created`.** The existing RabbitMQ documentation uses `appointment.booked`; the task's naming examples use `appointment.created`. Both satisfy `<domain>.<action>`. This architecture keeps the project's established name `appointment.booked` and does not publish both. A rename would be gratuitous while no implementation exists.
 7. **Appointment statuses differ between appointment-service's README and its code.** The README lists `CONFIRMED`, `CHECKED_IN`, `COMPLETED`, `CANCELLED`, `AUTO_CANCELLED_LATE`, `CANCELLED_DOCTOR_ABSENT`; the code (`AppointmentStatus`) has `REQUESTED`, `RESERVED`, `REJECTED`, `CANCELLED`, `COMPLETED`, `EXPIRED`. The catalog follows the README and the report, adds `appointment.no_show` (frontend action, handled by queue-resource-service) and `appointment.expired` (status in the code). appointment-service must align before publishing.
 8. **Event type names are granular by cancellation cause.** The service README distinguishes `CANCELLED`, `AUTO_CANCELLED_LATE` and `CANCELLED_DOCTOR_ABSENT`. The catalog preserves that distinction and forbids publishing a generic `appointment.cancelled` in addition to a cause-specific event, which would duplicate the same business fact.
@@ -135,8 +135,8 @@ The table separates facts that are clearly supported by the application from ope
 10. **Manual ack and idempotency exist in one consumer only.** queue-resource-service acks after commit, deduplicates by `event_id` and orders by `aggregate_version`; the future consumers must do the same.
 11. **No transactional outbox.** A database commit and a publish can diverge. This is the main consistency gap for every publisher.
 12. **The broker requeues immediately.** `x-delivery-limit: 3` counts redeliveries but adds no delay. queue-resource-service waits min(2^attempt, 10) s before nacking; other consumers must add a delay too, or a failing message hot-loops three times before dead-lettering.
-13. **Single RabbitMQ node.** All queues are quorum queues, but `docker-compose.yml` runs one node. Quorum queues provide no replication/failover benefit on one node.
-14. **One administrator account.** `clinilink` has the `administrator` tag and `.*` configure/write/read permissions. The password is a dev credential in `docker-compose.yml`; the hash is committed in `definitions.json`.
+13. **Single RabbitMQ node.** All queues are quorum queues, but `message-broker/compose.yaml` runs one node. Quorum queues provide no replication/failover benefit on one node.
+14. **One administrator account.** `clinilink` has the `administrator` tag and `.*` configure/write/read permissions. The password is a dev credential in the services' compose and env files; the hash is committed in `definitions.json`.
 15. **No DLQ consumer or replay tooling.** DLQs are terminal queues with no consumer; they can be inspected and replayed from the management UI, but there is no automated handling or alerting.
 16. **Management UI is exposed.** Port 15672 is published by compose. This is acceptable for local development but must not be public in production.
 17. **Schemas are not enforced at runtime by publishers.** queue-resource-service validates the envelope and payload with its own models (matching these schemas); no publisher validates yet.
@@ -166,7 +166,7 @@ Ownership rules used throughout this architecture:
 - A service publishes only facts produced by its own transaction.
 - A consumer never writes another service's database; it stores its own projection or calls the owner synchronously.
 - The shared directory contains contracts and documentation, not a shared domain-model library.
-- RabbitMQ configuration stays in `infra/rabbitmq/`; business logic stays in services.
+- RabbitMQ configuration stays in `message-broker/`; business logic stays in services.
 - There is no central messaging microservice.
 
 Explicit non-goals for this phase:
@@ -181,7 +181,7 @@ Explicit non-goals for this phase:
 ## 8. Assumptions and open questions
 
 1. **Identifiers are UUIDs.** appointment-service and user-auth-service use UUIDs, queue-resource-service requires them, and report section 6.5 shows them.
-2. **Clinic time zone is Europe/Paris.** Evidence: the frontend mock explicitly formats `todayIso()` in `Europe/Paris` and says times are clinic wall-clock; `docker-compose.yml` sets `TIMEZONE: Europe/Paris` for queue-resource-service. Appointment slots are published as clinic-local `appointment_date` + `start_time`/`end_time` (report section 6.5); `occurred_at` is an RFC 3339 instant; absence dates are clinic-local dates.
+2. **Clinic time zone is Europe/Paris.** Evidence: the frontend mock explicitly formats `todayIso()` in `Europe/Paris` and says times are clinic wall-clock; `queue-resource-service/compose.yaml` sets `TIMEZONE: Europe/Paris`. Appointment slots are published as clinic-local `appointment_date` + `start_time`/`end_time` (report section 6.5); `occurred_at` is an RFC 3339 instant; absence dates are clinic-local dates.
 3. **Appointment status names.** See finding 7: README and code differ; to be settled with appointment-service.
 4. **Completed appointments.** Per report section 6.5, medical-records-service and doctor-availability-service consume `appointment.completed`; feedback-service checks synchronously before accepting a rating. Their READMEs still say they consume nothing and should be updated.
 5. **Notification contact data.** Events carry no email, phone or patient name. notification-service must obtain contact details through user-auth-service or maintain its own contact projection. This is not decided by the READMEs.
@@ -198,5 +198,5 @@ Explicit non-goals for this phase:
 - Implemented consumer: `queue-resource-service/app/events.py`, `app/consumer.py`, `app/service.py`, `contracts/asyncapi.yaml` (branch `queue-resource-service`).
 - Appointment model: `appointment-service/app/domain/entities/appointment.py`, `app/domain/enums/appointment_status.py` (branch `feature/appointment-service`).
 - Client operations and payload shapes: the frontend source (branch `frontend`), especially `lib/api/appointments.ts`, `lib/api/availability.ts`, `lib/api/ratings.ts`, `lib/api/queues.ts`, `lib/api/reports.ts`, `lib/api/client.ts`, `lib/api/mock-data.ts`, `components/patient/booking-panel.tsx` and `components/patient/appointment-list.tsx`.
-- Topology: `infra/rabbitmq/definitions.json`, `infra/rabbitmq/README.md`, `infra/docker-compose.yml`.
+- Topology: `message-broker/definitions.json`, `message-broker/README.md`, `message-broker/compose.yaml`.
 - Shared contract placeholder: `shared/README.md`.

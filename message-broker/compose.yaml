@@ -1,0 +1,26 @@
+# CliniLink message broker: RabbitMQ with the topology from definitions.json built into the image.
+#   cp .env.example .env        # once (optional: only host ports)
+#   docker compose up -d --build
+#
+# AMQP:          amqp://clinilink:clinilink@localhost:5672/clinilink   (from containers: rabbitmq:5672)
+# Management UI: http://localhost:15672  (clinilink / clinilink, dev only)
+#
+# Each service's compose.yaml includes this file, so `docker compose up` in a service folder
+# starts this broker too. the root compose.yaml includes everything for the whole platform.
+
+services:
+  rabbitmq:
+    build: .
+    image: clinilink/rabbitmq:1.0
+    hostname: rabbitmq # RabbitMQ stores data per node name, so keep the hostname fixed
+    restart: unless-stopped
+    volumes:
+      - rabbitmq-data:/var/lib/rabbitmq
+    ports:
+      # DEV-ONLY: AMQP for local tools, and the management UI.
+      - "127.0.0.1:${RABBITMQ_AMQP_HOST_PORT:-5672}:5672"
+      - "127.0.0.1:${RABBITMQ_MGMT_HOST_PORT:-15672}:15672"
+    # Health check: HEALTHCHECK in the Dockerfile.
+
+volumes:
+  rabbitmq-data:

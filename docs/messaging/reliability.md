@@ -8,7 +8,7 @@ This document separates what the current topology guarantees from what the servi
 |---|---|---|
 | Durable exchanges | `clinilink.events` and `clinilink.dlx` are durable | Good |
 | Durable queues | All eight application queues and eight DLQs are quorum, durable, non-auto-delete | Good |
-| Persistent messages | Documented in `infra/rabbitmq/README.md` as `delivery_mode=2`; no publisher exists | Must be implemented |
+| Persistent messages | Documented in `message-broker/README.md` as `delivery_mode=2`; no publisher exists | Must be implemented |
 | Publisher confirms | Documented as "should"; no publisher exists | Must be implemented |
 | Mandatory publish / returns | Not configured in code | Must be implemented |
 | Manual acknowledgements | queue-resource-service acks only after its database commit | Implemented there; required for every consumer |

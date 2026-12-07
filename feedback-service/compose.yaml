@@ -1,0 +1,52 @@
+# Feedback Service with its own PostgreSQL, plus the shared CliniLink broker (../message-broker).
+#   cp .env.example .env        # once: dev-only values
+#   docker compose --profile planned up -d --build   # database, broker and service
+# TEMPLATE: this folder has no code yet, so the service and its database are in
+# the "planned" profile and a plain `up` (here or in the root compose.yaml) does not build it.
+
+include:
+  - ../message-broker/compose.yaml
+
+services:
+  feedback-db:
+    profiles: ["planned"]
+    image: postgres:17.2-bookworm
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: ${FEEDBACK_DB_NAME:-feedback_db}
+      POSTGRES_USER: ${FEEDBACK_DB_USER:-feedback_user}
+      POSTGRES_PASSWORD: ${FEEDBACK_DB_PASSWORD:-local_dev_password}
+    volumes:
+      - feedback-db-data:/var/lib/postgresql/data
+    ports:
+      # DEV-ONLY: for DB clients and for running the service outside Docker.
+      - "127.0.0.1:${FEEDBACK_DB_HOST_PORT:-5438}:5432"
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U $${POSTGRES_USER} -d $${POSTGRES_DB}"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+      start_period: 10s
+
+  feedback-service:
+    profiles: ["planned"]
+    build: .
+    image: clinilink/feedback-service:dev
+    restart: unless-stopped
+    env_file:
+      - path: .env
+        required: false
+    environment:
+      FEEDBACK_DB_HOST: feedback-db
+      FEEDBACK_DB_PORT: "5432"
+      RABBITMQ_URL: amqp://clinilink:clinilink@rabbitmq:5672/clinilink
+    ports:
+      - "127.0.0.1:${FEEDBACK_HOST_PORT:-8005}:8000"
+    depends_on:
+      feedback-db:
+        condition: service_healthy
+      rabbitmq:
+        condition: service_healthy
+
+volumes:
+  feedback-db-data:

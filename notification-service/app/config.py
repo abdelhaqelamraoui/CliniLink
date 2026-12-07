@@ -12,7 +12,7 @@ class Settings(BaseSettings):
     database_url: str = "postgresql+asyncpg://notification:notification@localhost:5432/notification_db"
 
     # Message broker (RabbitMQ)
-    rabbitmq_url: str = "amqp://guest:guest@localhost:5672/"
+    rabbitmq_url: str = "amqp://clinilink:clinilink@localhost:5672/clinilink"
     events_exchange: str = "clinilink.events"          # topic exchange shared by all services
     dead_letter_exchange: str = "clinilink.dlx"
     queue_name: str = "notification-service"

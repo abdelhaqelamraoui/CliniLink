@@ -15,7 +15,7 @@ cd "$(dirname "$0")/.."
 REPO=$(git rev-parse --show-toplevel)
 SERVICE_DIR=$(git rev-parse --show-prefix); SERVICE_DIR=${SERVICE_DIR%/}
 BASE=http://localhost:8004
-RABBIT_API=http://localhost:15674/api
+RABBIT_API=http://localhost:15672/api
 IMAGE=clinilink/queue-resource-service
 
 log() { printf '\n\033[1m== %s\033[0m\n' "$*"; }
@@ -72,7 +72,7 @@ build "$FROM"
 build "$TO"
 
 log "Starting the stack on $FROM"
-docker compose up -d --no-build --wait queue-db queue-rabbitmq queue-redis >/dev/null 2>&1
+docker compose up -d --no-build --wait queue-db rabbitmq queue-redis >/dev/null 2>&1
 deploy "$FROM"
 
 log "Booking an appointment through RabbitMQ"

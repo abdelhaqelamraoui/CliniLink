@@ -20,7 +20,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[2]
 EVENTS_DIR = ROOT / "shared" / "events"
 SCHEMAS_DIR = EVENTS_DIR / "schemas"
-DEFINITIONS = ROOT / "infra" / "rabbitmq" / "definitions.json"
+DEFINITIONS = ROOT / "message-broker" / "definitions.json"
 CATALOG = EVENTS_DIR / "event-catalog.md"
 SUBSCRIPTIONS = EVENTS_DIR / "event-subscriptions.md"
 

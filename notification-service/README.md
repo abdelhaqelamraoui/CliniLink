@@ -67,10 +67,10 @@ Enums: `NotificationType` BOOKING_CONFIRMATION, APPOINTMENT_REMINDER, ABSENCE_AL
 ## Run
 
 ```bash
-# whole stack (Postgres, RabbitMQ, Mailpit, service)
+# whole stack (Postgres, service, and the shared RabbitMQ and Mailpit from ../message-broker and ../mailpit)
 docker compose up -d --build
 python scripts/publish_event.py booked --email patient@example.com   # needs: pip install aio-pika
-# emails:   http://localhost:8025   RabbitMQ UI: http://localhost:15672 (guest/guest)
+# emails:   http://localhost:8025   RabbitMQ UI: http://localhost:15672 (clinilink/clinilink)
 
 # locally
 python -m venv .venv && .venv/Scripts/activate

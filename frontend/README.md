@@ -49,10 +49,10 @@ docker compose --profile dev down
 The dev container keeps its own `node_modules` and `.next` (Linux builds), so it never mixes them
 with the ones on your machine. `WATCHPACK_POLLING` makes hot reload reliable on macOS and Windows.
 
-The frontend is also in `infra/docker-compose.yml`, to start it with the rest of the platform:
+The frontend is also included in the root `compose.yaml`, to start it with the rest of the platform:
 
 ```bash
-docker compose -f ../infra/docker-compose.yml up -d --build frontend
+docker compose -f ../compose.yaml up -d --build frontend
 ```
 
 `NEXT_PUBLIC_SITE_URL` (build argument) is the public URL used for canonical and hreflang links.

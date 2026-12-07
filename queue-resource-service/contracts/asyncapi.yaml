@@ -18,10 +18,10 @@ info:
     - Routing keys that do not match an action below are acked and ignored.
 servers:
   local:
-    host: localhost:5673
+    host: localhost:5672
     protocol: amqp
     pathname: /clinilink
-    description: Standalone broker from compose.yaml (vhost "clinilink"). In the full platform, infra/rabbitmq.
+    description: CliniLink broker from ../message-broker (vhost "clinilink"), included by compose.yaml.
 defaultContentType: application/json
 
 channels:

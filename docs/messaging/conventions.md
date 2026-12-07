@@ -174,6 +174,6 @@ Do not use `requeue=false` for transient errors; it skips the retry budget. Do n
 ## 13. Documentation rules
 
 - The catalog is the human contract; the JSON Schema is the machine contract. They must agree.
-- The subscription matrix must match `infra/rabbitmq/definitions.json`.
+- The subscription matrix must match `message-broker/definitions.json`.
 - When an event is proposed but not implemented, say so explicitly and do not add topology.
 - When a decision changes an existing name or binding, record why in `docs/messaging/current-architecture-analysis.md` or the relevant document.

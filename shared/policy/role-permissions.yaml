@@ -1,7 +1,7 @@
 # CliniLink MS1 - static role-to-permission policy (versioned, deny by default).
 #
 # Source of truth for the `roles`, `permissions` and `role_permissions` tables.
-# Applied with:  docker compose -f infra/docker-compose.yml run --rm ms1-cli sync-policy
+# Applied with:  docker compose -f user-auth-service/compose.yaml run --rm ms1-cli sync-policy
 #
 # Permission codes: resource:action or resource:action:scope (lowercase).
 # Rules that depend on WHICH role is being granted or managed (an Admin may only

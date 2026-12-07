@@ -1,6 +1,6 @@
 # RabbitMQ Topology
 
-The topology is declared in [`../../infra/rabbitmq/definitions.json`](../../infra/rabbitmq/definitions.json) and loaded when the broker starts. Services only connect, publish and consume; they do not declare exchanges or queues.
+The topology is declared in [`../../message-broker/definitions.json`](../../message-broker/definitions.json) and loaded when the broker starts. Services only connect, publish and consume; they do not declare exchanges or queues.
 
 ## 1. Review outcome
 
@@ -134,7 +134,7 @@ The trade-off is over-delivery. The notification README does not document a use 
 
 ## 9. Quorum queues and deployment
 
-All queues use `x-queue-type: quorum`. Quorum queues are replicated via Raft and survive node failure **only when the cluster has multiple nodes**. The current `docker-compose.yml` runs a single RabbitMQ node, so:
+All queues use `x-queue-type: quorum`. Quorum queues are replicated via Raft and survive node failure **only when the cluster has multiple nodes**. The current `message-broker/compose.yaml` runs a single RabbitMQ node, so:
 
 - quorum queues work in development but provide no high availability;
 - `x-delivery-limit` is supported (a quorum-queue feature);
@@ -150,14 +150,14 @@ To apply a change:
 
 ```bash
 # from the repository root
-docker compose -f infra/docker-compose.yml up -d --build rabbitmq
+docker compose -f message-broker/compose.yaml up -d --build
 ```
 
 If the broker already has a data volume, the import may be skipped or may conflict with existing objects. For local development, recreate the volume:
 
 ```bash
-docker compose -f infra/docker-compose.yml down -v
-docker compose -f infra/docker-compose.yml up -d --build rabbitmq
+docker compose -f message-broker/compose.yaml down -v
+docker compose -f message-broker/compose.yaml up -d --build
 ```
 
 In production, apply definitions through the management UI/API or a controlled rollout, not by deleting data.

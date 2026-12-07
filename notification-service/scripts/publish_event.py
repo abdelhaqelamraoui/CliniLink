@@ -26,7 +26,7 @@ async def main() -> None:
     p.add_argument("--appointment", default=str(uuid.uuid4()))
     p.add_argument("--patient", default=str(uuid.uuid4()))
     p.add_argument("--hours", type=float, default=26, help="appointment start, hours from now")
-    p.add_argument("--url", default="amqp://guest:guest@localhost:5672/")
+    p.add_argument("--url", default="amqp://clinilink:clinilink@localhost:5672/clinilink")
     a = p.parse_args()
 
     now = datetime.now(timezone.utc)

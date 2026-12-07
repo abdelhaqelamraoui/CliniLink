@@ -1,6 +1,6 @@
-"""Compares the LIVE Keycloak realm with what infra/keycloak/clinilink-realm.json must produce.
+"""Compares the LIVE Keycloak realm with what keycloak/clinilink-realm.json must produce.
 
-Run:   docker compose -f infra/docker-compose.yml run --rm kc-inspect
+Run:   docker compose -f user-auth-service/compose.yaml run --rm kc-inspect
 Exit:  0 = every check passed, 1 = at least one FAIL (or Keycloak unreachable).
 Standard library only. Never prints tokens or secrets.
 """

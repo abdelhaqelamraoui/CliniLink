@@ -38,7 +38,7 @@ Every event uses the common envelope of report section 6.5
 
 | Status | Meaning |
 |---|---|
-| **Topology ready** | The queue and binding exist in `infra/rabbitmq/definitions.json`. |
+| **Topology ready** | The queue and binding exist in `message-broker/definitions.json`. |
 | **Consumer implemented** | A consumer exists in service code. Today only queue-resource-service (`app/consumer.py`, on its branch and in `develop`). |
 | **Publisher pending** | No service publishes the event yet. appointment-service is in progress (`feature/appointment-service`). |
 | **Proposed, no topology** | Justified by a business operation, but no consumer requirement yet; no queue or binding. |

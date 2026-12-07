@@ -19,4 +19,7 @@ feedback-service
 medical-records-service
 notification-service
 queue-resource-service
-infra
+message-broker
+user-auth-service/keycloak
+compose.yaml
+README.md

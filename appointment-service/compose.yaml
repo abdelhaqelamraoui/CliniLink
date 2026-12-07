@@ -1,0 +1,52 @@
+# Appointment Service (MS3) with its own PostgreSQL, plus the shared CliniLink broker (../message-broker).
+#   cp .env.example .env        # once: dev-only values
+#   docker compose --profile planned up -d --build   # database, broker and service
+# TEMPLATE: this folder has no code on this branch yet (see the feature/appointment-service branch), so the service and its database are in
+# the "planned" profile and a plain `up` (here or in the root compose.yaml) does not build it.
+
+include:
+  - ../message-broker/compose.yaml
+
+services:
+  appointment-db:
+    profiles: ["planned"]
+    image: postgres:17.2-bookworm
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: ${APPOINTMENT_DB_NAME:-appointment_db}
+      POSTGRES_USER: ${APPOINTMENT_DB_USER:-appointment_user}
+      POSTGRES_PASSWORD: ${APPOINTMENT_DB_PASSWORD:-local_dev_password}
+    volumes:
+      - appointment-db-data:/var/lib/postgresql/data
+    ports:
+      # DEV-ONLY: for DB clients and for running the service outside Docker.
+      - "127.0.0.1:${APPOINTMENT_DB_HOST_PORT:-5437}:5432"
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U $${POSTGRES_USER} -d $${POSTGRES_DB}"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+      start_period: 10s
+
+  appointment-service:
+    profiles: ["planned"]
+    build: .
+    image: clinilink/appointment-service:dev
+    restart: unless-stopped
+    env_file:
+      - path: .env
+        required: false
+    environment:
+      APPOINTMENT_DB_HOST: appointment-db
+      APPOINTMENT_DB_PORT: "5432"
+      RABBITMQ_URL: amqp://clinilink:clinilink@rabbitmq:5672/clinilink
+    ports:
+      - "127.0.0.1:${APPOINTMENT_HOST_PORT:-8003}:8000"
+    depends_on:
+      appointment-db:
+        condition: service_healthy
+      rabbitmq:
+        condition: service_healthy
+
+volumes:
+  appointment-db-data:

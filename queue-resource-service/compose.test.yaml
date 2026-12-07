@@ -19,11 +19,10 @@ services:
       retries: 20
 
   test-rabbitmq:
-    image: rabbitmq:4.1-management
+    # The CliniLink broker image (topology from ../message-broker/definitions.json), without data volume.
+    build: ../message-broker
+    image: clinilink/rabbitmq:1.0
     hostname: test-rabbitmq
-    volumes:
-      - ./docker/rabbitmq/rabbitmq.conf:/etc/rabbitmq/rabbitmq.conf:ro
-      - ./docker/rabbitmq/definitions.json:/etc/rabbitmq/definitions.json:ro
     healthcheck:
       test: ["CMD", "rabbitmq-diagnostics", "-q", "check_port_connectivity"]
       interval: 3s

@@ -8,7 +8,7 @@
 
 1. [Architecture & Core Concepts](#1-architecture--core-concepts)
 2. [Key Architectural & Design Decisions](#2-key-architectural--design-decisions)
-3. [Environment & Configuration (`infra/.env`)](#3-environment--configuration-infraenv)
+3. [Environment & Configuration (`user-auth-service/.env`)](#3-environment--configuration-user-auth-serviceenv)
 4. [Running Docker & Infrastructure](#4-running-docker--infrastructure)
 5. [Complete API Reference & Usage](#5-complete-api-reference--usage)
 6. [Manual Testing Guide (Swagger UI & PowerShell)](#6-manual-testing-guide-swagger-ui--powershell)
@@ -52,28 +52,23 @@
 
 ---
 
-## 3. Environment & Configuration (`infra/.env`)
+## 3. Environment & Configuration (`user-auth-service/.env`)
 
-Copy your environment template to `infra/.env` (kept untracked in Git). Docker Compose in `infra/` reads `infra/.env` automatically.
+Copy `.env.example` to `.env` (untracked) in this folder. Docker Compose reads it automatically, for MS1 **and** for its Keycloak (`keycloak/compose.yaml` is included with this `.env`), so every value is set once. RabbitMQ's host ports are in `message-broker/.env`.
 
-> **Important rules from `infra/.env`:**
+> **Important rules:**
 > * Set `APP_ENV=dev` (the only value allowing `seed-dev`).
 > * Never use characters `@`, `:`, `/`, `?`, `#`, or `%` inside passwords, as they break connection URLs.
 > * Replace dev-only secrets (`MS1_KC_ADMIN_CLIENT_SECRET`, `MS1_INTERNAL_API_KEY`, DB/RabbitMQ passwords) before any non-local deployment.
 
-Key variables in `infra/.env`:
+Key variables in `user-auth-service/.env`:
 * `APP_ENV=dev`
 * `MS1_APP_MODULE=src.main:app`
 * `MS1_HOST_PORT=8000` -> API & Swagger UI at `http://127.0.0.1:8000/docs`
 * `MS1_DB_NAME=user_auth`, `MS1_DB_USER=user_auth`, `MS1_DB_PASSWORD=...`, `MS1_DB_HOST_PORT=5433`
-* `KEYCLOAK_ADMIN_USER=kcadmin`, `KEYCLOAK_ADMIN_PASSWORD=...`
-* `KEYCLOAK_DB_NAME=keycloak`, `KEYCLOAK_DB_USER=keycloak`, `KEYCLOAK_DB_PASSWORD=...`
-* `KEYCLOAK_HTTP_PORT=8080` (`http://localhost:8080/realms/clinilink`), `KEYCLOAK_MGMT_PORT=9000`
-* `MS1_KC_ADMIN_CLIENT_SECRET=...`
-* `KEYCLOAK_DEV_USER_PASSWORD=DevOnly-Passw0rd-123!`
-* `RABBITMQ_USER=clinilink`, `RABBITMQ_PASSWORD=...`, `RABBITMQ_MGMT_HOST_PORT=15672`
-* `MAILPIT_UI_HOST_PORT=8025`
 * `MS1_INTERNAL_API_KEY=...`
+* Keycloak: `KEYCLOAK_ADMIN_USER=kcadmin`, `KEYCLOAK_ADMIN_PASSWORD=...`, `KEYCLOAK_DB_NAME/USER/PASSWORD`, `KEYCLOAK_HTTP_PORT=8080`, `KEYCLOAK_MGMT_PORT=9000`, `MS1_KC_ADMIN_CLIENT_SECRET=...`, `KEYCLOAK_DEV_USER_PASSWORD=DevOnly-Passw0rd-123!`
+* `RABBITMQ_USER=clinilink`, `RABBITMQ_PASSWORD=clinilink` (vhost `clinilink`, from `message-broker/definitions.json`)
 
 ### Seeded Test Accounts (`KEYCLOAK_DEV_USER_PASSWORD` = `DevOnly-Passw0rd-123!`)
 
@@ -89,12 +84,15 @@ Key variables in `infra/.env`:
 
 ## 4. Running Docker & Infrastructure
 
-Run Docker Compose commands from the `infra/` directory (or pass `-f infra/docker-compose.yml --env-file infra/.env` from the repo root):
+Run Docker Compose commands from the `user-auth-service/` directory (or pass `-f user-auth-service/compose.yaml` from the repo root). Its `compose.yaml` includes its Keycloak (`keycloak/`), Mailpit (`../notification-service/mailpit`) and RabbitMQ (`../message-broker`), so one command starts all of them:
 
 ```powershell
-cd infra
+cd user-auth-service
+cp .env.example .env
 docker compose up -d
 ```
+
+To run the whole platform instead: `docker compose up -d` from the repo root.
 
 Useful lifecycle commands:
 
@@ -248,7 +246,7 @@ function Get-CliniLinkToken {
    * Retry `PUT` with the current `"version"` and `targets` (`DOCTOR` and/or `FACILITY`) -> expect `200 OK` and incremented `"version"`.
 
 ### Step 5: Internal Endpoints (`InternalApiKey`)
-1. Read `MS1_INTERNAL_API_KEY` from `infra/.env`.
+1. Read `MS1_INTERNAL_API_KEY` from `user-auth-service/.env`.
 2. In Swagger UI, click **Authorize**, enter the key into **`InternalApiKey`**, and close the modal.
 3. Call `GET /internal/v1/users/{user_id}/authorization-context` -> expect `200 OK` with roles, permissions, and staff assignments.
 4. Call `GET /internal/v1/staff-assignments` -> expect `200 OK` with the snapshot.
@@ -267,21 +265,21 @@ pytest
 ```
 
 ### Running Tests Inside Docker
-If `MS1` runs in Docker Compose (`infra/docker-compose.yml`), you can execute `pytest` directly inside the service container (or a one-off test container attached to the compose network):
+If `MS1` runs in Docker Compose (`user-auth-service/compose.yaml`), you can execute `pytest` directly inside the service container (or a one-off test container attached to the compose network):
 
 ```powershell
 # Run pytest inside the running user-auth-service container
-docker compose -f infra/docker-compose.yml --env-file infra/.env exec user-auth-service pytest
+docker compose -f user-auth-service/compose.yaml exec user-auth-service pytest
 
 # Or run a one-off container if your Dockerfile defines a test target/stage
-docker compose -f infra/docker-compose.yml --env-file infra/.env run --rm user-auth-service pytest
+docker compose -f user-auth-service/compose.yaml run --rm user-auth-service pytest
 ```
 
 If you have separate test suites (for example `tests/unit` vs. `tests/integration` or E2E scripts), target them explicitly:
 
 ```powershell
-docker compose -f infra/docker-compose.yml --env-file infra/.env exec user-auth-service pytest tests/unit
-docker compose -f infra/docker-compose.yml --env-file infra/.env exec user-auth-service pytest tests/integration
+docker compose -f user-auth-service/compose.yaml exec user-auth-service pytest tests/unit
+docker compose -f user-auth-service/compose.yaml exec user-auth-service pytest tests/integration
 ```
 
 ---
@@ -290,6 +288,6 @@ docker compose -f infra/docker-compose.yml --env-file infra/.env exec user-auth-
 
 * **`409 VERSION_CONFLICT` on staff assignments:** Fetch the latest assignment state via `GET /api/v1/admin/staff/{staff_id}/assignments`, copy its `"version"`, and resend `PUT` with that `"version"`.
 * **`401` / `403` on `/api/v1/...`:** Verify the `Bearer` token has not expired (access tokens are short-lived), comes from `http://localhost:8080/realms/clinilink`, and carries the required role for admin endpoints.
-* **`401` / `403` on `/internal/v1/...`:** Confirm `X-Internal-Api-Key` matches `MS1_INTERNAL_API_KEY` in `infra/.env` without extra whitespace or quotes.
+* **`401` / `403` on `/internal/v1/...`:** Confirm `X-Internal-Api-Key` matches `MS1_INTERNAL_API_KEY` in `user-auth-service/.env` without extra whitespace or quotes.
 * **PKCE token exchange failure (`invalid_grant`):** Ensure `code_challenge` uses base64url encoding of SHA-256 without `=` padding, `code_verifier` matches the challenge, `redirect_uri` matches identically across `/login` and `/token`, and each authorization `code` is exchanged only once.
 * **RabbitMQ & Mailpit checks:** Open `http://127.0.0.1:15672` to inspect exchanges/queues and dead-letter queues after mutations, and open `http://127.0.0.1:8025` to inspect outgoing verification/setup emails.

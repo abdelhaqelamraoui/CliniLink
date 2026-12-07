@@ -1,6 +1,6 @@
 # Event Subscriptions
 
-This document maps every approved event to its publisher, subscribers, exchange, queue and binding. It must stay consistent with [`../../infra/rabbitmq/definitions.json`](../../infra/rabbitmq/definitions.json) and [`event-catalog.md`](event-catalog.md).
+This document maps every approved event to its publisher, subscribers, exchange, queue and binding. It must stay consistent with [`../../message-broker/definitions.json`](../../message-broker/definitions.json) and [`event-catalog.md`](event-catalog.md).
 
 ## Subscription rules
 

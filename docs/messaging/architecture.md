@@ -9,7 +9,7 @@ The design is intentionally small:
 - One durable topic exchange for domain events: `clinilink.events`.
 - One durable direct exchange for dead letters: `clinilink.dlx`.
 - One queue per independent consumer subscription.
-- Event contracts in `shared/events/`; topology in `infra/rabbitmq/`.
+- Event contracts in `shared/events/`; topology in `message-broker/`.
 - No central messaging microservice, no shared database, no Kafka.
 
 ## 2. Context
@@ -60,7 +60,7 @@ Each service owns its database. The arrows between services are either REST call
 3. **Publish after commit.** An event must not describe a change that was rolled back. Use a transactional outbox so the database change and the event record commit together.
 4. **Consumers own their state.** A consumer may project event data into its own database, but it never writes the publisher's database.
 5. **Contracts are independent of implementation.** JSON Schema is the wire contract; services may be written in any language.
-6. **The topology is infrastructure.** Exchanges, queues and bindings are declared in `infra/rabbitmq/definitions.json`, not created ad hoc by services at startup.
+6. **The topology is infrastructure.** Exchanges, queues and bindings are declared in `message-broker/definitions.json`, not created ad hoc by services at startup.
 7. **REST is not replaced.** Booking validation, rating eligibility and report creation need an immediate answer and remain synchronous.
 8. **No speculative subscriptions.** A queue exists because a named consumer has a documented business need.
 

@@ -10,11 +10,11 @@ The broker is a Docker image (`clinilink/rabbitmq`) built from `Dockerfile`, wit
 and `definitions.json` copied into it. It needs no files from the host.
 
 ```bash
-# with compose (from the CliniLink folder)
-docker compose -f infra/docker-compose.yml up -d --build rabbitmq
+# with compose (from this folder; copy .env.example to .env to change host ports)
+docker compose up -d --build
 
-# or the image on its own
-docker build -t clinilink/rabbitmq:1.0 infra/rabbitmq
+# or the image on its own (from this folder)
+docker build -t clinilink/rabbitmq:1.0 .
 docker run -d -p 5672:5672 -p 15672:15672 -v rabbitmq-data:/var/lib/rabbitmq clinilink/rabbitmq:1.0
 ```
 
@@ -25,16 +25,16 @@ After changing `rabbitmq.conf` or `definitions.json`, rebuild the image (`--buil
 
 > **Security:** this single `clinilink` administrator account and the plaintext compose
 > password are for local development only. Do not reuse them in staging or production.
-> See [`docs/messaging/security.md`](../../docs/messaging/security.md) for the least-privilege,
+> See [`docs/messaging/security.md`](../docs/messaging/security.md) for the least-privilege,
 > TLS and credential recommendations.
 
 ## Contracts
 
-- [Event catalog](../../shared/events/event-catalog.md)
-- [Event subscriptions](../../shared/events/event-subscriptions.md)
-- [JSON Schemas](../../shared/events/schemas/)
-- [Messaging architecture](../../docs/messaging/architecture.md)
-- [RabbitMQ topology](../../docs/messaging/rabbitmq-topology.md)
+- [Event catalog](../shared/events/event-catalog.md)
+- [Event subscriptions](../shared/events/event-subscriptions.md)
+- [JSON Schemas](../shared/events/schemas/)
+- [Messaging architecture](../docs/messaging/architecture.md)
+- [RabbitMQ topology](../docs/messaging/rabbitmq-topology.md)
 
 ## Topology
 
@@ -53,7 +53,7 @@ After changing `rabbitmq.conf` or `definitions.json`, rebuild the image (`--buil
 | ReportCreated | medical-records-service | `report.created` |
 | UserRegistered (proposed) | user-auth-service | `user.registered` (no consumer, no binding) |
 
-The complete event contract is in [`shared/events/event-catalog.md`](../../shared/events/event-catalog.md).
+The complete event contract is in [`shared/events/event-catalog.md`](../shared/events/event-catalog.md).
 `appointment.booked` is the established project name; do not publish an additional
 `appointment.created` for the same fact.
 
@@ -81,7 +81,7 @@ stopped consumer does not affect the others. Messages wait in the queue until th
   message is nacked and requeued. After 3 failed deliveries (`x-delivery-limit`) it moves through
   `clinilink.dlx` to `<queue>.dlq`, where it can be inspected and replayed from the management UI.
   The broker requeues immediately, so the consumer should wait before nacking (queue-resource-service
-  waits min(2^attempt, 10) s). See [`docs/messaging/reliability.md`](../../docs/messaging/reliability.md).
+  waits min(2^attempt, 10) s). See [`docs/messaging/reliability.md`](../docs/messaging/reliability.md).
 - **Idempotency:** a message can be delivered more than once, so every event carries an `event_id`
   and consumers must ignore IDs they have already processed.
 - **Ordering:** every event carries `aggregate_id` and `aggregate_version`; consumers ignore an event
@@ -92,7 +92,7 @@ stopped consumer does not affect the others. Messages wait in the queue until th
 ## Message format
 
 JSON body, with `content_type = application/json`, using the common envelope in
-[`shared/events/schemas/common/event-envelope.schema.json`](../../shared/events/schemas/common/event-envelope.schema.json):
+[`shared/events/schemas/common/event-envelope.schema.json`](../shared/events/schemas/common/event-envelope.schema.json):
 
 ```json
 {
@@ -118,7 +118,7 @@ JSON body, with `content_type = application/json`, using the common envelope in
 
 This is the envelope of report section 6.5. The routing key is `appointment.booked`; `event_type` is the
 same name in PascalCase. The `payload` fields of each event are defined by its JSON Schema and documented
-in [`shared/events/event-catalog.md`](../../shared/events/event-catalog.md).
+in [`shared/events/event-catalog.md`](../shared/events/event-catalog.md).
 
 AMQP properties: `content_type=application/json`, `delivery_mode=2`, `message_id=event_id`,
 `correlation_id=correlation_id`, `type=event_type`.
@@ -127,8 +127,8 @@ AMQP properties: `content_type=application/json`, `delivery_mode=2`, `message_id
 
 Before changing the topology:
 
-1. Add the event and its subscribers to [`shared/events/event-catalog.md`](../../shared/events/event-catalog.md)
-   and [`shared/events/event-subscriptions.md`](../../shared/events/event-subscriptions.md).
+1. Add the event and its subscribers to [`shared/events/event-catalog.md`](../shared/events/event-catalog.md)
+   and [`shared/events/event-subscriptions.md`](../shared/events/event-subscriptions.md).
 2. Add a JSON Schema under `shared/events/schemas/`.
 3. Verify a real business need and that no other service already consumes the same copy.
 

@@ -14,8 +14,8 @@ Python 3.12 · FastAPI · PostgreSQL · RabbitMQ (consumer) · Redis (real-time 
 
 ## Run
 
-For now the service runs on its own, with its own PostgreSQL, RabbitMQ and Redis
-(`compose.yaml` in this folder, nothing else from CliniLink is needed):
+The service runs with its own PostgreSQL and Redis, and the shared CliniLink broker, which
+`compose.yaml` includes from [`../message-broker`](../message-broker) (no other CliniLink service is needed):
 
 ```bash
 docker compose up -d --build
@@ -25,11 +25,11 @@ docker compose down -v          # stop and delete the data
 | What | Where |
 |---|---|
 | Service / Swagger UI | http://localhost:8004 · http://localhost:8004/api/v1/queues/docs |
-| RabbitMQ UI | http://localhost:15674 (`clinilink` / `clinilink`), AMQP on `localhost:5673` |
+| RabbitMQ UI | http://localhost:15672 (`clinilink` / `clinilink`), AMQP on `localhost:5672` |
 | PostgreSQL | `localhost:5434`, database `queue_db`, user/password `queue` |
 
-The standalone broker loads `docker/rabbitmq/definitions.json`: only this service's part of the
-topology, with the same names as `infra/rabbitmq/definitions.json`. Auth runs in dev mode
+The broker loads the whole CliniLink topology from `../message-broker/definitions.json`, the
+single source of truth (this service's private copy of the broker was removed). Auth runs in dev mode
 (`AUTH_ALLOW_UNVERIFIED=true`): any JWT whose `sub` is a UUID is accepted, unsigned.
 
 To feed it an event, publish on `clinilink.events` from the RabbitMQ UI (Exchanges → `clinilink.events`
@@ -141,7 +141,7 @@ pub/sub, so clients on any instance receive them.
 ## Events consumed
 
 From queue `queue-resource-service.appointment-events` (bound to `appointment.*` on
-`clinilink.events`, see `infra/rabbitmq`). The envelope is the common one (report 6.5).
+`clinilink.events`, see [`message-broker`](../message-broker)). The envelope is the common one (report 6.5).
 
 | Routing key | Effect |
 |---|---|
@@ -165,7 +165,7 @@ Delivery guarantees:
 - **Out-of-order events:** the last `aggregate_version` per appointment is stored, and older events
   are ignored. A cancellation that arrives before its booking keeps the patient out of the queue.
 - **Failures:** malformed messages go straight to the dead-letter queue. Processing errors are
-  requeued with a backoff, and RabbitMQ dead-letters them after 5 deliveries (`x-delivery-limit`).
+  requeued with a backoff, and RabbitMQ dead-letters them after 3 deliveries (`x-delivery-limit`).
 - **Concurrency:** call-next uses `SELECT ... FOR UPDATE SKIP LOCKED`, so two staff members
   calling at the same moment never call the same patient.
 

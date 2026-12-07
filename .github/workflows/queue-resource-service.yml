@@ -3,10 +3,10 @@ name: queue-resource-service
 
 on:
   push:
-    paths: ["queue-resource-service/**", ".github/workflows/queue-resource-service.yml"]
+    paths: ["queue-resource-service/**", "message-broker/**", ".github/workflows/queue-resource-service.yml"]
     tags: ["queue-resource-service/v*"]
   pull_request:
-    paths: ["queue-resource-service/**", ".github/workflows/queue-resource-service.yml"]
+    paths: ["queue-resource-service/**", "message-broker/**", ".github/workflows/queue-resource-service.yml"]
   workflow_dispatch:
 
 defaults:
