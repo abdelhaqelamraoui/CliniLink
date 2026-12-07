@@ -1,9 +1,9 @@
 from app.application.dto.complete_appointment_request import (
     CompleteAppointmentRequest,
 )
+from app.application.interfaces.unit_of_work import UnitOfWork
 from app.domain.entities.appointment import Appointment
 from app.domain.enums.appointment_status import AppointmentStatus
-from app.domain.repositories.appointment_repository import AppointmentRepository
 
 
 class CompleteAppointmentUseCase:
@@ -11,9 +11,9 @@ class CompleteAppointmentUseCase:
 
     def __init__(
         self,
-        appointment_repository: AppointmentRepository,
+        unit_of_work: UnitOfWork,
     ) -> None:
-        self.appointment_repository = appointment_repository
+        self.unit_of_work = unit_of_work
 
     def execute(
         self,
@@ -21,7 +21,7 @@ class CompleteAppointmentUseCase:
     ) -> Appointment:
         """Retrieve, complete, and save an appointment."""
 
-        appointment = self.appointment_repository.get_by_id(
+        appointment = self.unit_of_work.appointment_repository.get_by_id(
             request.appointment_id
         )
 
@@ -30,8 +30,14 @@ class CompleteAppointmentUseCase:
                 f"Appointment {request.appointment_id} was not found"
             )
 
-        appointment.transition_to(AppointmentStatus.COMPLETED)
+        try:
+            appointment.transition_to(AppointmentStatus.COMPLETED)
 
-        self.appointment_repository.save(appointment)
+            self.unit_of_work.appointment_repository.save(appointment)
+            self.unit_of_work.commit()
 
-        return appointment
+            return appointment
+
+        except Exception:
+            self.unit_of_work.rollback()
+            raise

@@ -1,5 +1,4 @@
-
-from datetime import date, datetime, time, timedelta, timezone
+from datetime import date, datetime, timezone
 from decimal import Decimal
 from uuid import UUID
 
@@ -30,7 +29,7 @@ class SqlAlchemyAppointmentRepository(AppointmentRepository):
             return value.replace(tzinfo=timezone.utc)
 
         return value
-    
+
     @staticmethod
     def _to_domain(model: AppointmentModel) -> Appointment:
         price = None
@@ -137,7 +136,7 @@ class SqlAlchemyAppointmentRepository(AppointmentRepository):
             model.cancelled_by = appointment.cancelled_by
             model.version = appointment.version
 
-        self.session.commit()
+        self.session.flush()
 
     def find_by_patient_id(
         self,

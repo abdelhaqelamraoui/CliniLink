@@ -3,6 +3,8 @@ from datetime import datetime, timezone
 from decimal import Decimal
 from uuid import uuid4
 
+import pytest
+
 from app.application.dto.availability_result import AvailabilityResult
 from app.application.dto.create_appointment_request import (
     CreateAppointmentRequest,
@@ -18,11 +20,15 @@ from app.domain.value_objects.money import Money
 class FakeAppointmentRepository(AppointmentRepository):
     def __init__(self):
         self.saved_appointment = None
+        self.should_fail_on_save = False
 
     def get_by_id(self, appointment_id):
         return None
 
     def save(self, appointment):
+        if self.should_fail_on_save:
+            raise RuntimeError("Database save failed")
+
         self.saved_appointment = appointment
 
     def find_by_patient_id(self, patient_id):
@@ -41,6 +47,19 @@ class FakeAppointmentRepository(AppointmentRepository):
         end_at,
     ):
         return []
+
+
+class FakeUnitOfWork:
+    def __init__(self, appointment_repository):
+        self.appointment_repository = appointment_repository
+        self.committed = False
+        self.rolled_back = False
+
+    def commit(self):
+        self.committed = True
+
+    def rollback(self):
+        self.rolled_back = True
 
 
 class FakeAvailabilityService(AvailabilityService):
@@ -63,6 +82,7 @@ def create_request():
 
 def test_create_appointment_successfully():
     repository = FakeAppointmentRepository()
+    unit_of_work = FakeUnitOfWork(repository)
 
     availability_service = FakeAvailabilityService(
         AvailabilityResult(
@@ -75,7 +95,7 @@ def test_create_appointment_successfully():
     )
 
     use_case = CreateAppointmentUseCase(
-        appointment_repository=repository,
+        unit_of_work=unit_of_work,
         availability_service=availability_service,
     )
 
@@ -92,10 +112,13 @@ def test_create_appointment_successfully():
     assert result.status == AppointmentStatus.RESERVED
 
     assert repository.saved_appointment is result
+    assert unit_of_work.committed is True
+    assert unit_of_work.rolled_back is False
 
 
 def test_create_appointment_is_rejected_when_doctor_is_unavailable():
     repository = FakeAppointmentRepository()
+    unit_of_work = FakeUnitOfWork(repository)
 
     availability_service = FakeAvailabilityService(
         AvailabilityResult(
@@ -105,7 +128,7 @@ def test_create_appointment_is_rejected_when_doctor_is_unavailable():
     )
 
     use_case = CreateAppointmentUseCase(
-        appointment_repository=repository,
+        unit_of_work=unit_of_work,
         availability_service=availability_service,
     )
 
@@ -117,3 +140,33 @@ def test_create_appointment_is_rejected_when_doctor_is_unavailable():
     assert result.price is None
 
     assert repository.saved_appointment is result
+    assert unit_of_work.committed is True
+    assert unit_of_work.rolled_back is False
+
+
+def test_create_appointment_rolls_back_when_save_fails():
+    repository = FakeAppointmentRepository()
+    repository.should_fail_on_save = True
+
+    unit_of_work = FakeUnitOfWork(repository)
+
+    availability_service = FakeAvailabilityService(
+        AvailabilityResult(
+            is_available=True,
+            consultation_price=Money(
+                amount=Decimal("50.00"),
+                currency="EUR",
+            ),
+        )
+    )
+
+    use_case = CreateAppointmentUseCase(
+        unit_of_work=unit_of_work,
+        availability_service=availability_service,
+    )
+
+    with pytest.raises(RuntimeError, match="Database save failed"):
+        use_case.execute(create_request())
+
+    assert unit_of_work.committed is False
+    assert unit_of_work.rolled_back is True

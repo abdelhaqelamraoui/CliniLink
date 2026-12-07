@@ -1,8 +1,8 @@
 from app.application.dto.cancel_appointment_request import (
     CancelAppointmentRequest,
 )
+from app.application.interfaces.unit_of_work import UnitOfWork
 from app.domain.entities.appointment import Appointment
-from app.domain.repositories.appointment_repository import AppointmentRepository
 
 
 class CancelAppointmentUseCase:
@@ -10,9 +10,9 @@ class CancelAppointmentUseCase:
 
     def __init__(
         self,
-        appointment_repository: AppointmentRepository,
+        unit_of_work: UnitOfWork,
     ) -> None:
-        self.appointment_repository = appointment_repository
+        self.unit_of_work = unit_of_work
 
     def execute(
         self,
@@ -20,7 +20,7 @@ class CancelAppointmentUseCase:
     ) -> Appointment:
         """Retrieve, cancel, and save an appointment."""
 
-        appointment = self.appointment_repository.get_by_id(
+        appointment = self.unit_of_work.appointment_repository.get_by_id(
             request.appointment_id
         )
 
@@ -29,11 +29,17 @@ class CancelAppointmentUseCase:
                 f"Appointment {request.appointment_id} was not found"
             )
 
-        appointment.cancel(
-            reason=request.cancellation_reason,
-            cancelled_by=request.cancelled_by,
-        )
+        try:
+            appointment.cancel(
+                reason=request.cancellation_reason,
+                cancelled_by=request.cancelled_by,
+            )
 
-        self.appointment_repository.save(appointment)
+            self.unit_of_work.appointment_repository.save(appointment)
+            self.unit_of_work.commit()
 
-        return appointment
+            return appointment
+
+        except Exception:
+            self.unit_of_work.rollback()
+            raise

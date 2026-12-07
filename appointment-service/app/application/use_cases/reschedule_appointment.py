@@ -2,8 +2,8 @@ from app.application.dto.reschedule_appointment_request import (
     RescheduleAppointmentRequest,
 )
 from app.application.interfaces.availability_service import AvailabilityService
+from app.application.interfaces.unit_of_work import UnitOfWork
 from app.domain.entities.appointment import Appointment
-from app.domain.repositories.appointment_repository import AppointmentRepository
 
 
 class RescheduleAppointmentUseCase:
@@ -11,10 +11,10 @@ class RescheduleAppointmentUseCase:
 
     def __init__(
         self,
-        appointment_repository: AppointmentRepository,
+        unit_of_work: UnitOfWork,
         availability_service: AvailabilityService,
     ) -> None:
-        self.appointment_repository = appointment_repository
+        self.unit_of_work = unit_of_work
         self.availability_service = availability_service
 
     def execute(
@@ -23,7 +23,7 @@ class RescheduleAppointmentUseCase:
     ) -> Appointment:
         """Check availability, reschedule, and save the appointment."""
 
-        appointment = self.appointment_repository.get_by_id(
+        appointment = self.unit_of_work.appointment_repository.get_by_id(
             request.appointment_id
         )
 
@@ -43,11 +43,17 @@ class RescheduleAppointmentUseCase:
                 "The doctor is not available at the requested time"
             )
 
-        appointment.reschedule(
-            new_start_at=request.new_start_at,
-            new_end_at=request.new_end_at,
-        )
+        try:
+            appointment.reschedule(
+                new_start_at=request.new_start_at,
+                new_end_at=request.new_end_at,
+            )
 
-        self.appointment_repository.save(appointment)
+            self.unit_of_work.appointment_repository.save(appointment)
+            self.unit_of_work.commit()
 
-        return appointment
+            return appointment
+
+        except Exception:
+            self.unit_of_work.rollback()
+            raise

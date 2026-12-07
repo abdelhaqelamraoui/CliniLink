@@ -1,3 +1,4 @@
+
 from datetime import datetime, timedelta, timezone
 from decimal import Decimal
 from uuid import uuid4
@@ -22,13 +23,30 @@ class FakeAppointmentRepository:
     def __init__(self):
         self.appointments = {}
         self.saved_appointment = None
+        self.should_fail_on_save = False
 
     def get_by_id(self, appointment_id):
         return self.appointments.get(appointment_id)
 
     def save(self, appointment):
+        if self.should_fail_on_save:
+            raise RuntimeError("Database save failed")
+
         self.appointments[appointment.id] = appointment
         self.saved_appointment = appointment
+
+
+class FakeUnitOfWork:
+    def __init__(self, appointment_repository):
+        self.appointment_repository = appointment_repository
+        self.committed = False
+        self.rolled_back = False
+
+    def commit(self):
+        self.committed = True
+
+    def rollback(self):
+        self.rolled_back = True
 
 
 @pytest.fixture
@@ -53,8 +71,9 @@ def reserved_appointment():
 def test_complete_appointment_successfully(reserved_appointment):
     repository = FakeAppointmentRepository()
     repository.appointments[reserved_appointment.id] = reserved_appointment
+    unit_of_work = FakeUnitOfWork(repository)
 
-    use_case = CompleteAppointmentUseCase(repository)
+    use_case = CompleteAppointmentUseCase(unit_of_work)
 
     request = CompleteAppointmentRequest(
         appointment_id=reserved_appointment.id,
@@ -65,11 +84,14 @@ def test_complete_appointment_successfully(reserved_appointment):
     assert result.status == AppointmentStatus.COMPLETED
     assert result.version == 1
     assert repository.saved_appointment is result
+    assert unit_of_work.committed is True
+    assert unit_of_work.rolled_back is False
 
 
 def test_complete_appointment_not_found():
     repository = FakeAppointmentRepository()
-    use_case = CompleteAppointmentUseCase(repository)
+    unit_of_work = FakeUnitOfWork(repository)
+    use_case = CompleteAppointmentUseCase(unit_of_work)
 
     request = CompleteAppointmentRequest(
         appointment_id=uuid4(),
@@ -79,6 +101,8 @@ def test_complete_appointment_not_found():
         use_case.execute(request)
 
     assert repository.saved_appointment is None
+    assert unit_of_work.committed is False
+    assert unit_of_work.rolled_back is False
 
 
 def test_complete_non_reserved_appointment_is_rejected(
@@ -88,8 +112,9 @@ def test_complete_non_reserved_appointment_is_rejected(
 
     repository = FakeAppointmentRepository()
     repository.appointments[reserved_appointment.id] = reserved_appointment
+    unit_of_work = FakeUnitOfWork(repository)
 
-    use_case = CompleteAppointmentUseCase(repository)
+    use_case = CompleteAppointmentUseCase(unit_of_work)
 
     request = CompleteAppointmentRequest(
         appointment_id=reserved_appointment.id,
@@ -100,3 +125,26 @@ def test_complete_non_reserved_appointment_is_rejected(
 
     assert reserved_appointment.status == AppointmentStatus.CANCELLED
     assert repository.saved_appointment is None
+    assert unit_of_work.committed is False
+    assert unit_of_work.rolled_back is True
+
+
+def test_complete_appointment_rolls_back_when_save_fails(
+    reserved_appointment,
+):
+    repository = FakeAppointmentRepository()
+    repository.appointments[reserved_appointment.id] = reserved_appointment
+    repository.should_fail_on_save = True
+    unit_of_work = FakeUnitOfWork(repository)
+
+    use_case = CompleteAppointmentUseCase(unit_of_work)
+
+    request = CompleteAppointmentRequest(
+        appointment_id=reserved_appointment.id,
+    )
+
+    with pytest.raises(RuntimeError, match="Database save failed"):
+        use_case.execute(request)
+
+    assert unit_of_work.committed is False
+    assert unit_of_work.rolled_back is True

@@ -3,6 +3,8 @@ from datetime import datetime, timedelta, timezone
 from decimal import Decimal
 from uuid import uuid4
 
+import pytest
+
 from app.application.use_cases.expire_appointments import (
     ExpireAppointmentsUseCase,
 )
@@ -17,11 +19,15 @@ class FakeAppointmentRepository(AppointmentRepository):
         self.candidates = candidates or []
         self.saved_appointments = []
         self.requested_time = None
+        self.should_fail_on_save = False
 
     def get_by_id(self, appointment_id):
         return None
 
     def save(self, appointment):
+        if self.should_fail_on_save:
+            raise RuntimeError("Database save failed")
+
         self.saved_appointments.append(appointment)
 
     def find_by_patient_id(self, patient_id):
@@ -41,6 +47,19 @@ class FakeAppointmentRepository(AppointmentRepository):
         end_at,
     ):
         return []
+
+
+class FakeUnitOfWork:
+    def __init__(self, appointment_repository):
+        self.appointment_repository = appointment_repository
+        self.committed = False
+        self.rolled_back = False
+
+    def commit(self):
+        self.committed = True
+
+    def rollback(self):
+        self.rolled_back = True
 
 
 def create_reserved_appointment(start_at):
@@ -69,8 +88,9 @@ def test_expire_appointments_successfully():
     repository = FakeAppointmentRepository(
         candidates=[overdue_appointment]
     )
+    unit_of_work = FakeUnitOfWork(repository)
 
-    use_case = ExpireAppointmentsUseCase(repository)
+    use_case = ExpireAppointmentsUseCase(unit_of_work)
 
     result = use_case.execute(now)
 
@@ -79,6 +99,8 @@ def test_expire_appointments_successfully():
     assert overdue_appointment.version == 2
     assert repository.saved_appointments == [overdue_appointment]
     assert repository.requested_time == now
+    assert unit_of_work.committed is True
+    assert unit_of_work.rolled_back is False
 
 
 def test_expire_appointments_does_not_save_appointments_below_threshold():
@@ -89,7 +111,8 @@ def test_expire_appointments_does_not_save_appointments_below_threshold():
     )
 
     repository = FakeAppointmentRepository(candidates=[appointment])
-    use_case = ExpireAppointmentsUseCase(repository)
+    unit_of_work = FakeUnitOfWork(repository)
+    use_case = ExpireAppointmentsUseCase(unit_of_work)
 
     result = use_case.execute(now)
 
@@ -97,6 +120,8 @@ def test_expire_appointments_does_not_save_appointments_below_threshold():
     assert appointment.status == AppointmentStatus.RESERVED
     assert appointment.version == 1
     assert repository.saved_appointments == []
+    assert unit_of_work.committed is True
+    assert unit_of_work.rolled_back is False
 
 
 def test_expire_appointments_skips_checked_in_appointments():
@@ -110,7 +135,8 @@ def test_expire_appointments_skips_checked_in_appointments():
     )
 
     repository = FakeAppointmentRepository(candidates=[appointment])
-    use_case = ExpireAppointmentsUseCase(repository)
+    unit_of_work = FakeUnitOfWork(repository)
+    use_case = ExpireAppointmentsUseCase(unit_of_work)
 
     result = use_case.execute(now)
 
@@ -118,18 +144,23 @@ def test_expire_appointments_skips_checked_in_appointments():
     assert appointment.status == AppointmentStatus.RESERVED
     assert appointment.version == 1
     assert repository.saved_appointments == []
+    assert unit_of_work.committed is True
+    assert unit_of_work.rolled_back is False
 
 
 def test_expire_appointments_returns_zero_when_no_candidates_exist():
     now = datetime(2027, 3, 15, 10, 20, tzinfo=timezone.utc)
 
     repository = FakeAppointmentRepository()
-    use_case = ExpireAppointmentsUseCase(repository)
+    unit_of_work = FakeUnitOfWork(repository)
+    use_case = ExpireAppointmentsUseCase(unit_of_work)
 
     result = use_case.execute(now)
 
     assert result == 0
     assert repository.saved_appointments == []
+    assert unit_of_work.committed is True
+    assert unit_of_work.rolled_back is False
 
 
 def test_expire_appointments_processes_multiple_candidates():
@@ -157,8 +188,9 @@ def test_expire_appointments_processes_multiple_candidates():
             third_appointment,
         ]
     )
+    unit_of_work = FakeUnitOfWork(repository)
 
-    use_case = ExpireAppointmentsUseCase(repository)
+    use_case = ExpireAppointmentsUseCase(unit_of_work)
 
     result = use_case.execute(now)
 
@@ -167,3 +199,27 @@ def test_expire_appointments_processes_multiple_candidates():
     assert second_appointment.status == AppointmentStatus.RESERVED
     assert third_appointment.status == AppointmentStatus.RESERVED
     assert repository.saved_appointments == [first_appointment]
+    assert unit_of_work.committed is True
+    assert unit_of_work.rolled_back is False
+
+
+def test_expire_appointments_rolls_back_when_save_fails():
+    now = datetime(2027, 3, 15, 10, 20, tzinfo=timezone.utc)
+
+    first_appointment = create_reserved_appointment(
+        datetime(2027, 3, 15, 10, 0, tzinfo=timezone.utc)
+    )
+
+    repository = FakeAppointmentRepository(
+        candidates=[first_appointment]
+    )
+    repository.should_fail_on_save = True
+
+    unit_of_work = FakeUnitOfWork(repository)
+    use_case = ExpireAppointmentsUseCase(unit_of_work)
+
+    with pytest.raises(RuntimeError, match="Database save failed"):
+        use_case.execute(now)
+
+    assert unit_of_work.committed is False
+    assert unit_of_work.rolled_back is True

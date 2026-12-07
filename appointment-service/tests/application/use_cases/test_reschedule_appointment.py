@@ -1,3 +1,4 @@
+
 from datetime import datetime, timedelta, timezone
 from decimal import Decimal
 from uuid import uuid4
@@ -23,13 +24,30 @@ class FakeAppointmentRepository:
     def __init__(self):
         self.appointments = {}
         self.saved_appointment = None
+        self.should_fail_on_save = False
 
     def get_by_id(self, appointment_id):
         return self.appointments.get(appointment_id)
 
     def save(self, appointment):
+        if self.should_fail_on_save:
+            raise RuntimeError("Database save failed")
+
         self.appointments[appointment.id] = appointment
         self.saved_appointment = appointment
+
+
+class FakeUnitOfWork:
+    def __init__(self, appointment_repository):
+        self.appointment_repository = appointment_repository
+        self.committed = False
+        self.rolled_back = False
+
+    def commit(self):
+        self.committed = True
+
+    def rollback(self):
+        self.rolled_back = True
 
 
 class FakeAvailabilityService:
@@ -64,6 +82,7 @@ def reserved_appointment():
 def test_reschedule_appointment_successfully(reserved_appointment):
     repository = FakeAppointmentRepository()
     repository.appointments[reserved_appointment.id] = reserved_appointment
+    unit_of_work = FakeUnitOfWork(repository)
 
     availability_service = FakeAvailabilityService(
         AvailabilityResult(
@@ -73,7 +92,7 @@ def test_reschedule_appointment_successfully(reserved_appointment):
     )
 
     use_case = RescheduleAppointmentUseCase(
-        repository,
+        unit_of_work,
         availability_service,
     )
 
@@ -102,10 +121,14 @@ def test_reschedule_appointment_successfully(reserved_appointment):
         new_end_at,
     )
 
+    assert unit_of_work.committed is True
+    assert unit_of_work.rolled_back is False
+
 
 def test_reschedule_rejects_unavailable_time(reserved_appointment):
     repository = FakeAppointmentRepository()
     repository.appointments[reserved_appointment.id] = reserved_appointment
+    unit_of_work = FakeUnitOfWork(repository)
 
     availability_service = FakeAvailabilityService(
         AvailabilityResult(
@@ -115,7 +138,7 @@ def test_reschedule_rejects_unavailable_time(reserved_appointment):
     )
 
     use_case = RescheduleAppointmentUseCase(
-        repository,
+        unit_of_work,
         availability_service,
     )
 
@@ -136,10 +159,13 @@ def test_reschedule_rejects_unavailable_time(reserved_appointment):
     )
     assert reserved_appointment.version == 1
     assert repository.saved_appointment is None
+    assert unit_of_work.committed is False
+    assert unit_of_work.rolled_back is False
 
 
 def test_reschedule_rejects_missing_appointment():
     repository = FakeAppointmentRepository()
+    unit_of_work = FakeUnitOfWork(repository)
 
     availability_service = FakeAvailabilityService(
         AvailabilityResult(
@@ -149,7 +175,7 @@ def test_reschedule_rejects_missing_appointment():
     )
 
     use_case = RescheduleAppointmentUseCase(
-        repository,
+        unit_of_work,
         availability_service,
     )
 
@@ -163,6 +189,8 @@ def test_reschedule_rejects_missing_appointment():
         use_case.execute(request)
 
     assert availability_service.checked_times is None
+    assert unit_of_work.committed is False
+    assert unit_of_work.rolled_back is False
 
 
 def test_reschedule_rejects_non_reserved_appointment(reserved_appointment):
@@ -170,6 +198,7 @@ def test_reschedule_rejects_non_reserved_appointment(reserved_appointment):
 
     repository = FakeAppointmentRepository()
     repository.appointments[reserved_appointment.id] = reserved_appointment
+    unit_of_work = FakeUnitOfWork(repository)
 
     availability_service = FakeAvailabilityService(
         AvailabilityResult(
@@ -179,7 +208,7 @@ def test_reschedule_rejects_non_reserved_appointment(reserved_appointment):
     )
 
     use_case = RescheduleAppointmentUseCase(
-        repository,
+        unit_of_work,
         availability_service,
     )
 
@@ -201,4 +230,39 @@ def test_reschedule_rejects_non_reserved_appointment(reserved_appointment):
         new_end_at,
     )
     assert repository.saved_appointment is None
-    
+    assert unit_of_work.committed is False
+    assert unit_of_work.rolled_back is True
+
+
+def test_reschedule_rolls_back_when_save_fails(reserved_appointment):
+    repository = FakeAppointmentRepository()
+    repository.appointments[reserved_appointment.id] = reserved_appointment
+    repository.should_fail_on_save = True
+    unit_of_work = FakeUnitOfWork(repository)
+
+    availability_service = FakeAvailabilityService(
+        AvailabilityResult(
+            is_available=True,
+            consultation_price=Money(Decimal("75.00"), "EUR"),
+        )
+    )
+
+    use_case = RescheduleAppointmentUseCase(
+        unit_of_work,
+        availability_service,
+    )
+
+    new_start_at = datetime(2027, 3, 16, 11, 0, tzinfo=timezone.utc)
+    new_end_at = new_start_at + timedelta(minutes=45)
+
+    request = RescheduleAppointmentRequest(
+        appointment_id=reserved_appointment.id,
+        new_start_at=new_start_at,
+        new_end_at=new_end_at,
+    )
+
+    with pytest.raises(RuntimeError, match="Database save failed"):
+        use_case.execute(request)
+
+    assert unit_of_work.committed is False
+    assert unit_of_work.rolled_back is True

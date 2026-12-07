@@ -4,9 +4,9 @@ from app.application.dto.create_appointment_request import (
     CreateAppointmentRequest,
 )
 from app.application.interfaces.availability_service import AvailabilityService
+from app.application.interfaces.unit_of_work import UnitOfWork
 from app.domain.entities.appointment import Appointment
 from app.domain.enums.appointment_status import AppointmentStatus
-from app.domain.repositories.appointment_repository import AppointmentRepository
 
 
 class CreateAppointmentUseCase:
@@ -14,10 +14,10 @@ class CreateAppointmentUseCase:
 
     def __init__(
         self,
-        appointment_repository: AppointmentRepository,
+        unit_of_work: UnitOfWork,
         availability_service: AvailabilityService,
     ) -> None:
-        self.appointment_repository = appointment_repository
+        self.unit_of_work = unit_of_work
         self.availability_service = availability_service
 
     def execute(
@@ -51,6 +51,11 @@ class CreateAppointmentUseCase:
         else:
             appointment.transition_to(AppointmentStatus.REJECTED)
 
-        self.appointment_repository.save(appointment)
+        try:
+            self.unit_of_work.appointment_repository.save(appointment)
+            self.unit_of_work.commit()
+        except Exception:
+            self.unit_of_work.rollback()
+            raise
 
         return appointment
