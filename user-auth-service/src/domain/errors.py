@@ -56,3 +56,27 @@ class IdentityProviderUnavailableError(DomainError):
     """Keycloak is unreachable, rejected our credentials, or answered unexpectedly (HTTP 503)."""
 
     code = "IDENTITY_PROVIDER_UNAVAILABLE"
+
+
+class UnauthenticatedError(DomainError):
+    """Missing, malformed, expired or otherwise invalid access token (HTTP 401)."""
+
+    code = "UNAUTHENTICATED"
+
+
+class IdempotencyKeyReusedError(DomainError):
+    """The same Idempotency-Key was sent with a different request (HTTP 422)."""
+
+    code = "IDEMPOTENCY_KEY_REUSED"
+
+
+class RequestInProgressError(DomainError):
+    """The same request is still being processed under this Idempotency-Key (HTTP 409)."""
+
+    code = "REQUEST_IN_PROGRESS"
+
+
+class LastSuperAdminError(DomainError):
+    """The change would leave the system without an active SUPER_ADMIN (HTTP 409)."""
+
+    code = "LAST_SUPER_ADMIN"

@@ -155,7 +155,7 @@ def check_realm(token: str) -> None:
 
     print("\n== Realm roles ==")
     names = {role["name"] for role in admin_get(token, f"{REALM}/roles")}
-    check(ALL_ROLES <= names, "the five CliniLink roles exist")
+    check(names >= ALL_ROLES, "the five CliniLink roles exist")
     composites = {
         role["name"] for role in admin_get(token, f"{REALM}/roles/default-roles-{REALM}/composites")
     }
@@ -331,7 +331,8 @@ def main() -> int:
     )
     if admin is None:
         print(
-            "FAIL  cannot obtain a master-realm admin token (is Keycloak up? are the .env credentials right?)"
+            "FAIL  cannot obtain a master-realm admin token "
+            "(is Keycloak up? are the .env credentials right?)"
         )
         return 1
     try:
@@ -343,9 +344,12 @@ def main() -> int:
         print(f"FAIL  {error}")
         return 1
     failed = results.count(False)
-    print(
-        f"\n{'ALL ' + str(len(results)) + ' CHECKS PASSED' if failed == 0 else str(failed) + ' of ' + str(len(results)) + ' CHECKS FAILED'}"
-    )
+    if failed == 0:
+        summary = f"ALL {len(results)} CHECKS PASSED"
+    else:
+        summary = f"{failed} of {len(results)} CHECKS FAILED"
+
+    print(f"\n{summary}")
     return 0 if failed == 0 else 1
 
 

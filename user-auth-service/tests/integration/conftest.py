@@ -1,9 +1,15 @@
+"""Integration fixtures: a real PostgreSQL (Testcontainers) with the Alembic schema applied.
+
+Set TEST_DATABASE_URL (postgresql+asyncpg://...) to use an existing database instead of
+starting a container. Test-container credentials below are throw-away and DEV/TEST ONLY.
+"""
+
 from __future__ import annotations
 
 import asyncio
 import os
 import time
-from collections.abc import AsyncIterator, Iterator
+from collections.abc import AsyncIterator, Callable, Iterator
 from pathlib import Path
 
 import pytest
@@ -11,8 +17,18 @@ import pytest_asyncio
 import sqlalchemy as sa
 from alembic import command
 from alembic.config import Config
-from sqlalchemy.ext.asyncio import AsyncEngine, create_async_engine
+from sqlalchemy.ext.asyncio import (
+    AsyncEngine,
+    AsyncSession,
+    async_sessionmaker,
+    create_async_engine,
+)
 from sqlalchemy.pool import NullPool
+
+from src.application.ports import UnitOfWork
+from src.domain.value_objects import RoleName
+from src.infrastructure.persistence.database import create_session_factory
+from src.infrastructure.persistence.unit_of_work import SqlAlchemyUnitOfWork
 
 POSTGRES_IMAGE = "postgres:17.2-bookworm"
 SERVICE_ROOT = Path(__file__).resolve().parents[2]
@@ -85,10 +101,51 @@ def migrated_database(database_url: str) -> str:
 
 @pytest_asyncio.fixture
 async def engine(migrated_database: str) -> AsyncIterator[AsyncEngine]:
-    engine = create_async_engine(migrated_database, poolclass=NullPool)
+    engine = create_async_engine(
+        migrated_database, poolclass=NullPool, connect_args={"timeout": 15}
+    )
     try:
-        async with engine.begin() as connection:
-            await connection.execute(sa.text(f"TRUNCATE {MUTABLE_TABLES} RESTART IDENTITY CASCADE"))
+        for attempt in range(3):
+            try:
+                async with engine.begin() as connection:
+                    await connection.execute(
+                        sa.text(f"TRUNCATE {MUTABLE_TABLES} RESTART IDENTITY CASCADE")
+                    )
+                    # admin_audit_log is append-only: only this controlled purge mode may clear it.
+                    await connection.execute(sa.text("SET LOCAL clinilink.audit_purge = 'on'"))
+                    await connection.execute(sa.text("DELETE FROM admin_audit_log"))
+                break
+            except (TimeoutError, OSError):
+                if attempt == 2:
+                    raise
         yield engine
     finally:
         await engine.dispose()
+
+
+@pytest_asyncio.fixture
+async def seeded_roles(engine: AsyncEngine) -> None:
+    """Phase 2d seeds roles for real; tests that store accounts insert them themselves."""
+    async with engine.begin() as connection:
+        await connection.execute(
+            sa.text(
+                "INSERT INTO roles (name, description) VALUES (:name, :description) "
+                "ON CONFLICT (name) DO NOTHING"
+            ),
+            [{"name": role.value, "description": f"{role.value} role"} for role in RoleName],
+        )
+
+
+@pytest.fixture
+def session_factory(engine: AsyncEngine) -> async_sessionmaker[AsyncSession]:
+    return create_session_factory(engine)
+
+
+@pytest.fixture
+def new_uow(
+    session_factory: async_sessionmaker[AsyncSession], seeded_roles: None
+) -> Callable[[], UnitOfWork]:
+    def factory() -> UnitOfWork:
+        return SqlAlchemyUnitOfWork(session_factory)
+
+    return factory

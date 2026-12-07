@@ -1,3 +1,5 @@
+"""SQLAlchemy implementation of UserAccountRepository (Core statements, optimistic locking)."""
+
 from __future__ import annotations
 
 from collections.abc import Sequence
@@ -27,6 +29,8 @@ from src.domain.value_objects import (
 from src.infrastructure.persistence.models import UserModel, UserRoleModel
 
 _MAX_PAGE_SIZE = 100
+# Arbitrary constant key of the advisory lock that protects "never remove the last SUPER_ADMIN".
+_SUPER_ADMIN_GUARD_LOCK = 7_106_001
 
 
 def _to_domain(model: UserModel, roles: frozenset[RoleName]) -> UserAccount:
@@ -72,6 +76,11 @@ class SqlAlchemyUserAccountRepository:
         elif account.version != account.persisted_version:
             await self._update(account)
         account.mark_persisted()
+
+    async def lock_super_admin_guard(self) -> None:
+        await self._session.execute(
+            sa.text("SELECT pg_advisory_xact_lock(:key)"), {"key": _SUPER_ADMIN_GUARD_LOCK}
+        )
 
     async def search(
         self,
@@ -121,7 +130,7 @@ class SqlAlchemyUserAccountRepository:
         )
         return UserPage(items=items, total=total or 0)
 
-    # internals
+    # ------------------------------------------------------------------ internals
 
     async def _hydrate_one(self, model: UserModel | None) -> UserAccount | None:
         if model is None:

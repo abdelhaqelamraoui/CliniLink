@@ -1,12 +1,3 @@
-"""Decodes a JWT for INSPECTION ONLY. The signature is NOT verified here.
-
-The token is read from the environment variable TOKEN (never from the command line).
-
-  docker compose -f infra/docker-compose.yml run --rm -e TOKEN=$tok dev-tools python scripts/jwt_decode.py
-  ... python scripts/jwt_decode.py --summary
-  ... python scripts/jwt_decode.py --jwks http://keycloak:8080/realms/clinilink/protocol/openid-connect/certs
-"""
-
 from __future__ import annotations
 
 import argparse
@@ -74,9 +65,12 @@ def main() -> int:
         with urllib.request.urlopen(args.jwks, timeout=10) as response:
             keys = json.loads(response.read())["keys"]
         match = [key for key in keys if key.get("kid") == header.get("kid")]
+        alg = match[0].get("alg") if match else "-"
+        use = match[0].get("use") if match else "-"
         print(
-            f"jwks       : kid {header.get('kid')} {'FOUND' if match else 'NOT FOUND'} "
-            f"(alg={match[0].get('alg') if match else '-'}, use={match[0].get('use') if match else '-'})"
+            f"jwks       : kid {header.get('kid')} "
+            f"{'FOUND' if match else 'NOT FOUND'} "
+            f"(alg={alg}, use={use})"
         )
         return 0 if match else 1
     return 0

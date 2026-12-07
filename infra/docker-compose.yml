@@ -150,7 +150,7 @@ services:
     build: ./rabbitmq
     image: clinilink/rabbitmq:1.0
     container_name: clinilink-rabbitmq
-    hostname: rabbitmq   # RabbitMQ stores data per node name, so keep the hostname fixed
+    hostname: rabbitmq # RabbitMQ stores data per node name, so keep the hostname fixed
     restart: unless-stopped
     volumes:
       - rabbitmq-data:/var/lib/rabbitmq
@@ -204,8 +204,18 @@ services:
       APP_ENV: ${APP_ENV:-dev}
       MS1_DATABASE_URL: postgresql+asyncpg://${MS1_DB_USER}:${MS1_DB_PASSWORD}@ms1-db:5432/${MS1_DB_NAME}
       POLICY_FILE: /workspace/shared/policy/role-permissions.yaml
+      # The EXACT issuer found in tokens (public URL) and where to fetch the keys (container URL).
+      KEYCLOAK_ISSUER: http://localhost:${KEYCLOAK_HTTP_PORT:-8080}/realms/clinilink
+      KEYCLOAK_JWKS_URL: http://keycloak:8080/realms/clinilink/protocol/openid-connect/certs
+      JWT_AUDIENCE: clinilink-api
+      # Keycloak Admin API (MS1 -> Keycloak). Same variable that Keycloak imports as the client secret.
+      KEYCLOAK_BASE_URL: http://keycloak:8080
+      MS1_KC_ADMIN_CLIENT_SECRET: ${MS1_KC_ADMIN_CLIENT_SECRET:?set MS1_KC_ADMIN_CLIENT_SECRET in infra/.env}
       # Bind mounts on Windows do not always deliver file events: poll instead.
       WATCHFILES_FORCE_POLLING: "true"
+      MS1_INTERNAL_API_KEY: ${MS1_INTERNAL_API_KEY:?set MS1_INTERNAL_API_KEY in infra/.env}
+      AUTH_ALLOWED_REDIRECT_URIS: http://localhost:5173/*,http://localhost:3000/*
+      AUTH_LOGOUT_CLIENT_IDS: clinilink-web,clinilink-dev-tools
     command:
       - sh
       - -c
@@ -219,72 +229,16 @@ services:
       ms1-db:
         condition: service_healthy
     healthcheck:
-      # TCP-level check until phase 4 wires the real readiness endpoint.
-      test: ["CMD", "python", "-c", "import socket; socket.create_connection(('127.0.0.1', 8000), 2)"]
+      # Readiness endpoint: urlopen raises on HTTP 503, so the check fails when the DB is down.
+      test:
+        - CMD
+        - python
+        - -c
+        - "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/health/ready', timeout=3)"
       interval: 10s
       timeout: 5s
       retries: 6
       start_period: 15s
-
-  # ---------- Frontend ----------
-  frontend:
-    build:
-      context: ../frontend
-      args:
-        NEXT_PUBLIC_SITE_URL: http://localhost:3000
-    image: clinilink/frontend:0.1
-    container_name: clinilink-frontend
-    ports:
-      - "3000:3000"     # http://localhost:3000
-    restart: unless-stopped
-    networks:
-      - clinilink-net
-
-  # ---------- MS4: Queue & Resource Management ----------
-  queue-db:
-    image: postgres:16-alpine
-    container_name: clinilink-queue-db
-    environment:
-      POSTGRES_DB: queue_db
-      POSTGRES_USER: queue
-      POSTGRES_PASSWORD: queue
-    volumes:
-      - queue-db-data:/var/lib/postgresql/data
-    healthcheck:
-      test: ["CMD-SHELL", "pg_isready -U queue -d queue_db"]
-      interval: 5s
-      timeout: 3s
-      retries: 10
-    restart: unless-stopped
-    networks:
-      - clinilink-net
-
-  queue-resource-service:
-    build: ../queue-resource-service
-    image: clinilink/queue-resource-service:1.0
-    container_name: clinilink-queue-resource-service
-    environment:
-      DATABASE_URL: postgresql+asyncpg://queue:queue@queue-db:5432/queue_db
-      RABBITMQ_URL: amqp://clinilink:clinilink@rabbitmq:5672/clinilink
-      REDIS_URL: redis://redis:6379/0
-      TIMEZONE: Europe/Paris
-      # Dev mode: accepts unsigned tokens. To check Keycloak's signatures instead, set
-      #   AUTH_JWKS_URL: http://keycloak:8080/realms/clinilink/protocol/openid-connect/certs
-      #   AUTH_ISSUER: http://localhost:8080/realms/clinilink
-      AUTH_ALLOW_UNVERIFIED: "true"
-    ports:
-      - "8004:8000"     # http://localhost:8004/api/v1/queues/docs
-    depends_on:
-      queue-db:
-        condition: service_healthy
-      rabbitmq:
-        condition: service_healthy
-      redis:
-        condition: service_healthy
-    restart: unless-stopped
-    networks:
-      - clinilink-net
-
   # ---- tools (profile "tools": never started by a plain `up`) ----
 
   dev-tools:
@@ -314,10 +268,13 @@ services:
       <<: *dev-tools-env
       APP_ENV: ${APP_ENV:-dev}
       MS1_DATABASE_URL: postgresql+asyncpg://${MS1_DB_USER}:${MS1_DB_PASSWORD}@ms1-db:5432/${MS1_DB_NAME}
+      RABBITMQ_URL: amqp://${RABBITMQ_USER:?set RABBITMQ_USER in infra/.env}:${RABBITMQ_PASSWORD:?set RABBITMQ_PASSWORD in infra/.env}@rabbitmq:5672/%2F
       POLICY_FILE: /workspace/shared/policy/role-permissions.yaml
       DEV_ACCOUNTS_FILE: /workspace/shared/dev/dev-accounts.json
     depends_on:
       ms1-db:
+        condition: service_healthy
+      rabbitmq:
         condition: service_healthy
     entrypoint: ["python", "-m", "src.interfaces.cli"]
 

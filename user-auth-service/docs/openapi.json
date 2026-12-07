@@ -1,0 +1,2764 @@
+{
+  "components": {
+    "schemas": {
+      "AccountStatus": {
+        "enum": [
+          "ACTIVE",
+          "DEACTIVATED",
+          "PENDING"
+        ],
+        "title": "AccountStatus",
+        "type": "string"
+      },
+      "AuthorizationContextResponse": {
+        "properties": {
+          "permissions": {
+            "description": "Empty unless the account is ACTIVE.",
+            "items": {
+              "type": "string"
+            },
+            "title": "Permissions",
+            "type": "array"
+          },
+          "roles": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Roles",
+            "type": "array"
+          },
+          "staff_assignments": {
+            "description": "STAFF accounts only, and only while ACTIVE.",
+            "items": {
+              "$ref": "#/components/schemas/TargetRef"
+            },
+            "title": "Staff Assignments",
+            "type": "array"
+          },
+          "staff_assignments_version": {
+            "title": "Staff Assignments Version",
+            "type": "integer"
+          },
+          "status": {
+            "title": "Status",
+            "type": "string"
+          },
+          "user_id": {
+            "format": "uuid",
+            "title": "User Id",
+            "type": "string"
+          },
+          "version": {
+            "description": "Version of the user account.",
+            "title": "Version",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "user_id",
+          "status",
+          "roles",
+          "permissions",
+          "version",
+          "staff_assignments",
+          "staff_assignments_version"
+        ],
+        "title": "AuthorizationContextResponse",
+        "type": "object"
+      },
+      "AuthorizationUrlResponse": {
+        "properties": {
+          "authorization_url": {
+            "description": "Open this URL in the browser: Keycloak shows its own page.",
+            "title": "Authorization Url",
+            "type": "string"
+          }
+        },
+        "required": [
+          "authorization_url"
+        ],
+        "title": "AuthorizationUrlResponse",
+        "type": "object"
+      },
+      "ChangeRoleRequest": {
+        "additionalProperties": false,
+        "description": "Replace the single role of an account.",
+        "properties": {
+          "role": {
+            "$ref": "#/components/schemas/RoleName",
+            "description": "ADMIN may assign DOCTOR and STAFF; SUPER_ADMIN may assign any role."
+          },
+          "version": {
+            "anyOf": [
+              {
+                "minimum": 1.0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Optional optimistic lock: account version last read. Mismatch returns 409.",
+            "title": "Version"
+          }
+        },
+        "required": [
+          "role"
+        ],
+        "title": "ChangeRoleRequest",
+        "type": "object"
+      },
+      "CreateUserRequest": {
+        "additionalProperties": false,
+        "description": "An administrator creates an account for a doctor, staff member or administrator.",
+        "properties": {
+          "date_of_birth": {
+            "anyOf": [
+              {
+                "format": "date",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "examples": [
+              "1985-03-02"
+            ],
+            "title": "Date Of Birth"
+          },
+          "email": {
+            "examples": [
+              "new.doctor@clinilink.test"
+            ],
+            "maxLength": 254,
+            "minLength": 3,
+            "title": "Email",
+            "type": "string"
+          },
+          "first_name": {
+            "examples": [
+              "New"
+            ],
+            "maxLength": 100,
+            "minLength": 1,
+            "title": "First Name",
+            "type": "string"
+          },
+          "last_name": {
+            "examples": [
+              "Doctor"
+            ],
+            "maxLength": 100,
+            "minLength": 1,
+            "title": "Last Name",
+            "type": "string"
+          },
+          "phone": {
+            "anyOf": [
+              {
+                "maxLength": 32,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "examples": [
+              "+33612345678"
+            ],
+            "title": "Phone"
+          },
+          "role": {
+            "$ref": "#/components/schemas/RoleName",
+            "description": "ADMIN may create DOCTOR and STAFF; SUPER_ADMIN may create any role."
+          }
+        },
+        "required": [
+          "email",
+          "first_name",
+          "last_name",
+          "role"
+        ],
+        "title": "CreateUserRequest",
+        "type": "object"
+      },
+      "CreatedUserResponse": {
+        "properties": {
+          "created_at": {
+            "format": "date-time",
+            "title": "Created At",
+            "type": "string"
+          },
+          "date_of_birth": {
+            "anyOf": [
+              {
+                "format": "date",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Date Of Birth"
+          },
+          "email": {
+            "title": "Email",
+            "type": "string"
+          },
+          "first_name": {
+            "title": "First Name",
+            "type": "string"
+          },
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "last_name": {
+            "title": "Last Name",
+            "type": "string"
+          },
+          "phone": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Phone"
+          },
+          "role": {
+            "title": "Role",
+            "type": "string"
+          },
+          "setup_email_sent": {
+            "description": "False when the account exists but the set-password e-mail could not be sent.",
+            "title": "Setup Email Sent",
+            "type": "boolean"
+          },
+          "status": {
+            "title": "Status",
+            "type": "string"
+          },
+          "updated_at": {
+            "format": "date-time",
+            "title": "Updated At",
+            "type": "string"
+          },
+          "version": {
+            "title": "Version",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "id",
+          "email",
+          "first_name",
+          "last_name",
+          "phone",
+          "date_of_birth",
+          "role",
+          "status",
+          "version",
+          "created_at",
+          "updated_at",
+          "setup_email_sent"
+        ],
+        "title": "CreatedUserResponse",
+        "type": "object"
+      },
+      "HTTPValidationError": {
+        "properties": {
+          "detail": {
+            "items": {
+              "$ref": "#/components/schemas/ValidationError"
+            },
+            "title": "Detail",
+            "type": "array"
+          }
+        },
+        "title": "HTTPValidationError",
+        "type": "object"
+      },
+      "LogoutRequest": {
+        "additionalProperties": false,
+        "description": "Send `refresh_token` to end one session, or `all_sessions: true` to end every session.",
+        "properties": {
+          "all_sessions": {
+            "default": false,
+            "description": "End every Keycloak session of the caller (all devices). Takes precedence over `refresh_token`.",
+            "title": "All Sessions",
+            "type": "boolean"
+          },
+          "refresh_token": {
+            "anyOf": [
+              {
+                "maxLength": 8192,
+                "minLength": 20,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The refresh token of the session to end. It must belong to the caller.",
+            "title": "Refresh Token"
+          }
+        },
+        "title": "LogoutRequest",
+        "type": "object"
+      },
+      "Pagination": {
+        "properties": {
+          "limit": {
+            "title": "Limit",
+            "type": "integer"
+          },
+          "page": {
+            "title": "Page",
+            "type": "integer"
+          },
+          "total_pages": {
+            "title": "Total Pages",
+            "type": "integer"
+          },
+          "total_records": {
+            "title": "Total Records",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "page",
+          "limit",
+          "total_records",
+          "total_pages"
+        ],
+        "title": "Pagination",
+        "type": "object"
+      },
+      "ProblemDetails": {
+        "description": "RFC 7807 problem document with CliniLink extensions.",
+        "properties": {
+          "code": {
+            "examples": [
+              "VALIDATION_FAILED"
+            ],
+            "title": "Code",
+            "type": "string"
+          },
+          "correlation_id": {
+            "title": "Correlation Id",
+            "type": "string"
+          },
+          "detail": {
+            "title": "Detail",
+            "type": "string"
+          },
+          "errors": {
+            "anyOf": [
+              {
+                "items": {
+                  "$ref": "#/components/schemas/ProblemError"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Errors"
+          },
+          "instance": {
+            "examples": [
+              "/api/v1/users/me"
+            ],
+            "title": "Instance",
+            "type": "string"
+          },
+          "status": {
+            "examples": [
+              400
+            ],
+            "title": "Status",
+            "type": "integer"
+          },
+          "title": {
+            "examples": [
+              "Validation Failed"
+            ],
+            "title": "Title",
+            "type": "string"
+          },
+          "type": {
+            "examples": [
+              "https://clinilink.com/errors/validation-failed"
+            ],
+            "title": "Type",
+            "type": "string"
+          }
+        },
+        "required": [
+          "type",
+          "title",
+          "status",
+          "code",
+          "detail",
+          "instance",
+          "correlation_id"
+        ],
+        "title": "ProblemDetails",
+        "type": "object"
+      },
+      "ProblemError": {
+        "properties": {
+          "field": {
+            "title": "Field",
+            "type": "string"
+          },
+          "message": {
+            "title": "Message",
+            "type": "string"
+          }
+        },
+        "required": [
+          "field",
+          "message"
+        ],
+        "title": "ProblemError",
+        "type": "object"
+      },
+      "ProvisionProfileRequest": {
+        "additionalProperties": false,
+        "description": "Optional extras for first-time provisioning. Name and email come from the token.",
+        "properties": {
+          "date_of_birth": {
+            "anyOf": [
+              {
+                "format": "date",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "examples": [
+              "1990-05-17"
+            ],
+            "title": "Date Of Birth"
+          },
+          "phone": {
+            "anyOf": [
+              {
+                "maxLength": 32,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "examples": [
+              "+33612345678"
+            ],
+            "title": "Phone"
+          }
+        },
+        "title": "ProvisionProfileRequest",
+        "type": "object"
+      },
+      "ReplaceAssignmentsRequest": {
+        "additionalProperties": false,
+        "description": "The COMPLETE new set of targets. Targets missing from it are removed.",
+        "properties": {
+          "targets": {
+            "items": {
+              "$ref": "#/components/schemas/TargetRef"
+            },
+            "maxItems": 200,
+            "title": "Targets",
+            "type": "array"
+          },
+          "version": {
+            "anyOf": [
+              {
+                "minimum": 0.0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Optional optimistic lock: the `version` you last read (0 = never assigned).",
+            "title": "Version"
+          }
+        },
+        "required": [
+          "targets"
+        ],
+        "title": "ReplaceAssignmentsRequest",
+        "type": "object"
+      },
+      "RoleName": {
+        "enum": [
+          "PATIENT",
+          "DOCTOR",
+          "STAFF",
+          "ADMIN",
+          "SUPER_ADMIN"
+        ],
+        "title": "RoleName",
+        "type": "string"
+      },
+      "StaffAssignmentsResponse": {
+        "properties": {
+          "staff_user_id": {
+            "format": "uuid",
+            "title": "Staff User Id",
+            "type": "string"
+          },
+          "targets": {
+            "items": {
+              "$ref": "#/components/schemas/TargetRef"
+            },
+            "title": "Targets",
+            "type": "array"
+          },
+          "version": {
+            "title": "Version",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "staff_user_id",
+          "targets",
+          "version"
+        ],
+        "title": "StaffAssignmentsResponse",
+        "type": "object"
+      },
+      "StaffSnapshotItem": {
+        "properties": {
+          "staff_user_id": {
+            "format": "uuid",
+            "title": "Staff User Id",
+            "type": "string"
+          },
+          "status": {
+            "description": "Account status; ignore the targets unless it is ACTIVE.",
+            "title": "Status",
+            "type": "string"
+          },
+          "targets": {
+            "items": {
+              "$ref": "#/components/schemas/TargetRef"
+            },
+            "title": "Targets",
+            "type": "array"
+          },
+          "version": {
+            "description": "aggregate_version of the staff_assignment stream.",
+            "title": "Version",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "staff_user_id",
+          "status",
+          "version",
+          "targets"
+        ],
+        "title": "StaffSnapshotItem",
+        "type": "object"
+      },
+      "StaffSnapshotResponse": {
+        "properties": {
+          "data": {
+            "items": {
+              "$ref": "#/components/schemas/StaffSnapshotItem"
+            },
+            "title": "Data",
+            "type": "array"
+          },
+          "generated_at": {
+            "format": "date-time",
+            "title": "Generated At",
+            "type": "string"
+          },
+          "pagination": {
+            "$ref": "#/components/schemas/Pagination"
+          }
+        },
+        "required": [
+          "generated_at",
+          "data",
+          "pagination"
+        ],
+        "title": "StaffSnapshotResponse",
+        "type": "object"
+      },
+      "TargetKind": {
+        "description": "Kind of external entity a staff member can be assigned to.",
+        "enum": [
+          "DOCTOR",
+          "FACILITY"
+        ],
+        "title": "TargetKind",
+        "type": "string"
+      },
+      "TargetRef": {
+        "additionalProperties": false,
+        "description": "A doctor or facility the staff member works for (an EXTERNAL id owned by MS2).",
+        "properties": {
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "kind": {
+            "$ref": "#/components/schemas/TargetKind"
+          }
+        },
+        "required": [
+          "kind",
+          "id"
+        ],
+        "title": "TargetRef",
+        "type": "object"
+      },
+      "UpdateProfileRequest": {
+        "additionalProperties": false,
+        "description": "Full replacement of the editable fields. The email cannot be changed.",
+        "properties": {
+          "date_of_birth": {
+            "anyOf": [
+              {
+                "format": "date",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "examples": [
+              "1990-05-17"
+            ],
+            "title": "Date Of Birth"
+          },
+          "first_name": {
+            "examples": [
+              "Pauline"
+            ],
+            "maxLength": 100,
+            "minLength": 1,
+            "title": "First Name",
+            "type": "string"
+          },
+          "last_name": {
+            "examples": [
+              "Martin"
+            ],
+            "maxLength": 100,
+            "minLength": 1,
+            "title": "Last Name",
+            "type": "string"
+          },
+          "phone": {
+            "anyOf": [
+              {
+                "maxLength": 32,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "examples": [
+              "+33612345678"
+            ],
+            "title": "Phone"
+          },
+          "version": {
+            "anyOf": [
+              {
+                "minimum": 1.0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Optional optimistic lock: the version you last read. Mismatch gives 409.",
+            "title": "Version"
+          }
+        },
+        "required": [
+          "first_name",
+          "last_name"
+        ],
+        "title": "UpdateProfileRequest",
+        "type": "object"
+      },
+      "UserPageResponse": {
+        "properties": {
+          "data": {
+            "items": {
+              "$ref": "#/components/schemas/UserProfileResponse"
+            },
+            "title": "Data",
+            "type": "array"
+          },
+          "pagination": {
+            "$ref": "#/components/schemas/Pagination"
+          }
+        },
+        "required": [
+          "data",
+          "pagination"
+        ],
+        "title": "UserPageResponse",
+        "type": "object"
+      },
+      "UserProfileResponse": {
+        "properties": {
+          "created_at": {
+            "format": "date-time",
+            "title": "Created At",
+            "type": "string"
+          },
+          "date_of_birth": {
+            "anyOf": [
+              {
+                "format": "date",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Date Of Birth"
+          },
+          "email": {
+            "title": "Email",
+            "type": "string"
+          },
+          "first_name": {
+            "title": "First Name",
+            "type": "string"
+          },
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "last_name": {
+            "title": "Last Name",
+            "type": "string"
+          },
+          "phone": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Phone"
+          },
+          "role": {
+            "title": "Role",
+            "type": "string"
+          },
+          "status": {
+            "title": "Status",
+            "type": "string"
+          },
+          "updated_at": {
+            "format": "date-time",
+            "title": "Updated At",
+            "type": "string"
+          },
+          "version": {
+            "title": "Version",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "id",
+          "email",
+          "first_name",
+          "last_name",
+          "phone",
+          "date_of_birth",
+          "role",
+          "status",
+          "version",
+          "created_at",
+          "updated_at"
+        ],
+        "title": "UserProfileResponse",
+        "type": "object"
+      },
+      "ValidationError": {
+        "properties": {
+          "loc": {
+            "items": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "integer"
+                }
+              ]
+            },
+            "title": "Location",
+            "type": "array"
+          },
+          "msg": {
+            "title": "Message",
+            "type": "string"
+          },
+          "type": {
+            "title": "Error Type",
+            "type": "string"
+          }
+        },
+        "required": [
+          "loc",
+          "msg",
+          "type"
+        ],
+        "title": "ValidationError",
+        "type": "object"
+      }
+    },
+    "securitySchemes": {
+      "InternalApiKey": {
+        "description": "Shared secret between CliniLink services (env MS1_INTERNAL_API_KEY). Internal endpoints must never be reachable from the public network.",
+        "in": "header",
+        "name": "X-Internal-Api-Key",
+        "type": "apiKey"
+      },
+      "KeycloakBearer": {
+        "bearerFormat": "JWT",
+        "description": "Keycloak access token for realm `clinilink` (audience `clinilink-api`). In development, get one from the `clinilink-dev-tools` client (see infra/keycloak/README.md) and paste it here without the word Bearer.",
+        "scheme": "bearer",
+        "type": "http"
+      }
+    }
+  },
+  "info": {
+    "description": "MS1 of CliniLink: user profiles, roles and staff assignments. Authentication is done by Keycloak; send its access token as `Authorization: Bearer <token>`.",
+    "title": "CliniLink User Authentication Service",
+    "version": "0.1.0"
+  },
+  "openapi": "3.1.0",
+  "paths": {
+    "/api/v1/admin/staff/{staff_id}/assignments": {
+      "get": {
+        "description": "Needs permission `staff:assign` (ADMIN, SUPER_ADMIN). Accounts that are not STAFF simply have an empty set. `version` starts at 0.",
+        "operationId": "read_assignments_api_v1_admin_staff__staff_id__assignments_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "staff_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Staff Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/StaffAssignmentsResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "Missing, invalid or expired access token",
+            "media_type": "application/problem+json"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "The caller is not allowed to do this",
+            "media_type": "application/problem+json"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "No such account",
+            "media_type": "application/problem+json"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "KeycloakBearer": []
+          }
+        ],
+        "summary": "Read the doctors and facilities a staff member works for",
+        "tags": [
+          "admin: staff assignments"
+        ]
+      },
+      "put": {
+        "description": "Needs permission `staff:assign`. Send the COMPLETE new set: targets that are missing are removed. Emits `StaffAssigned` / `StaffUnassigned` per changed target. Only an ACTIVE STAFF account may receive targets; an empty set is always allowed. Doctor and facility ids are external references and are not verified here. Repeating the same request changes nothing.",
+        "operationId": "replace_assignments_api_v1_admin_staff__staff_id__assignments_put",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "staff_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Staff Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ReplaceAssignmentsRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/StaffAssignmentsResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "Validation failed, or the account is not STAFF",
+            "media_type": "application/problem+json"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "Missing, invalid or expired access token",
+            "media_type": "application/problem+json"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "Not allowed, or the account is deactivated",
+            "media_type": "application/problem+json"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "No such account",
+            "media_type": "application/problem+json"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "Stale `version`",
+            "media_type": "application/problem+json"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "KeycloakBearer": []
+          }
+        ],
+        "summary": "Replace the doctors and facilities a staff member works for",
+        "tags": [
+          "admin: staff assignments"
+        ]
+      }
+    },
+    "/api/v1/admin/users": {
+      "get": {
+        "description": "Needs permission `user:read:any` (ADMIN, SUPER_ADMIN).",
+        "operationId": "list_users_api_v1_admin_users_get",
+        "parameters": [
+          {
+            "description": "Matches e-mail, first name or last name.",
+            "in": "query",
+            "name": "q",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "maxLength": 100,
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Matches e-mail, first name or last name.",
+              "title": "Q"
+            }
+          },
+          {
+            "in": "query",
+            "name": "role",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "$ref": "#/components/schemas/RoleName"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Role"
+            }
+          },
+          {
+            "in": "query",
+            "name": "status",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "$ref": "#/components/schemas/AccountStatus"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Status"
+            }
+          },
+          {
+            "in": "query",
+            "name": "page",
+            "required": false,
+            "schema": {
+              "default": 1,
+              "minimum": 1,
+              "title": "Page",
+              "type": "integer"
+            }
+          },
+          {
+            "in": "query",
+            "name": "limit",
+            "required": false,
+            "schema": {
+              "default": 20,
+              "maximum": 100,
+              "minimum": 1,
+              "title": "Limit",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/UserPageResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "Missing, invalid or expired access token",
+            "media_type": "application/problem+json"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "The caller is not allowed to do this",
+            "media_type": "application/problem+json"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "Identity provider unavailable",
+            "media_type": "application/problem+json"
+          }
+        },
+        "security": [
+          {
+            "KeycloakBearer": []
+          }
+        ],
+        "summary": "Search user accounts",
+        "tags": [
+          "admin: users"
+        ]
+      },
+      "post": {
+        "description": "Needs permission `user:create:privileged`. ADMIN may create DOCTOR and STAFF; SUPER_ADMIN may create any role. Creates the Keycloak user with exactly this one role, the MS1 account and a `UserAccountCreated` event, then e-mails a link to verify the address and set a password.\n\n**Idempotency-Key** (UUID) is required. Repeating the same request with the same key returns the original result with `Idempotent-Replayed: true`. After a failure (for example 503) retry with the SAME key.",
+        "operationId": "create_user_api_v1_admin_users_post",
+        "parameters": [
+          {
+            "description": "A fresh UUID per logical request.",
+            "in": "header",
+            "name": "Idempotency-Key",
+            "required": true,
+            "schema": {
+              "description": "A fresh UUID per logical request.",
+              "format": "uuid",
+              "title": "Idempotency-Key",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CreateUserRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CreatedUserResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "Validation failed or Idempotency-Key missing/invalid",
+            "media_type": "application/problem+json"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "Missing, invalid or expired access token",
+            "media_type": "application/problem+json"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "Not allowed, or role not assignable by this caller",
+            "media_type": "application/problem+json"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "E-mail already registered, or the same request is still running",
+            "media_type": "application/problem+json"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "Idempotency-Key already used for a different request",
+            "media_type": "application/problem+json"
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "Identity provider unavailable",
+            "media_type": "application/problem+json"
+          }
+        },
+        "security": [
+          {
+            "KeycloakBearer": []
+          }
+        ],
+        "summary": "Create an account for a doctor, staff member or administrator",
+        "tags": [
+          "admin: users"
+        ]
+      }
+    },
+    "/api/v1/admin/users/{user_id}": {
+      "get": {
+        "operationId": "read_user_api_v1_admin_users__user_id__get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "user_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "User Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/UserProfileResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "Missing, invalid or expired access token",
+            "media_type": "application/problem+json"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "The caller is not allowed to do this",
+            "media_type": "application/problem+json"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "No such account",
+            "media_type": "application/problem+json"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "Identity provider unavailable",
+            "media_type": "application/problem+json"
+          }
+        },
+        "security": [
+          {
+            "KeycloakBearer": []
+          }
+        ],
+        "summary": "Read one user account",
+        "tags": [
+          "admin: users"
+        ]
+      }
+    },
+    "/api/v1/admin/users/{user_id}/deactivate": {
+      "post": {
+        "description": "Needs permission `user:deactivate`. ADMIN may deactivate PATIENT, DOCTOR and STAFF accounts; SUPER_ADMIN any account except their own. Disables the Keycloak user AND revokes all its sessions; MS1 stops serving the account immediately. Repeating the call re-applies the Keycloak side.\n\n**Idempotency-Key** (UUID) is required. Repeating the same request with the same key returns the original result with `Idempotent-Replayed: true`. After a failure (for example 503) retry with the SAME key.",
+        "operationId": "deactivate_user_api_v1_admin_users__user_id__deactivate_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "user_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "User Id",
+              "type": "string"
+            }
+          },
+          {
+            "description": "A fresh UUID per logical request.",
+            "in": "header",
+            "name": "Idempotency-Key",
+            "required": true,
+            "schema": {
+              "description": "A fresh UUID per logical request.",
+              "format": "uuid",
+              "title": "Idempotency-Key",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/UserProfileResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "Idempotency-Key missing or invalid",
+            "media_type": "application/problem+json"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "Missing, invalid or expired access token",
+            "media_type": "application/problem+json"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "The caller is not allowed to do this",
+            "media_type": "application/problem+json"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "No such account",
+            "media_type": "application/problem+json"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "Same request still running, or this would remove the last SUPER_ADMIN",
+            "media_type": "application/problem+json"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "Idempotency-Key already used for a different request",
+            "media_type": "application/problem+json"
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "Identity provider unavailable",
+            "media_type": "application/problem+json"
+          }
+        },
+        "security": [
+          {
+            "KeycloakBearer": []
+          }
+        ],
+        "summary": "Deactivate an account",
+        "tags": [
+          "admin: users"
+        ]
+      }
+    },
+    "/api/v1/admin/users/{user_id}/reactivate": {
+      "post": {
+        "description": "Needs permission `user:deactivate`. Re-enables the Keycloak user and lets MS1 serve the account again. Repeating the call re-applies the Keycloak side.\n\n**Idempotency-Key** (UUID) is required. Repeating the same request with the same key returns the original result with `Idempotent-Replayed: true`. After a failure (for example 503) retry with the SAME key.",
+        "operationId": "reactivate_user_api_v1_admin_users__user_id__reactivate_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "user_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "User Id",
+              "type": "string"
+            }
+          },
+          {
+            "description": "A fresh UUID per logical request.",
+            "in": "header",
+            "name": "Idempotency-Key",
+            "required": true,
+            "schema": {
+              "description": "A fresh UUID per logical request.",
+              "format": "uuid",
+              "title": "Idempotency-Key",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/UserProfileResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "Idempotency-Key missing or invalid",
+            "media_type": "application/problem+json"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "Missing, invalid or expired access token",
+            "media_type": "application/problem+json"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "The caller is not allowed to do this",
+            "media_type": "application/problem+json"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "No such account",
+            "media_type": "application/problem+json"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "Same request still running",
+            "media_type": "application/problem+json"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "Idempotency-Key already used for a different request",
+            "media_type": "application/problem+json"
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "Identity provider unavailable",
+            "media_type": "application/problem+json"
+          }
+        },
+        "security": [
+          {
+            "KeycloakBearer": []
+          }
+        ],
+        "summary": "Reactivate an account",
+        "tags": [
+          "admin: users"
+        ]
+      }
+    },
+    "/api/v1/admin/users/{user_id}/roles": {
+      "put": {
+        "description": "Needs permission `role:assign`. ADMIN may assign DOCTOR and STAFF to PATIENT, DOCTOR or STAFF accounts; SUPER_ADMIN may assign any role to any account except their own. The Keycloak role is replaced too (exactly one role). Moving an account away from STAFF removes its staff assignments. Repeating the call re-applies the Keycloak side.",
+        "operationId": "change_role_api_v1_admin_users__user_id__roles_put",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "user_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "User Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ChangeRoleRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/UserProfileResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "Validation failed",
+            "media_type": "application/problem+json"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "Missing, invalid or expired access token",
+            "media_type": "application/problem+json"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "The caller is not allowed to do this",
+            "media_type": "application/problem+json"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "No such account",
+            "media_type": "application/problem+json"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "Stale `version`, or this would remove the last active SUPER_ADMIN",
+            "media_type": "application/problem+json"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "Identity provider unavailable",
+            "media_type": "application/problem+json"
+          }
+        },
+        "security": [
+          {
+            "KeycloakBearer": []
+          }
+        ],
+        "summary": "Replace the role of an account",
+        "tags": [
+          "admin: users"
+        ]
+      }
+    },
+    "/api/v1/auth/login": {
+      "get": {
+        "description": "Public. Redirects the browser to Keycloak's login page.\n\nMS1 never sees a password: Keycloak shows its own page. The client app generates a `state` and a PKCE `code_verifier` (keeps it) and sends `base64url(SHA-256(verifier))` as `code_challenge`. After the redirect back to `redirect_uri?code=...&state=...`, the client exchanges the code at Keycloak's token endpoint with its `code_verifier`, and then calls `POST /api/v1/users/me`.",
+        "operationId": "login_api_v1_auth_login_get",
+        "parameters": [
+          {
+            "description": "Where Keycloak sends the browser back. Must match the allow-list.",
+            "in": "query",
+            "name": "redirect_uri",
+            "required": true,
+            "schema": {
+              "description": "Where Keycloak sends the browser back. Must match the allow-list.",
+              "examples": [
+                "http://localhost:5173/callback"
+              ],
+              "maxLength": 2048,
+              "title": "Redirect Uri",
+              "type": "string"
+            }
+          },
+          {
+            "description": "Random value chosen by the client (CSRF protection). Returned unchanged.",
+            "in": "query",
+            "name": "state",
+            "required": true,
+            "schema": {
+              "description": "Random value chosen by the client (CSRF protection). Returned unchanged.",
+              "maxLength": 256,
+              "minLength": 8,
+              "pattern": "^[A-Za-z0-9._~\\-]+$",
+              "title": "State",
+              "type": "string"
+            }
+          },
+          {
+            "description": "PKCE challenge: base64url(SHA-256(code_verifier)), no padding.",
+            "in": "query",
+            "name": "code_challenge",
+            "required": true,
+            "schema": {
+              "description": "PKCE challenge: base64url(SHA-256(code_verifier)), no padding.",
+              "maxLength": 128,
+              "minLength": 43,
+              "pattern": "^[A-Za-z0-9_\\-]+$",
+              "title": "Code Challenge",
+              "type": "string"
+            }
+          },
+          {
+            "description": "Only S256 is supported.",
+            "in": "query",
+            "name": "code_challenge_method",
+            "required": false,
+            "schema": {
+              "const": "S256",
+              "default": "S256",
+              "description": "Only S256 is supported.",
+              "title": "Code Challenge Method",
+              "type": "string"
+            }
+          },
+          {
+            "description": "Space-separated: openid (required), profile, email.",
+            "in": "query",
+            "name": "scope",
+            "required": false,
+            "schema": {
+              "default": "openid profile email",
+              "description": "Space-separated: openid (required), profile, email.",
+              "maxLength": 100,
+              "title": "Scope",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "nonce",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "maxLength": 256,
+                  "minLength": 8,
+                  "pattern": "^[A-Za-z0-9._~\\-]+$",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Nonce"
+            }
+          },
+          {
+            "description": "Language of the Keycloak page.",
+            "in": "query",
+            "name": "ui_locales",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "enum": [
+                    "en",
+                    "fr"
+                  ],
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Language of the Keycloak page.",
+              "title": "Ui Locales"
+            }
+          },
+          {
+            "description": "`redirect` answers 302; `json` returns the URL in a JSON body.",
+            "in": "query",
+            "name": "format",
+            "required": false,
+            "schema": {
+              "default": "redirect",
+              "description": "`redirect` answers 302; `json` returns the URL in a JSON body.",
+              "enum": [
+                "redirect",
+                "json"
+              ],
+              "title": "Format",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AuthorizationUrlResponse"
+                }
+              }
+            },
+            "description": "`format=json`: the URL as JSON"
+          },
+          "302": {
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            },
+            "description": "Redirect to the Keycloak page",
+            "headers": {
+              "Location": {
+                "description": "The Keycloak URL",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "Invalid parameter (redirect URI not allowed, scope, ...)",
+            "media_type": "application/problem+json"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Start the Keycloak login (redirect)",
+        "tags": [
+          "authentication"
+        ]
+      }
+    },
+    "/api/v1/auth/logout": {
+      "post": {
+        "description": "Needs a bearer access token. Send `refresh_token` to end that session, or `all_sessions: true` to end every session of the caller. The refresh token must belong to the caller. Repeating the call is harmless.\n\n**The access token stays valid until it expires (at most 5 minutes).** The client must discard its tokens now.",
+        "operationId": "logout_api_v1_auth_logout_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "anyOf": [
+                  {
+                    "$ref": "#/components/schemas/LogoutRequest"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "title": "Body"
+              }
+            }
+          }
+        },
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "Neither `refresh_token` nor `all_sessions`, or an invalid token",
+            "media_type": "application/problem+json"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "Missing, invalid or expired access token",
+            "media_type": "application/problem+json"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "The refresh token belongs to somebody else",
+            "media_type": "application/problem+json"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "Identity provider unavailable",
+            "media_type": "application/problem+json"
+          }
+        },
+        "security": [
+          {
+            "KeycloakBearer": []
+          }
+        ],
+        "summary": "Log out: end the Keycloak session(s)",
+        "tags": [
+          "authentication"
+        ]
+      }
+    },
+    "/api/v1/auth/register": {
+      "get": {
+        "description": "Public. Redirects the browser to Keycloak's registration page. A new account gets the PATIENT role and must verify its e-mail address (a mail is sent) before the first login completes.\n\nMS1 never sees a password: Keycloak shows its own page. The client app generates a `state` and a PKCE `code_verifier` (keeps it) and sends `base64url(SHA-256(verifier))` as `code_challenge`. After the redirect back to `redirect_uri?code=...&state=...`, the client exchanges the code at Keycloak's token endpoint with its `code_verifier`, and then calls `POST /api/v1/users/me`.",
+        "operationId": "register_api_v1_auth_register_get",
+        "parameters": [
+          {
+            "description": "Where Keycloak sends the browser back. Must match the allow-list.",
+            "in": "query",
+            "name": "redirect_uri",
+            "required": true,
+            "schema": {
+              "description": "Where Keycloak sends the browser back. Must match the allow-list.",
+              "examples": [
+                "http://localhost:5173/callback"
+              ],
+              "maxLength": 2048,
+              "title": "Redirect Uri",
+              "type": "string"
+            }
+          },
+          {
+            "description": "Random value chosen by the client (CSRF protection). Returned unchanged.",
+            "in": "query",
+            "name": "state",
+            "required": true,
+            "schema": {
+              "description": "Random value chosen by the client (CSRF protection). Returned unchanged.",
+              "maxLength": 256,
+              "minLength": 8,
+              "pattern": "^[A-Za-z0-9._~\\-]+$",
+              "title": "State",
+              "type": "string"
+            }
+          },
+          {
+            "description": "PKCE challenge: base64url(SHA-256(code_verifier)), no padding.",
+            "in": "query",
+            "name": "code_challenge",
+            "required": true,
+            "schema": {
+              "description": "PKCE challenge: base64url(SHA-256(code_verifier)), no padding.",
+              "maxLength": 128,
+              "minLength": 43,
+              "pattern": "^[A-Za-z0-9_\\-]+$",
+              "title": "Code Challenge",
+              "type": "string"
+            }
+          },
+          {
+            "description": "Only S256 is supported.",
+            "in": "query",
+            "name": "code_challenge_method",
+            "required": false,
+            "schema": {
+              "const": "S256",
+              "default": "S256",
+              "description": "Only S256 is supported.",
+              "title": "Code Challenge Method",
+              "type": "string"
+            }
+          },
+          {
+            "description": "Space-separated: openid (required), profile, email.",
+            "in": "query",
+            "name": "scope",
+            "required": false,
+            "schema": {
+              "default": "openid profile email",
+              "description": "Space-separated: openid (required), profile, email.",
+              "maxLength": 100,
+              "title": "Scope",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "nonce",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "maxLength": 256,
+                  "minLength": 8,
+                  "pattern": "^[A-Za-z0-9._~\\-]+$",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Nonce"
+            }
+          },
+          {
+            "description": "Language of the Keycloak page.",
+            "in": "query",
+            "name": "ui_locales",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "enum": [
+                    "en",
+                    "fr"
+                  ],
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Language of the Keycloak page.",
+              "title": "Ui Locales"
+            }
+          },
+          {
+            "description": "`redirect` answers 302; `json` returns the URL in a JSON body.",
+            "in": "query",
+            "name": "format",
+            "required": false,
+            "schema": {
+              "default": "redirect",
+              "description": "`redirect` answers 302; `json` returns the URL in a JSON body.",
+              "enum": [
+                "redirect",
+                "json"
+              ],
+              "title": "Format",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AuthorizationUrlResponse"
+                }
+              }
+            },
+            "description": "`format=json`: the URL as JSON"
+          },
+          "302": {
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            },
+            "description": "Redirect to the Keycloak page",
+            "headers": {
+              "Location": {
+                "description": "The Keycloak URL",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "Invalid parameter (redirect URI not allowed, scope, ...)",
+            "media_type": "application/problem+json"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Start the Keycloak self-registration (redirect)",
+        "tags": [
+          "authentication"
+        ]
+      }
+    },
+    "/api/v1/users/me": {
+      "get": {
+        "operationId": "read_my_profile_api_v1_users_me_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/UserProfileResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "Missing, invalid or expired access token",
+            "media_type": "application/problem+json"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "Account deactivated",
+            "media_type": "application/problem+json"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "No profile yet: call POST /api/v1/users/me",
+            "media_type": "application/problem+json"
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "Identity provider unavailable (signing keys)",
+            "media_type": "application/problem+json"
+          }
+        },
+        "security": [
+          {
+            "KeycloakBearer": []
+          }
+        ],
+        "summary": "Read my profile",
+        "tags": [
+          "users"
+        ]
+      },
+      "post": {
+        "description": "Call this right after a user's FIRST login. Creates the MS1 profile from the token claims (email, given_name, family_name). Only a self-registered PATIENT with a verified email may do this. Repeating the call returns the existing profile (200).",
+        "operationId": "provision_my_profile_api_v1_users_me_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "anyOf": [
+                  {
+                    "$ref": "#/components/schemas/ProvisionProfileRequest"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "title": "Body"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/UserProfileResponse"
+                }
+              }
+            },
+            "description": "The profile already existed"
+          },
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/UserProfileResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "Validation failed",
+            "media_type": "application/problem+json"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "Missing, invalid or expired access token",
+            "media_type": "application/problem+json"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "Not allowed to self-provision, or account deactivated",
+            "media_type": "application/problem+json"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "The email belongs to another account",
+            "media_type": "application/problem+json"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "Identity provider unavailable (signing keys)",
+            "media_type": "application/problem+json"
+          }
+        },
+        "security": [
+          {
+            "KeycloakBearer": []
+          }
+        ],
+        "summary": "Provision my profile (idempotent just-in-time)",
+        "tags": [
+          "users"
+        ]
+      },
+      "put": {
+        "operationId": "update_my_profile_api_v1_users_me_put",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/UpdateProfileRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/UserProfileResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "Validation failed (including an `email` field)",
+            "media_type": "application/problem+json"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "Missing, invalid or expired access token",
+            "media_type": "application/problem+json"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "Account deactivated",
+            "media_type": "application/problem+json"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "No profile yet: call POST /api/v1/users/me",
+            "media_type": "application/problem+json"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "Stale `version`",
+            "media_type": "application/problem+json"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "Identity provider unavailable (signing keys)",
+            "media_type": "application/problem+json"
+          }
+        },
+        "security": [
+          {
+            "KeycloakBearer": []
+          }
+        ],
+        "summary": "Update my profile (the email cannot be changed)",
+        "tags": [
+          "users"
+        ]
+      }
+    },
+    "/health": {
+      "get": {
+        "operationId": "live_health_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": {
+                    "type": "string"
+                  },
+                  "title": "Response Live Health Get",
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Liveness (alias of /health/live)",
+        "tags": [
+          "health"
+        ]
+      }
+    },
+    "/health/live": {
+      "get": {
+        "operationId": "live_health_live_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": {
+                    "type": "string"
+                  },
+                  "title": "Response Live Health Live Get",
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Liveness: the process is running",
+        "tags": [
+          "health"
+        ]
+      }
+    },
+    "/health/ready": {
+      "get": {
+        "operationId": "ready_health_ready_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Readiness: the service can serve requests",
+        "tags": [
+          "health"
+        ]
+      }
+    },
+    "/internal/v1/staff-assignments": {
+      "get": {
+        "description": "For MS3's local read model. Ordered by staff id. After loading it, apply `StaffAssigned` / `StaffUnassigned` events whose `aggregate_version` is greater than the row's `version`. Only staff with at least one target are listed.",
+        "operationId": "staff_assignments_snapshot_internal_v1_staff_assignments_get",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "page",
+            "required": false,
+            "schema": {
+              "default": 1,
+              "minimum": 1,
+              "title": "Page",
+              "type": "integer"
+            }
+          },
+          {
+            "in": "query",
+            "name": "limit",
+            "required": false,
+            "schema": {
+              "default": 100,
+              "maximum": 500,
+              "minimum": 1,
+              "title": "Limit",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/StaffSnapshotResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "Missing or invalid internal key",
+            "media_type": "application/problem+json"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "InternalApiKey": []
+          }
+        ],
+        "summary": "Bootstrap snapshot of every staff assignment",
+        "tags": [
+          "internal (service to service)"
+        ]
+      }
+    },
+    "/internal/v1/users/{user_id}/authorization-context": {
+      "get": {
+        "description": "Read-only. Deny by default: for a non-ACTIVE account `permissions` and `staff_assignments` are empty. Contains no personal data.",
+        "operationId": "authorization_context_internal_v1_users__user_id__authorization_context_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "user_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "User Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AuthorizationContextResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "Missing or invalid internal key",
+            "media_type": "application/problem+json"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "No such account",
+            "media_type": "application/problem+json"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "InternalApiKey": []
+          }
+        ],
+        "summary": "Status, role, permissions and staff assignments of a user",
+        "tags": [
+          "internal (service to service)"
+        ]
+      }
+    }
+  }
+}

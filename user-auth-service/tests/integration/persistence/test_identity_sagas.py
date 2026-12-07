@@ -8,7 +8,10 @@ import sqlalchemy as sa
 from sqlalchemy.ext.asyncio import AsyncEngine
 
 from src.application.identity import IdentityProvider
-from src.application.identity_sagas import create_privileged_account
+from src.application.identity_sagas import (
+    CreatePrivilegedAccountResult,
+    create_privileged_account,
+)
 from src.application.ports import UnitOfWork
 from src.domain.errors import (
     EmailAlreadyRegisteredError,
@@ -18,10 +21,6 @@ from src.domain.errors import (
 from src.domain.value_objects import AccountStatus, Actor, Email, FullName, RoleName
 from tests.fakes.identity import FakeIdentityProvider
 from tests.integration.persistence.helpers import NOW, SUPER_ADMIN, new_account
-from src.application.identity_sagas import (
-    CreatePrivilegedAccountResult,
-    create_privileged_account,
-)
 
 pytestmark = pytest.mark.integration
 
@@ -38,7 +37,7 @@ async def run(
     actor: Actor = ADMIN,
     role: RoleName = RoleName.DOCTOR,
     email: Email = EMAIL,
-) -> CreatePrivilegedAccountResult: 
+) -> CreatePrivilegedAccountResult:
     identity: IdentityProvider = fake
     return await create_privileged_account(
         new_uow,

@@ -1,0 +1,176 @@
+asyncapi: 2.6.0
+info:
+  title: CliniLink User Authentication Service Events
+  version: 0.1.0
+  description: >
+    Asynchronous domain events published from the MS1 transactional outbox
+    (`outbox_events`) to RabbitMQ (`clinilink.events` topic exchange) with
+    `X-Correlation-ID` propagation and dead-letter routing via `clinilink.dlx`.
+
+servers:
+  rabbitmq-dev:
+    url: rabbitmq:5672
+    protocol: amqp
+    protocolVersion: "0.9.1"
+    description: CliniLink RabbitMQ broker on clinilink-net
+
+defaultContentType: application/json
+
+channels:
+  user.account.created:
+    description: Emitted when a user account is created.
+    publish:
+      operationId: publishUserAccountCreated
+      headers:
+        $ref: "#/components/messages/EventHeaders"
+      message:
+        $ref: "#/components/messages/UserAccountCreated"
+
+  user.profile.updated:
+    description: Emitted when a user profile is updated.
+    publish:
+      operationId: publishUserProfileUpdated
+      headers:
+        $ref: "#/components/messages/EventHeaders"
+      message:
+        $ref: "#/components/messages/UserProfileUpdated"
+
+  user.role.changed:
+    description: Emitted when a user role changes.
+    publish:
+      operationId: publishUserRoleChanged
+      headers:
+        $ref: "#/components/messages/EventHeaders"
+      message:
+        $ref: "#/components/messages/UserRoleChanged"
+
+  user.deactivated:
+    description: Emitted when a user account is deactivated.
+    publish:
+      operationId: publishUserDeactivated
+      headers:
+        $ref: "#/components/messages/EventHeaders"
+      message:
+        $ref: "#/components/messages/UserDeactivated"
+
+  user.reactivated:
+    description: Emitted when a deactivated user account is reactivated.
+    publish:
+      operationId: publishUserReactivated
+      headers:
+        $ref: "#/components/messages/EventHeaders"
+      message:
+        $ref: "#/components/messages/UserReactivated"
+
+  staff.assigned:
+    description: Emitted when a staff assignment is created or updated.
+    publish:
+      operationId: publishStaffAssigned
+      headers:
+        $ref: "#/components/messages/EventHeaders"
+      message:
+        $ref: "#/components/messages/StaffAssigned"
+
+  staff.unassigned:
+    description: Emitted when a staff assignment is removed.
+    publish:
+      operationId: publishStaffUnassigned
+      headers:
+        $ref: "#/components/messages/EventHeaders"
+      message:
+        $ref: "#/components/messages/StaffUnassigned"
+
+components:
+  messages:
+    EventHeaders:
+      type: object
+      properties:
+        event_type:
+          type: string
+        event_version:
+          type: string
+        aggregate_type:
+          type: string
+          enum: [user, staff_assignment]
+        aggregate_id:
+          type: string
+          format: uuid
+        aggregate_version:
+          type: string
+        X-Correlation-ID:
+          type: string
+
+    UserAccountCreated:
+      name: UserAccountCreated
+      payload:
+        type: object
+        required: [user_id, email, first_name, last_name, role, created_by]
+        properties:
+          user_id: { type: string, format: uuid }
+          email: { type: string, format: email }
+          first_name: { type: string }
+          last_name: { type: string }
+          role: { type: string }
+          created_by: { type: ["string", "null"], format: uuid }
+
+    UserProfileUpdated:
+      name: UserProfileUpdated
+      payload:
+        type: object
+        required: [user_id, changed_fields]
+        properties:
+          user_id: { type: string, format: uuid }
+          changed_fields:
+            type: array
+            items: { type: string }
+
+    UserRoleChanged:
+      name: UserRoleChanged
+      payload:
+        type: object
+        required: [user_id, previous_role, new_role, changed_by]
+        properties:
+          user_id: { type: string, format: uuid }
+          previous_role: { type: string }
+          new_role: { type: string }
+          changed_by: { type: string, format: uuid }
+
+    UserDeactivated:
+      name: UserDeactivated
+      payload:
+        type: object
+        required: [user_id, deactivated_by]
+        properties:
+          user_id: { type: string, format: uuid }
+          deactivated_by: { type: string, format: uuid }
+
+    UserReactivated:
+      name: UserReactivated
+      payload:
+        type: object
+        required: [user_id, reactivated_by]
+        properties:
+          user_id: { type: string, format: uuid }
+          reactivated_by: { type: string, format: uuid }
+
+    StaffAssigned:
+      name: StaffAssigned
+      payload:
+        type: object
+        required: [staff_user_id, target_kind, target_id, assigned_by]
+        properties:
+          staff_user_id: { type: string, format: uuid }
+          target_kind: { type: string, enum: [DOCTOR, FACILITY] }
+          target_id: { type: string, format: uuid }
+          assigned_by: { type: string, format: uuid }
+
+    StaffUnassigned:
+      name: StaffUnassigned
+      payload:
+        type: object
+        required: [staff_user_id, target_kind, target_id, unassigned_by]
+        properties:
+          staff_user_id: { type: string, format: uuid }
+          target_kind: { type: string, enum: [DOCTOR, FACILITY] }
+          target_id: { type: string, format: uuid }
+          unassigned_by: { type: string, format: uuid }

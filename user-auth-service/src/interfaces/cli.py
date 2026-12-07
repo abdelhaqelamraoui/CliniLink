@@ -4,6 +4,7 @@
   docker compose -f infra/docker-compose.yml run --rm ms1-cli seed-dev
   docker compose -f infra/docker-compose.yml run --rm ms1-cli bootstrap-super-admin \
       --email <email> --keycloak-sub <uuid>
+  docker compose -f infra/docker-compose.yml run --rm ms1-cli relay-outbox --once
 
 Exit codes: 0 ok | 1 invalid input or configuration | 2 refused (seed-dev outside dev)
             | 3 precondition failed (e.g. a SUPER_ADMIN already exists, email taken).
@@ -30,9 +31,11 @@ from src.application.seeding import (
 )
 from src.domain.errors import DomainError, InvalidValueError
 from src.domain.value_objects import Email, FullName
+from src.infrastructure.messaging.relay import AioPikaPublisher, OutboxRelay, RelayConfig
 from src.infrastructure.persistence.database import create_engine, create_session_factory
 from src.infrastructure.persistence.unit_of_work import SqlAlchemyUnitOfWork
 from src.infrastructure.seed_data import SeedDataError, load_dev_accounts, load_role_policy
+from src.infrastructure.settings import load_relay_settings
 
 EXIT_FAILURE = 1
 EXIT_REFUSED = 2
@@ -69,6 +72,8 @@ def _build_parser() -> argparse.ArgumentParser:
     bootstrap.add_argument("--keycloak-sub", required=True, type=_uuid)
     bootstrap.add_argument("--first-name", default="Super")
     bootstrap.add_argument("--last-name", default="Administrator")
+    relay = commands.add_parser("relay-outbox", help="publish pending outbox events to RabbitMQ")
+    relay.add_argument("--once", action="store_true", help="process one batch and exit")
     return parser
 
 
@@ -96,6 +101,31 @@ async def _run(args: argparse.Namespace) -> int:
                 f"skipped={','.join(report.skipped) or '-'} "
                 f"staff_assignments_created={report.assignments_created}"
             )
+        elif args.command == "relay-outbox":
+            relay_settings = load_relay_settings()
+            publisher = AioPikaPublisher(relay_settings.rabbitmq_url)
+            relay = OutboxRelay(
+                session_factory=session_factory,
+                publisher=publisher,
+                config=RelayConfig(
+                    exchange=relay_settings.outbox_exchange,
+                    dlx_exchange=relay_settings.outbox_dlx_exchange,
+                    batch_size=relay_settings.outbox_batch_size,
+                    max_attempts=relay_settings.outbox_max_attempts,
+                    retry_base_delay_seconds=relay_settings.outbox_retry_base_delay_seconds,
+                    consumer_name=relay_settings.outbox_consumer_name,
+                ),
+            )
+            try:
+                if args.once:
+                    published = await relay.publish_batch(now=now)
+                    print(f"relay-outbox: published={published}")
+                else:
+                    await relay.run_forever(
+                        poll_interval_seconds=relay_settings.outbox_poll_interval_seconds
+                    )
+            finally:
+                await publisher.close()
         else:
             account_id = await bootstrap_super_admin(
                 uow_factory,
