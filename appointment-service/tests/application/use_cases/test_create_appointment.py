@@ -34,6 +34,14 @@ class FakeAppointmentRepository(AppointmentRepository):
     def find_expiration_candidates(self, now):
         return []
 
+    def find_reserved_overlapping_period(
+        self,
+        doctor_id,
+        start_at,
+        end_at,
+    ):
+        return []
+
 
 class FakeAvailabilityService(AvailabilityService):
     def __init__(self, result):

@@ -183,6 +183,25 @@ class Appointment:
         self.cancelled_by = cancelled_by
         self.version += 1
 
+    def cancel_automatically(self, reason: str) -> None:
+        """Cancel a reserved appointment through an automated operation."""
+
+        if self.__status != AppointmentStatus.RESERVED:
+            raise AppointmentCancellationError(
+                "Only reserved appointments can be cancelled automatically"
+            )
+
+        if not isinstance(reason, str) or not reason.strip():
+            raise AppointmentCancellationError(
+                "A cancellation reason is required"
+            )
+
+        self.transition_to(AppointmentStatus.CANCELLED)
+
+        self.cancellation_reason = reason.strip()
+        self.cancelled_by = None
+        self.version += 1
+
     def reschedule(
         self,
         new_start_at: datetime,

@@ -20,6 +20,18 @@ class SqlAlchemyAppointmentRepository(AppointmentRepository):
         self.session = session
 
     @staticmethod
+    def _ensure_timezone(
+        value: datetime | None,
+    ) -> datetime | None:
+        if value is None:
+            return None
+
+        if value.tzinfo is None or value.utcoffset() is None:
+            return value.replace(tzinfo=timezone.utc)
+
+        return value
+    
+    @staticmethod
     def _to_domain(model: AppointmentModel) -> Appointment:
         price = None
 
@@ -34,12 +46,18 @@ class SqlAlchemyAppointmentRepository(AppointmentRepository):
             patient_id=model.patient_id,
             doctor_id=model.doctor_id,
             facility_id=model.facility_id,
-            start_at=model.start_at,
-            end_at=model.end_at,
+            start_at=SqlAlchemyAppointmentRepository._ensure_timezone(
+                model.start_at
+            ),
+            end_at=SqlAlchemyAppointmentRepository._ensure_timezone(
+                model.end_at
+            ),
             price=price,
             status=AppointmentStatus(model.status),
             version=model.version,
-            checked_in_at=model.checked_in_at,
+            checked_in_at=SqlAlchemyAppointmentRepository._ensure_timezone(
+                model.checked_in_at
+            ),
             cancellation_reason=model.cancellation_reason,
             cancelled_by=model.cancelled_by,
         )
@@ -68,6 +86,22 @@ class SqlAlchemyAppointmentRepository(AppointmentRepository):
             cancelled_by=appointment.cancelled_by,
             version=appointment.version,
         )
+
+    @staticmethod
+    def _validate_period(
+        start_at: datetime,
+        end_at: datetime,
+    ) -> None:
+        if (
+            start_at.tzinfo is None
+            or start_at.utcoffset() is None
+            or end_at.tzinfo is None
+            or end_at.utcoffset() is None
+        ):
+            raise ValueError("Period datetimes must be timezone-aware")
+
+        if start_at >= end_at:
+            raise ValueError("Period start must be earlier than period end")
 
     def get_by_id(self, appointment_id: UUID) -> Appointment | None:
         model = self.session.get(AppointmentModel, appointment_id)
@@ -141,6 +175,29 @@ class SqlAlchemyAppointmentRepository(AppointmentRepository):
                 AppointmentModel.status == AppointmentStatus.RESERVED.value,
                 AppointmentModel.checked_in_at.is_(None),
                 AppointmentModel.start_at < now,
+            )
+            .order_by(AppointmentModel.start_at.asc())
+        )
+
+        models = self.session.scalars(statement).all()
+
+        return [self._to_domain(model) for model in models]
+
+    def find_reserved_overlapping_period(
+        self,
+        doctor_id: UUID,
+        start_at: datetime,
+        end_at: datetime,
+    ) -> list[Appointment]:
+        self._validate_period(start_at, end_at)
+
+        statement = (
+            select(AppointmentModel)
+            .where(
+                AppointmentModel.doctor_id == doctor_id,
+                AppointmentModel.status == AppointmentStatus.RESERVED.value,
+                AppointmentModel.start_at < end_at,
+                AppointmentModel.end_at > start_at,
             )
             .order_by(AppointmentModel.start_at.asc())
         )

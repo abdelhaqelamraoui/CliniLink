@@ -38,3 +38,12 @@ class AppointmentRepository(ABC):
         now: datetime,
     ) -> list[Appointment]:
         """Retrieve reserved, unchecked-in appointments whose start time has passed."""
+
+    @abstractmethod
+    def find_reserved_overlapping_period(
+        self,
+        doctor_id: UUID,
+        start_at: datetime,
+        end_at: datetime,
+    ) -> list[Appointment]:
+        """Retrieve reserved appointments overlapping a given period."""

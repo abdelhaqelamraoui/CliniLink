@@ -3,13 +3,13 @@ from datetime import datetime, timedelta, timezone
 from decimal import Decimal
 from uuid import uuid4
 
+from app.application.use_cases.expire_appointments import (
+    ExpireAppointmentsUseCase,
+)
 from app.domain.entities.appointment import Appointment
 from app.domain.enums.appointment_status import AppointmentStatus
 from app.domain.repositories.appointment_repository import AppointmentRepository
 from app.domain.value_objects.money import Money
-from app.application.use_cases.expire_appointments import (
-    ExpireAppointmentsUseCase,
-)
 
 
 class FakeAppointmentRepository(AppointmentRepository):
@@ -33,6 +33,14 @@ class FakeAppointmentRepository(AppointmentRepository):
     def find_expiration_candidates(self, now):
         self.requested_time = now
         return self.candidates
+
+    def find_reserved_overlapping_period(
+        self,
+        doctor_id,
+        start_at,
+        end_at,
+    ):
+        return []
 
 
 def create_reserved_appointment(start_at):

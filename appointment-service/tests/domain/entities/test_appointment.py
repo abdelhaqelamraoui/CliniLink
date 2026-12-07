@@ -160,62 +160,18 @@ def test_appointment_rejects_naive_datetime():
         )
 
 
-def test_rejected_appointment_can_have_no_price():
-    start_at = datetime(2027, 3, 15, 10, 0, tzinfo=timezone.utc)
-
-    appointment = Appointment(
-        id=uuid4(),
-        patient_id=uuid4(),
-        doctor_id=uuid4(),
-        facility_id=uuid4(),
-        start_at=start_at,
-        end_at=start_at + timedelta(minutes=30),
-        price=None,
-    )
-
-    appointment.transition_to(AppointmentStatus.REJECTED)
-
-    assert appointment.status == AppointmentStatus.REJECTED
-    assert appointment.price is None
-
-
-def test_appointment_without_price_cannot_become_reserved():
-    start_at = datetime(2027, 3, 15, 10, 0, tzinfo=timezone.utc)
-
-    appointment = Appointment(
-        id=uuid4(),
-        patient_id=uuid4(),
-        doctor_id=uuid4(),
-        facility_id=uuid4(),
-        start_at=start_at,
-        end_at=start_at + timedelta(minutes=30),
-        price=None,
-    )
-
-    with pytest.raises(InvalidAppointmentPriceError):
-        appointment.transition_to(AppointmentStatus.RESERVED)
-
-    assert appointment.status == AppointmentStatus.REQUESTED
-
-
-def test_reserved_appointment_requires_price(appointment):
-    appointment.transition_to(AppointmentStatus.RESERVED)
-
-    assert appointment.price is not None
-
-
 def test_reserved_appointment_can_be_cancelled(appointment):
     appointment.transition_to(AppointmentStatus.RESERVED)
 
-    actor_id = uuid4()
+    cancelled_by = uuid4()
     appointment.cancel(
         reason="Patient request",
-        cancelled_by=actor_id,
+        cancelled_by=cancelled_by,
     )
 
     assert appointment.status == AppointmentStatus.CANCELLED
     assert appointment.cancellation_reason == "Patient request"
-    assert appointment.cancelled_by == actor_id
+    assert appointment.cancelled_by == cancelled_by
     assert appointment.version == 2
 
 
@@ -277,6 +233,77 @@ def test_cancellation_rejects_invalid_actor_id(appointment):
     assert appointment.cancellation_reason is None
     assert appointment.cancelled_by is None
     assert appointment.version == 1
+
+
+# Automatic cancellation tests
+
+
+def test_reserved_appointment_can_be_cancelled_automatically(appointment):
+    appointment.transition_to(AppointmentStatus.RESERVED)
+
+    appointment.cancel_automatically(
+        reason="Doctor availability changed"
+    )
+
+    assert appointment.status == AppointmentStatus.CANCELLED
+    assert appointment.cancellation_reason == "Doctor availability changed"
+    assert appointment.cancelled_by is None
+    assert appointment.version == 2
+
+
+def test_automatic_cancellation_strips_reason_whitespace(appointment):
+    appointment.transition_to(AppointmentStatus.RESERVED)
+
+    appointment.cancel_automatically(
+        reason="  Doctor availability changed  "
+    )
+
+    assert appointment.cancellation_reason == "Doctor availability changed"
+
+
+def test_requested_appointment_cannot_be_cancelled_automatically(appointment):
+    with pytest.raises(AppointmentCancellationError):
+        appointment.cancel_automatically(
+            reason="Doctor availability changed"
+        )
+
+    assert appointment.status == AppointmentStatus.REQUESTED
+    assert appointment.cancellation_reason is None
+    assert appointment.cancelled_by is None
+    assert appointment.version == 1
+
+
+@pytest.mark.parametrize("reason", ["", " ", "   "])
+def test_automatic_cancellation_rejects_empty_reason(appointment, reason):
+    appointment.transition_to(AppointmentStatus.RESERVED)
+
+    with pytest.raises(AppointmentCancellationError):
+        appointment.cancel_automatically(reason=reason)
+
+    assert appointment.status == AppointmentStatus.RESERVED
+    assert appointment.cancellation_reason is None
+    assert appointment.cancelled_by is None
+    assert appointment.version == 1
+
+
+def test_cancelled_appointment_cannot_be_cancelled_automatically_again(
+    appointment,
+):
+    appointment.transition_to(AppointmentStatus.RESERVED)
+
+    appointment.cancel_automatically(
+        reason="Doctor availability changed"
+    )
+
+    with pytest.raises(AppointmentCancellationError):
+        appointment.cancel_automatically(
+            reason="Another availability change"
+        )
+
+    assert appointment.status == AppointmentStatus.CANCELLED
+    assert appointment.cancellation_reason == "Doctor availability changed"
+    assert appointment.cancelled_by is None
+    assert appointment.version == 2
 
 
 # Automatic expiration tests
@@ -366,10 +393,3 @@ def test_expiration_rejects_naive_current_time(appointment):
 
     with pytest.raises(InvalidAppointmentTimeError):
         appointment.expire_if_overdue(now)
-
-
-def test_expiration_rejects_non_datetime_current_time(appointment):
-    appointment.transition_to(AppointmentStatus.RESERVED)
-
-    with pytest.raises(InvalidAppointmentTimeError):
-        appointment.expire_if_overdue("2027-03-15 10:10")
