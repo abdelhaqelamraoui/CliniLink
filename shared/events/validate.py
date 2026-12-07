@@ -71,6 +71,18 @@ def strip_code(value: str) -> str:
     return value.strip().strip("`").strip()
 
 
+ROUTING_KEY = re.compile(r"[a-z][a-z0-9_]*(\.[a-z][a-z0-9_]*)+")
+ENVELOPE_REQUIRED = {
+    "event_id", "event_type", "event_version", "aggregate_id", "aggregate_version",
+    "occurred_at", "correlation_id", "producer", "payload",
+}
+
+
+def pascal_case(routing_key: str) -> str:
+    """appointment.cancelled_doctor_absent -> AppointmentCancelledDoctorAbsent (report section 6.5)."""
+    return "".join(part.capitalize() for part in routing_key.replace(".", "_").split("_"))
+
+
 def validate_schemas():
     raw_schemas = {}
     for path in sorted(SCHEMAS_DIR.rglob("*.schema.json")):
@@ -92,6 +104,9 @@ def validate_schemas():
             add_error(f"{rel}: $schema must be JSON Schema Draft 2020-12")
 
         if "event-envelope" in path.name:
+            missing = ENVELOPE_REQUIRED - set(schema.get("required", []))
+            if missing:
+                add_error(f"{rel}: envelope must require {sorted(missing)}")
             continue
 
         # The schema is an allOf of the envelope plus event-specific constraints.
@@ -108,41 +123,49 @@ def validate_schemas():
             (
                 item.get("properties", {})
                 for item in all_of
-                if isinstance(item, dict) and "eventType" in item.get("properties", {})
+                if isinstance(item, dict) and "event_type" in item.get("properties", {})
             ),
             None,
         )
         if event_props is None:
-            add_error(f"{rel}: no eventType/eventVersion/source constraints found")
+            add_error(f"{rel}: no event_type/event_version/producer constraints found")
             continue
 
-        event_type = event_props.get("eventType", {}).get("const")
-        event_version = event_props.get("eventVersion", {}).get("const")
-        source = event_props.get("source", {}).get("const")
-        data = event_props.get("data")
+        # The routing key identifies the event; event_type is its PascalCase name.
+        event_type = schema.get("x-routing-key")
+        type_name = event_props.get("event_type", {}).get("const")
+        event_version = event_props.get("event_version", {}).get("const")
+        producer = event_props.get("producer", {}).get("const")
+        data = event_props.get("payload")
 
-        if not isinstance(event_type, str):
-            add_error(f"{rel}: eventType const is missing")
+        if not isinstance(event_type, str) or not ROUTING_KEY.fullmatch(event_type):
+            add_error(f"{rel}: x-routing-key must be a <domain>.<action> routing key")
             continue
+        if schema.get("title") != event_type:
+            add_error(f"{rel}: title should be the routing key {event_type!r}")
+        if type_name != pascal_case(event_type):
+            add_error(f"{rel}: event_type const should be {pascal_case(event_type)!r} for {event_type}, got {type_name!r}")
         if not isinstance(event_version, int) or event_version < 1:
-            add_error(f"{rel}: eventVersion const must be an integer >= 1")
-        if not isinstance(source, str) or not source:
-            add_error(f"{rel}: source const is missing")
+            add_error(f"{rel}: event_version const must be an integer >= 1")
+        if not isinstance(producer, str) or not producer:
+            add_error(f"{rel}: producer const is missing")
         if not isinstance(data, dict):
-            add_error(f"{rel}: event-specific data schema is missing")
+            add_error(f"{rel}: event-specific payload schema is missing")
         else:
             if data.get("type") != "object":
-                add_error(f"{rel}: data.type must be 'object'")
+                add_error(f"{rel}: payload.type must be 'object'")
             if data.get("additionalProperties") is not False:
-                add_error(f"{rel}: data.additionalProperties must be false")
+                add_error(f"{rel}: payload.additionalProperties must be false")
             if not data.get("required"):
-                add_error(f"{rel}: data.required must list the required payload fields")
+                add_error(f"{rel}: payload.required must list the required payload fields")
             for field, field_schema in data.get("properties", {}).items():
                 if not isinstance(field_schema, dict) or "description" not in field_schema:
-                    add_error(f"{rel}: data property '{field}' needs a description")
+                    add_error(f"{rel}: payload property '{field}' needs a description")
+                if field != field.lower():
+                    add_error(f"{rel}: payload property '{field}' must be snake_case")
 
         if event_type in event_types:
-            add_error(f"duplicate eventType {event_type!r} in {rel} and {event_types[event_type]}")
+            add_error(f"duplicate routing key {event_type!r} in {rel} and {event_types[event_type]}")
         else:
             event_types[event_type] = rel
 

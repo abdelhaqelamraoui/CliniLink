@@ -1,25 +1,25 @@
 # Reliability
 
-This document separates what the current topology guarantees from what the services must implement. The topology is prepared; the publisher/consumer guarantees are not implemented yet.
+This document separates what the current topology guarantees from what the services must implement. The topology is in place. On the consumer side, queue-resource-service implements every guarantee below (`app/consumer.py`, on its branch and in `develop`) and is the reference for the other consumers. No publisher exists yet.
 
 ## 1. Current state
 
 | Concern | Current state | Assessment |
 |---|---|---|
 | Durable exchanges | `clinilink.events` and `clinilink.dlx` are durable | Good |
-| Durable queues | All five application queues and five DLQs are quorum, durable, non-auto-delete | Good |
+| Durable queues | All eight application queues and eight DLQs are quorum, durable, non-auto-delete | Good |
 | Persistent messages | Documented in `infra/rabbitmq/README.md` as `delivery_mode=2`; no publisher exists | Must be implemented |
 | Publisher confirms | Documented as "should"; no publisher exists | Must be implemented |
 | Mandatory publish / returns | Not configured in code | Must be implemented |
-| Manual acknowledgements | No consumer exists | Must be implemented |
-| At-least-once delivery | Inherent in RabbitMQ with manual ack; no consumer exists | Must be implemented correctly |
-| Idempotent consumers | Envelope has `eventId`; no inbox exists | Must be implemented |
-| Retry | `x-delivery-limit=3`; requeue behavior is up to consumers | Immediate requeue; no backoff |
-| Dead-letter queues | Five DLQs, one per queue, with correct bindings | Good, but no tooling/alerting |
+| Manual acknowledgements | queue-resource-service acks only after its database commit | Implemented there; required for every consumer |
+| At-least-once delivery | Inherent in RabbitMQ with manual ack | Implemented by queue-resource-service |
+| Idempotent consumers | queue-resource-service stores `event_id` in `processed_events` in the same transaction as the change | Implemented there; required for every consumer |
+| Retry | `x-delivery-limit=3`. The broker requeues immediately; queue-resource-service waits min(2^attempt, 10) s before nacking | Backoff only where the consumer implements it |
+| Dead-letter queues | Eight DLQs, one per queue, with correct bindings | Good, but no tooling/alerting |
 | Transactional outbox | Not implemented | Main consistency gap |
 | Quorum replication | Single node in compose | No HA in development |
-| Ordering | Not promised by the design | Consumers must not rely on it |
-| Monitoring | No health/queue-depth alerts | Must be added |
+| Ordering | Not promised by RabbitMQ; handled with `aggregate_version` (§7) | Implemented by queue-resource-service |
+| Monitoring | queue-resource-service exposes `/metrics` (events per outcome, event lag) and reports `DEGRADED` when the broker is down; no queue-depth alerts | Alerts must be added |
 
 ## 2. Delivery guarantee
 
@@ -34,17 +34,17 @@ There is no exactly-once delivery. Consumers must make side effects idempotent.
 
 ### Idempotency
 
-Every event has a UUID `eventId`. A consumer should:
+Every event has a UUID `event_id`. A consumer should:
 
 1. Begin a local transaction.
-2. Insert `eventId` into a processed-events/inbox table with a unique constraint.
+2. Insert `event_id` into a processed-events/inbox table with a unique constraint.
 3. If the insert conflicts, the event was already processed: commit/ack and stop.
 4. Otherwise apply the side effect and commit.
 5. Acknowledge the message after the commit.
 
 The inbox row and the side effect must commit together. A separate "mark as processed" after the side effect creates a window where a crash duplicates the effect.
 
-For projections, a natural key can also provide idempotency (for example, one queue entry per `appointmentId`, or one rating per `appointmentId`). Use both when possible: `eventId` for the transport, natural keys for the business invariant.
+For projections, a natural key can also provide idempotency (for example, one queue entry per `appointment_id`, or one rating per `appointment_id`). Use both when possible: `event_id` for the transport, natural keys for the business invariant.
 
 ## 3. Publisher reliability
 
@@ -71,7 +71,7 @@ The outbox table belongs to each publishing service. It is not shared.
 ### 3.2 Publisher confirms
 
 - Enable confirms on the channel (`confirm.select`).
-- Publish with a unique `message_id` (the `eventId`).
+- Publish with a unique `message_id` (the `event_id`).
 - Wait for `basic.ack` before marking the outbox row sent.
 - On `basic.nack` or a timeout, retry with backoff.
 - Keep the outbox row until a confirm is received; do not delete it on publish.
@@ -92,10 +92,10 @@ A returned message must not be marked as sent. Alert on returns.
 |---|---|---|
 | `content_type` | `application/json` | Contract |
 | `delivery_mode` | `2` | Persistent; survives broker restart when the queue is durable |
-| `message_id` | `eventId` | Idempotency and tracing |
-| `correlation_id` | `correlationId` | End-to-end trace |
-| `type` | `eventType` | Human/tooling readability |
-| `timestamp` | event occurrence time | Optional; `occurredAt` is authoritative |
+| `message_id` | `event_id` | Idempotency and tracing |
+| `correlation_id` | `correlation_id` | End-to-end trace |
+| `type` | `event_type` | Human/tooling readability |
+| `timestamp` | event occurrence time | Optional; `occurred_at` is authoritative |
 
 ## 4. Consumer reliability
 
@@ -122,21 +122,21 @@ The current queues have `x-delivery-limit: 3`. The intended behavior:
 
 Limitations:
 
-- **No backoff.** Requeue is immediate; a failing message can be retried three times in milliseconds. This is a hot loop, not a delayed retry.
+- **No broker-side backoff.** RabbitMQ requeues immediately; without a delay in the consumer, a failing message is retried three times in milliseconds. queue-resource-service waits min(2^attempt, 10) seconds (from `x-delivery-count`) before nacking. That delay holds one prefetch slot, which is acceptable at this volume.
 - **`requeue=false` bypasses the delivery count.** If a consumer rejects with `requeue=false`, the message is dead-lettered immediately (subject to the queue's dead-letter configuration), not after three attempts.
 - **Poison messages still consume three attempts.** A deterministic schema error will fail three times before reaching the DLQ. Validate before side effects and reject permanent errors deliberately.
 - **Redelivery can reorder.** A requeued message may be processed after newer messages.
 
-Recommended evolution (not implemented): a delayed retry queue per consumer, or a retry exchange with per-attempt TTL, and a clear policy for which errors are retryable. Do not add this without defining the delay, attempt count and DLQ behavior.
+Recommended evolution (not implemented): instead of waiting in the consumer, a delayed retry queue per consumer, or a retry exchange with per-attempt TTL, and a clear policy for which errors are retryable. Do not add this without defining the delay, attempt count and DLQ behavior.
 
 ### 4.4 Error policy
 
 | Error type | Action |
 |---|---|
 | Transient infrastructure error (DB down, network timeout) | Nack with `requeue=true`; let the delivery limit apply. |
-| Permanent validation error (unknown `eventType`, schema mismatch, missing required field) | Do not retry forever. Log, publish to the DLQ (or reject with `requeue=false` if that is the agreed policy), and alert. |
+| Permanent validation error (unknown `event_type`, schema mismatch, missing required field) | Do not retry forever. Log, publish to the DLQ (or reject with `requeue=false` if that is the agreed policy), and alert. |
 | Business rule conflict that may resolve (for example, referenced entity not yet projected) | Short retry with backoff, then DLQ. |
-| Duplicate `eventId` | Ack immediately; no side effect. |
+| Duplicate `event_id` | Ack immediately; no side effect. |
 | Unknown event version | If the envelope is understandable, ack and log; do not crash the consumer. If the payload cannot be safely interpreted, DLQ. |
 
 ## 5. Dead-letter handling
@@ -171,14 +171,19 @@ RabbitMQ does not guarantee global ordering across queues, and redelivery can re
 - two appointment events being processed in publication order after a failure;
 - events from different appointments being ordered.
 
-Consumers should use business state and timestamps to resolve conflicts. For queue projection, an older event must not overwrite a newer state; compare `occurredAt` or the appointment's current status from the API when necessary.
+Every event carries `aggregate_id` and `aggregate_version` (report section 6.5): the version of the entity after the change, 1 when created and +1 per change. A consumer:
+
+1. stores the last applied version per `aggregate_id`, in the same transaction as its change;
+2. ignores (acks without effect) an event whose `aggregate_version` is not higher than the stored one.
+
+So a late `appointment.booked` (version 1) arriving after `appointment.cancelled` (version 2) cannot put a cancelled patient back in a queue. Comparing `occurred_at` is not enough: two changes can share a timestamp, and publishers' clocks drift. queue-resource-service implements this with its `appointment_versions` table and a row lock per appointment.
 
 ## 8. Schema validation and versioning
 
-- Validate the envelope and `data` against the JSON Schema before applying side effects.
-- Reject unknown required fields? No: JSON Schema's `additionalProperties: false` means unknown fields are a contract violation for the current version. For forward compatibility, a consumer should be prepared to receive a newer `eventVersion`; do not assume version 1 forever.
-- Compatible changes (new optional fields) keep `eventVersion`.
-- Breaking changes increment `eventVersion`; retain the old schema and support both versions during a migration window.
+- Validate the envelope and `payload` against the JSON Schema before applying side effects.
+- Reject unknown required fields? No: JSON Schema's `additionalProperties: false` means unknown fields are a contract violation for the current version. For forward compatibility, a consumer should be prepared to receive a newer `event_version`; do not assume version 1 forever.
+- Compatible changes (new optional fields) keep `event_version`.
+- Breaking changes increment `event_version`; retain the old schema and support both versions during a migration window.
 - A schema validation failure is a permanent error; do not requeue it indefinitely.
 
 ## 9. Monitoring and operations

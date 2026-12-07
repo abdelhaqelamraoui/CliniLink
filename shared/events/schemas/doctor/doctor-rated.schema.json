@@ -2,52 +2,56 @@
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "https://clinilink.local/schemas/doctor/doctor-rated.schema.json",
   "title": "doctor.rated",
-  "description": "Published by feedback-service after a patient rates a completed appointment. doctor-availability-service consumes it to update the doctor's average rating and rating count. The free-text comment stays in feedback-service and is not part of the event.",
+  "description": "Published by feedback-service after a patient rates a completed appointment. doctor-availability-service updates the doctor's average rating and count.",
+  "x-routing-key": "doctor.rated",
   "allOf": [
     {
       "$ref": "../common/event-envelope.schema.json"
     },
     {
       "properties": {
-        "eventType": {
-          "const": "doctor.rated"
+        "event_type": {
+          "const": "DoctorRated"
         },
-        "eventVersion": {
+        "event_version": {
           "const": 1
         },
-        "source": {
+        "producer": {
           "const": "feedback-service"
         },
-        "data": {
+        "aggregate_id": {
+          "description": "Identifier of the rating."
+        },
+        "payload": {
           "type": "object",
           "additionalProperties": false,
           "required": [
-            "feedbackId",
-            "doctorId",
-            "appointmentId",
+            "rating_id",
+            "doctor_id",
+            "appointment_id",
             "score"
           ],
           "properties": {
-            "feedbackId": {
+            "rating_id": {
               "type": "string",
-              "minLength": 1,
-              "description": "Identifier of the rating in the feedback-service database."
+              "format": "uuid",
+              "description": "Rating."
             },
-            "doctorId": {
+            "doctor_id": {
               "type": "string",
-              "minLength": 1,
-              "description": "Identifier of the rated doctor."
+              "format": "uuid",
+              "description": "Doctor."
             },
-            "appointmentId": {
+            "appointment_id": {
               "type": "string",
-              "minLength": 1,
-              "description": "Identifier of the completed appointment that was rated. feedback-service enforces one rating per appointment."
+              "format": "uuid",
+              "description": "Rated appointment (one rating per appointment)."
             },
             "score": {
               "type": "integer",
               "minimum": 1,
               "maximum": 5,
-              "description": "Rating score from 1 to 5. The patient API calls this field `stars`."
+              "description": "1 to 5 stars. The comment stays in feedback-service."
             }
           }
         }
@@ -56,16 +60,18 @@
   ],
   "examples": [
     {
-      "eventId": "2b3c4d5e-6f7a-4b8c-9d0e-1f2a3b4c5d6e",
-      "eventType": "doctor.rated",
-      "eventVersion": 1,
-      "occurredAt": "2026-12-03T14:00:00Z",
-      "source": "feedback-service",
-      "correlationId": "e49f0a1b-2c3d-4e4f-b6a7-8b9c0d1e2f34",
-      "data": {
-        "feedbackId": "fb-0001",
-        "doctorId": "d-0001",
-        "appointmentId": "a-0003",
+      "event_id": "e1856033-afe9-516d-a4e4-99d1d864f818",
+      "event_type": "DoctorRated",
+      "event_version": 1,
+      "aggregate_id": "fb000001-1a2b-4c3d-8e4f-5a6b7c8d9e0f",
+      "aggregate_version": 1,
+      "occurred_at": "2026-12-10T12:00:00Z",
+      "correlation_id": "6c1f2e8a-9b0d-4e7a-a3f1-2d5c8b9e0f14",
+      "producer": "feedback-service",
+      "payload": {
+        "rating_id": "fb000001-1a2b-4c3d-8e4f-5a6b7c8d9e0f",
+        "doctor_id": "d7b1a234-5c6d-4e7f-8a9b-0c1d2e3f4a5b",
+        "appointment_id": "a1b2c3d4-e5f6-4890-a234-56789abcdef0",
         "score": 5
       }
     }

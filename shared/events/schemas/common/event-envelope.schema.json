@@ -2,68 +2,84 @@
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "https://clinilink.local/schemas/common/event-envelope.schema.json",
   "title": "CliniLink event envelope",
-  "description": "Common envelope carried by every CliniLink domain event. The event-specific payload is the `data` object and is constrained by the individual event schema.",
+  "description": "Common envelope of every CliniLink domain event (report section 6.5). The event-specific `payload` is constrained by each event schema.",
   "type": "object",
   "additionalProperties": false,
   "required": [
-    "eventId",
-    "eventType",
-    "eventVersion",
-    "occurredAt",
-    "source",
-    "correlationId",
-    "data"
+    "event_id",
+    "event_type",
+    "event_version",
+    "aggregate_id",
+    "aggregate_version",
+    "occurred_at",
+    "correlation_id",
+    "producer",
+    "payload"
   ],
   "properties": {
-    "eventId": {
+    "event_id": {
       "type": "string",
       "format": "uuid",
-      "description": "Unique identifier of this event occurrence. Used by consumers as the idempotency key and set as the AMQP message_id header."
+      "description": "Unique per event occurrence. Consumers' idempotency key; also the AMQP message_id."
     },
-    "eventType": {
+    "event_type": {
       "type": "string",
-      "pattern": "^[a-z][a-z0-9_]*(\\.[a-z][a-z0-9_]*)+$",
-      "description": "Event name in <domain>.<action> form, for example appointment.booked or doctor.absence_recorded. The same value is used as the AMQP routing key."
+      "pattern": "^[A-Z][A-Za-z0-9]*$",
+      "description": "Event name in PascalCase, e.g. AppointmentBooked. The AMQP routing key is the dotted form of the same name (appointment.booked), given in each schema's x-routing-key."
     },
-    "eventVersion": {
+    "event_version": {
       "type": "integer",
       "minimum": 1,
-      "description": "Version of the event contract. Starts at 1 and is incremented only for breaking changes."
+      "description": "Contract version. Starts at 1; incremented only for breaking changes."
     },
-    "occurredAt": {
+    "aggregate_id": {
+      "type": "string",
+      "format": "uuid",
+      "description": "Entity the event is about: the appointment, absence, rating, report or user."
+    },
+    "aggregate_version": {
+      "type": "integer",
+      "minimum": 1,
+      "description": "Version of the aggregate after this change: 1 when created, +1 per change. Consumers store the last applied version per aggregate_id and ignore an event whose version is not higher (out-of-order delivery)."
+    },
+    "occurred_at": {
       "type": "string",
       "format": "date-time",
-      "description": "Instant at which the business fact occurred, as an RFC 3339 timestamp with an offset (UTC recommended)."
+      "description": "When the business fact happened, RFC 3339 with offset (UTC recommended)."
     },
-    "source": {
-      "type": "string",
-      "pattern": "^[a-z][a-z0-9-]*$",
-      "description": "Publishing microservice, for example appointment-service."
-    },
-    "correlationId": {
+    "correlation_id": {
       "type": "string",
       "minLength": 1,
-      "description": "Identifier used to trace one business operation across HTTP calls and asynchronous events. Propagated from the X-Correlation-ID request header, or generated for scheduled jobs."
+      "description": "Traces one operation across HTTP calls and events: the X-Correlation-ID of the request, or a new value for scheduled jobs."
     },
-    "data": {
+    "producer": {
+      "type": "string",
+      "pattern": "^[a-z][a-z0-9-]*$",
+      "description": "Publishing service, e.g. appointment-service."
+    },
+    "payload": {
       "type": "object",
-      "description": "Event-specific payload. Each event schema defines its required properties and forbids unknown properties."
+      "description": "Event-specific data. Each event schema lists its fields and forbids unknown ones."
     }
   },
   "examples": [
     {
-      "eventId": "3b1f0c2e-8a4d-4c1e-9c7b-2f6a1d5e8b90",
-      "eventType": "appointment.booked",
-      "eventVersion": 1,
-      "occurredAt": "2026-12-03T10:00:00Z",
-      "source": "appointment-service",
-      "correlationId": "request-123",
-      "data": {
-        "appointmentId": "a-0001",
-        "patientId": "p-0001",
-        "doctorId": "d-0001",
-        "start": "2026-12-03T10:30:00+01:00",
-        "end": "2026-12-03T11:00:00+01:00"
+      "event_id": "e3b0c442-98fc-4c14-9afb-f4c8996fb924",
+      "event_type": "AppointmentBooked",
+      "event_version": 1,
+      "aggregate_id": "a1b2c3d4-e5f6-4890-a234-56789abcdef0",
+      "aggregate_version": 1,
+      "occurred_at": "2026-12-03T09:00:00Z",
+      "correlation_id": "6c1f2e8a-9b0d-4e7a-a3f1-2d5c8b9e0f14",
+      "producer": "appointment-service",
+      "payload": {
+        "patient_id": "5e8d7c6b-4a39-4f2e-9d1c-0b7a6e5f4d3c",
+        "doctor_id": "d7b1a234-5c6d-4e7f-8a9b-0c1d2e3f4a5b",
+        "facility_id": "f0e1d2c3-b4a5-4697-8879-6a5b4c3d2e1f",
+        "resource_id": "7a6b5c4d-3e2f-4109-8a7b-6c5d4e3f2a1b",
+        "appointment_date": "2026-12-10",
+        "start_time": "10:00",
+        "end_time": "10:30"
       }
     }
   ]

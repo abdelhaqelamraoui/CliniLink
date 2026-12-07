@@ -1,6 +1,6 @@
 # Event Flows
 
-This document shows the concrete business flows discovered in the project. The code does not implement these flows yet; the diagrams are the target design derived from the service READMEs and the frontend operations.
+This document shows the concrete business flows of the project. The consumer side of the appointment flows exists in queue-resource-service; publishers and the other consumers are the target design, derived from report section 6.5, the service READMEs and the frontend.
 
 Notation:
 
@@ -24,7 +24,7 @@ API Gateway ─────▶ appointment-service
                        │
                        └── outbox relay ──▶ clinilink.events
                                               routing key: appointment.booked
-                                              envelope: eventId, correlationId, data
+                                              envelope: event_id, aggregate_version, correlation_id, payload
                                                  │
                         ┌────────────────────────┴────────────────────────┐
                         ▼                                                 ▼
@@ -37,7 +37,7 @@ API Gateway ─────▶ appointment-service
 - **Event:** `appointment.booked`.
 - **Why asynchronous:** the patient already has a confirmed appointment; email/in-app delivery and queue projection must not block or fail the booking.
 - **Why the slot check is synchronous:** the slot must be rejected atomically (`409 SLOT_TAKEN`); an event cannot provide an immediate answer.
-- **Idempotency:** the API's `Idempotency-Key` prevents a retried booking from creating a second appointment. The event's `eventId` prevents a redelivered message from creating a second notification.
+- **Idempotency:** the API's `Idempotency-Key` prevents a retried booking from creating a second appointment. The event's `event_id` prevents a redelivered message from creating a second notification.
 
 ## 2. Reschedule an appointment
 
@@ -56,7 +56,7 @@ API Gateway ─────▶ appointment-service
               send change alert                    update expected time
 ```
 
-- **Event:** `appointment.rescheduled` with `previousStart`/`previousEnd`.
+- **Event:** `appointment.rescheduled` with `previous_start_time`/`previous_end_time`.
 - **Business reason:** notification-service must explain the change; queue-resource-service must show the new expected time.
 
 ## 3. Cancel an appointment
@@ -111,16 +111,17 @@ API Gateway ─────▶ appointment-service
                        └── outbox ──▶ appointment.completed
                                           │
                                           ▼
-                            queue-resource-service.appointment-events
-                                          │
-                                          └──▶ entry status DONE ──▶ WebSocket update
+        ┌─────────────────────────────────┼──────────────────────────────────┐
+        ▼                                 ▼                                  ▼
+ queue-resource-service       medical-records-service             doctor-availability-service
+ .appointment-events          .appointment-completed              .appointment-completed
+        │                                 │                                  │
+        └──▶ entry DONE ──▶ WebSocket     └──▶ report allowed               └──▶ completed visit recorded
 ```
 
-- **Event:** `appointment.completed`.
-- **Downstream operations that are not event subscribers today:**
-  - feedback-service validates the completed appointment synchronously before accepting a rating;
-  - medical-records-service validates the completed appointment synchronously before creating a report.
-  Adding event subscriptions for them would require a service design change.
+- **Event:** `appointment.completed`, with the three subscribers of report section 6.5.
+- feedback-service still checks synchronously with appointment-service that the appointment is completed and not yet rated before accepting a rating (it needs an immediate allow/deny).
+- When the doctor then saves the report, medical-records-service publishes `report.created`, and notification-service tells the patient a report is available. The report content never leaves medical-records-service.
 
 ## 6. Record a doctor absence and cancel affected appointments
 
@@ -128,25 +129,25 @@ This is the most important chained flow. It crosses three services and two event
 
 ```text
 Doctor portal
-   │ POST /doctors/{doctorId}/absences  { from, to, reason }
+   │ POST /doctors/{doctor_id}/absences  { from, to, reason }
    ▼
 API Gateway ─────▶ doctor-availability-service
                        ├──▶ Doctor DB: insert absence + outbox [one transaction]
                        └── outbox ──▶ clinilink.events
                                         routing key: doctor.absence_recorded
-                                        correlationId: C
+                                        correlation_id: C
                                            │
                     ┌──────────────────────┴──────────────────────┐
                     ▼                                             ▼
     appointment-service.doctor-absence              notification-service.doctor-absence
                     │                                             │
                     ├── find confirmed appointments               └── absence alert handling
-                    │   inside [fromDate, toDate]                     (avoid duplicating the
+                    │   inside [from_date, to_date]                     (avoid duplicating the
                     │                                                   per-appointment notices)
                     ├── for each: status CANCELLED_DOCTOR_ABSENT
                     │   + outbox [one transaction per appointment]
                     │
-                    └── outbox ──▶ appointment.cancelled_doctor_absent (correlationId: C)
+                    └── outbox ──▶ appointment.cancelled_doctor_absent (correlation_id: C)
                                            │
                          ┌─────────────────┴─────────────────┐
                          ▼                                   ▼
@@ -185,7 +186,7 @@ appointment-service
 
 ```text
 Patient app
-   │ POST /api/v1/ratings  { appointmentId, stars: 1..5, comment? }
+   │ POST /api/v1/ratings  { appointment_id, stars: 1..5, comment? }
    ▼
 API Gateway ─────▶ feedback-service
                        ├─────▶ appointment-service: verify appointment is COMPLETED
@@ -245,9 +246,16 @@ doctor.absence_recorded
                  ├── notification-service
                  └── queue-resource-service
 
-appointment.booked / rescheduled / cancelled / checked_in / completed
-   ├── notification-service (where a template exists)
+appointment.booked / rescheduled / cancelled / checked_in / completed / no_show / expired
+   ├── notification-service (where a template exists; others acked and ignored)
    └── queue-resource-service
+
+appointment.completed
+   ├── medical-records-service
+   └── doctor-availability-service
+
+report.created
+   └── notification-service
 
 doctor.rated
    └── doctor-availability-service

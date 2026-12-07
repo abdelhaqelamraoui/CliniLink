@@ -1,261 +1,344 @@
 {
-  "users": [
-    {
-      "name": "clinilink",
-      "password_hash": "bZrEgng6vxzD0N98EnvPTl4fYv/wKog3jutUOrgCWaVTD1+x",
-      "hashing_algorithm": "rabbit_password_hashing_sha256",
-      "tags": [
-        "administrator"
-      ]
-    }
-  ],
-  "vhosts": [
-    {
-      "name": "clinilink"
-    }
-  ],
-  "permissions": [
-    {
-      "user": "clinilink",
-      "vhost": "clinilink",
-      "configure": ".*",
-      "write": ".*",
-      "read": ".*"
-    }
-  ],
-  "exchanges": [
-    {
-      "name": "clinilink.events",
-      "vhost": "clinilink",
-      "type": "topic",
-      "durable": true,
-      "auto_delete": false,
-      "internal": false,
-      "arguments": {}
-    },
-    {
-      "name": "clinilink.dlx",
-      "vhost": "clinilink",
-      "type": "direct",
-      "durable": true,
-      "auto_delete": false,
-      "internal": false,
-      "arguments": {}
-    }
-  ],
-  "queues": [
-    {
-      "name": "appointment-service.doctor-absence",
-      "vhost": "clinilink",
-      "durable": true,
-      "auto_delete": false,
-      "arguments": {
-        "x-queue-type": "quorum",
-        "x-delivery-limit": 3,
-        "x-dead-letter-exchange": "clinilink.dlx",
-        "x-dead-letter-routing-key": "appointment-service.doctor-absence"
+   "users": [
+      {
+         "name": "clinilink",
+         "password_hash": "bZrEgng6vxzD0N98EnvPTl4fYv/wKog3jutUOrgCWaVTD1+x",
+         "hashing_algorithm": "rabbit_password_hashing_sha256",
+         "tags": ["administrator"]
       }
-    },
-    {
-      "name": "notification-service.appointment-events",
-      "vhost": "clinilink",
-      "durable": true,
-      "auto_delete": false,
-      "arguments": {
-        "x-queue-type": "quorum",
-        "x-delivery-limit": 3,
-        "x-dead-letter-exchange": "clinilink.dlx",
-        "x-dead-letter-routing-key": "notification-service.appointment-events"
+   ],
+   "vhosts": [
+      {
+         "name": "clinilink"
       }
-    },
-    {
-      "name": "notification-service.doctor-absence",
-      "vhost": "clinilink",
-      "durable": true,
-      "auto_delete": false,
-      "arguments": {
-        "x-queue-type": "quorum",
-        "x-delivery-limit": 3,
-        "x-dead-letter-exchange": "clinilink.dlx",
-        "x-dead-letter-routing-key": "notification-service.doctor-absence"
+   ],
+   "permissions": [
+      {
+         "user": "clinilink",
+         "vhost": "clinilink",
+         "configure": ".*",
+         "write": ".*",
+         "read": ".*"
       }
-    },
-    {
-      "name": "queue-resource-service.appointment-events",
-      "vhost": "clinilink",
-      "durable": true,
-      "auto_delete": false,
-      "arguments": {
-        "x-queue-type": "quorum",
-        "x-delivery-limit": 3,
-        "x-dead-letter-exchange": "clinilink.dlx",
-        "x-dead-letter-routing-key": "queue-resource-service.appointment-events"
+   ],
+   "exchanges": [
+      {
+         "name": "clinilink.events",
+         "vhost": "clinilink",
+         "type": "topic",
+         "durable": true,
+         "auto_delete": false,
+         "internal": false,
+         "arguments": {}
+      },
+      {
+         "name": "clinilink.dlx",
+         "vhost": "clinilink",
+         "type": "direct",
+         "durable": true,
+         "auto_delete": false,
+         "internal": false,
+         "arguments": {}
       }
-    },
-    {
-      "name": "doctor-availability-service.doctor-rated",
-      "vhost": "clinilink",
-      "durable": true,
-      "auto_delete": false,
-      "arguments": {
-        "x-queue-type": "quorum",
-        "x-delivery-limit": 3,
-        "x-dead-letter-exchange": "clinilink.dlx",
-        "x-dead-letter-routing-key": "doctor-availability-service.doctor-rated"
+   ],
+   "queues": [
+      {
+         "name": "appointment-service.doctor-absence",
+         "vhost": "clinilink",
+         "durable": true,
+         "auto_delete": false,
+         "arguments": {
+            "x-queue-type": "quorum",
+            "x-delivery-limit": 3,
+            "x-dead-letter-exchange": "clinilink.dlx",
+            "x-dead-letter-routing-key": "appointment-service.doctor-absence"
+         }
+      },
+      {
+         "name": "notification-service.appointment-events",
+         "vhost": "clinilink",
+         "durable": true,
+         "auto_delete": false,
+         "arguments": {
+            "x-queue-type": "quorum",
+            "x-delivery-limit": 3,
+            "x-dead-letter-exchange": "clinilink.dlx",
+            "x-dead-letter-routing-key": "notification-service.appointment-events"
+         }
+      },
+      {
+         "name": "notification-service.doctor-absence",
+         "vhost": "clinilink",
+         "durable": true,
+         "auto_delete": false,
+         "arguments": {
+            "x-queue-type": "quorum",
+            "x-delivery-limit": 3,
+            "x-dead-letter-exchange": "clinilink.dlx",
+            "x-dead-letter-routing-key": "notification-service.doctor-absence"
+         }
+      },
+      {
+         "name": "queue-resource-service.appointment-events",
+         "vhost": "clinilink",
+         "durable": true,
+         "auto_delete": false,
+         "arguments": {
+            "x-queue-type": "quorum",
+            "x-delivery-limit": 3,
+            "x-dead-letter-exchange": "clinilink.dlx",
+            "x-dead-letter-routing-key": "queue-resource-service.appointment-events"
+         }
+      },
+      {
+         "name": "doctor-availability-service.doctor-rated",
+         "vhost": "clinilink",
+         "durable": true,
+         "auto_delete": false,
+         "arguments": {
+            "x-queue-type": "quorum",
+            "x-delivery-limit": 3,
+            "x-dead-letter-exchange": "clinilink.dlx",
+            "x-dead-letter-routing-key": "doctor-availability-service.doctor-rated"
+         }
+      },
+      {
+         "name": "medical-records-service.appointment-completed",
+         "vhost": "clinilink",
+         "durable": true,
+         "auto_delete": false,
+         "arguments": {
+            "x-queue-type": "quorum",
+            "x-delivery-limit": 3,
+            "x-dead-letter-exchange": "clinilink.dlx",
+            "x-dead-letter-routing-key": "medical-records-service.appointment-completed"
+         }
+      },
+      {
+         "name": "doctor-availability-service.appointment-completed",
+         "vhost": "clinilink",
+         "durable": true,
+         "auto_delete": false,
+         "arguments": {
+            "x-queue-type": "quorum",
+            "x-delivery-limit": 3,
+            "x-dead-letter-exchange": "clinilink.dlx",
+            "x-dead-letter-routing-key": "doctor-availability-service.appointment-completed"
+         }
+      },
+      {
+         "name": "notification-service.report-events",
+         "vhost": "clinilink",
+         "durable": true,
+         "auto_delete": false,
+         "arguments": {
+            "x-queue-type": "quorum",
+            "x-delivery-limit": 3,
+            "x-dead-letter-exchange": "clinilink.dlx",
+            "x-dead-letter-routing-key": "notification-service.report-events"
+         }
+      },
+      {
+         "name": "appointment-service.doctor-absence.dlq",
+         "vhost": "clinilink",
+         "durable": true,
+         "auto_delete": false,
+         "arguments": {
+            "x-queue-type": "quorum"
+         }
+      },
+      {
+         "name": "notification-service.appointment-events.dlq",
+         "vhost": "clinilink",
+         "durable": true,
+         "auto_delete": false,
+         "arguments": {
+            "x-queue-type": "quorum"
+         }
+      },
+      {
+         "name": "notification-service.doctor-absence.dlq",
+         "vhost": "clinilink",
+         "durable": true,
+         "auto_delete": false,
+         "arguments": {
+            "x-queue-type": "quorum"
+         }
+      },
+      {
+         "name": "queue-resource-service.appointment-events.dlq",
+         "vhost": "clinilink",
+         "durable": true,
+         "auto_delete": false,
+         "arguments": {
+            "x-queue-type": "quorum"
+         }
+      },
+      {
+         "name": "doctor-availability-service.doctor-rated.dlq",
+         "vhost": "clinilink",
+         "durable": true,
+         "auto_delete": false,
+         "arguments": {
+            "x-queue-type": "quorum"
+         }
+      },
+      {
+         "name": "medical-records-service.appointment-completed.dlq",
+         "vhost": "clinilink",
+         "durable": true,
+         "auto_delete": false,
+         "arguments": {
+            "x-queue-type": "quorum"
+         }
+      },
+      {
+         "name": "doctor-availability-service.appointment-completed.dlq",
+         "vhost": "clinilink",
+         "durable": true,
+         "auto_delete": false,
+         "arguments": {
+            "x-queue-type": "quorum"
+         }
+      },
+      {
+         "name": "notification-service.report-events.dlq",
+         "vhost": "clinilink",
+         "durable": true,
+         "auto_delete": false,
+         "arguments": {
+            "x-queue-type": "quorum"
+         }
       }
-    },
-    {
-      "name": "appointment-service.doctor-absence.dlq",
-      "vhost": "clinilink",
-      "durable": true,
-      "auto_delete": false,
-      "arguments": {
-        "x-queue-type": "quorum"
+   ],
+   "bindings": [
+      {
+         "source": "clinilink.events",
+         "vhost": "clinilink",
+         "destination": "appointment-service.doctor-absence",
+         "destination_type": "queue",
+         "routing_key": "doctor.absence_recorded",
+         "arguments": {}
+      },
+      {
+         "source": "clinilink.events",
+         "vhost": "clinilink",
+         "destination": "notification-service.appointment-events",
+         "destination_type": "queue",
+         "routing_key": "appointment.*",
+         "arguments": {}
+      },
+      {
+         "source": "clinilink.events",
+         "vhost": "clinilink",
+         "destination": "notification-service.doctor-absence",
+         "destination_type": "queue",
+         "routing_key": "doctor.absence_recorded",
+         "arguments": {}
+      },
+      {
+         "source": "clinilink.events",
+         "vhost": "clinilink",
+         "destination": "queue-resource-service.appointment-events",
+         "destination_type": "queue",
+         "routing_key": "appointment.*",
+         "arguments": {}
+      },
+      {
+         "source": "clinilink.events",
+         "vhost": "clinilink",
+         "destination": "doctor-availability-service.doctor-rated",
+         "destination_type": "queue",
+         "routing_key": "doctor.rated",
+         "arguments": {}
+      },
+      {
+         "source": "clinilink.events",
+         "vhost": "clinilink",
+         "destination": "medical-records-service.appointment-completed",
+         "destination_type": "queue",
+         "routing_key": "appointment.completed",
+         "arguments": {}
+      },
+      {
+         "source": "clinilink.events",
+         "vhost": "clinilink",
+         "destination": "doctor-availability-service.appointment-completed",
+         "destination_type": "queue",
+         "routing_key": "appointment.completed",
+         "arguments": {}
+      },
+      {
+         "source": "clinilink.events",
+         "vhost": "clinilink",
+         "destination": "notification-service.report-events",
+         "destination_type": "queue",
+         "routing_key": "report.created",
+         "arguments": {}
+      },
+      {
+         "source": "clinilink.dlx",
+         "vhost": "clinilink",
+         "destination": "appointment-service.doctor-absence.dlq",
+         "destination_type": "queue",
+         "routing_key": "appointment-service.doctor-absence",
+         "arguments": {}
+      },
+      {
+         "source": "clinilink.dlx",
+         "vhost": "clinilink",
+         "destination": "notification-service.appointment-events.dlq",
+         "destination_type": "queue",
+         "routing_key": "notification-service.appointment-events",
+         "arguments": {}
+      },
+      {
+         "source": "clinilink.dlx",
+         "vhost": "clinilink",
+         "destination": "notification-service.doctor-absence.dlq",
+         "destination_type": "queue",
+         "routing_key": "notification-service.doctor-absence",
+         "arguments": {}
+      },
+      {
+         "source": "clinilink.dlx",
+         "vhost": "clinilink",
+         "destination": "queue-resource-service.appointment-events.dlq",
+         "destination_type": "queue",
+         "routing_key": "queue-resource-service.appointment-events",
+         "arguments": {}
+      },
+      {
+         "source": "clinilink.dlx",
+         "vhost": "clinilink",
+         "destination": "doctor-availability-service.doctor-rated.dlq",
+         "destination_type": "queue",
+         "routing_key": "doctor-availability-service.doctor-rated",
+         "arguments": {}
+      },
+      {
+         "source": "clinilink.dlx",
+         "vhost": "clinilink",
+         "destination": "medical-records-service.appointment-completed.dlq",
+         "destination_type": "queue",
+         "routing_key": "medical-records-service.appointment-completed",
+         "arguments": {}
+      },
+      {
+         "source": "clinilink.dlx",
+         "vhost": "clinilink",
+         "destination": "doctor-availability-service.appointment-completed.dlq",
+         "destination_type": "queue",
+         "routing_key": "doctor-availability-service.appointment-completed",
+         "arguments": {}
+      },
+      {
+         "source": "clinilink.dlx",
+         "vhost": "clinilink",
+         "destination": "notification-service.report-events.dlq",
+         "destination_type": "queue",
+         "routing_key": "notification-service.report-events",
+         "arguments": {}
       }
-    },
-    {
-      "name": "notification-service.appointment-events.dlq",
-      "vhost": "clinilink",
-      "durable": true,
-      "auto_delete": false,
-      "arguments": {
-        "x-queue-type": "quorum"
-      }
-    },
-    {
-      "name": "notification-service.doctor-absence.dlq",
-      "vhost": "clinilink",
-      "durable": true,
-      "auto_delete": false,
-      "arguments": {
-        "x-queue-type": "quorum"
-      }
-    },
-    {
-      "name": "queue-resource-service.appointment-events.dlq",
-      "vhost": "clinilink",
-      "durable": true,
-      "auto_delete": false,
-      "arguments": {
-        "x-queue-type": "quorum"
-      }
-    },
-    {
-      "name": "doctor-availability-service.doctor-rated.dlq",
-      "vhost": "clinilink",
-      "durable": true,
-      "auto_delete": false,
-      "arguments": {
-        "x-queue-type": "quorum"
-      }
-    },
-    {
-      "name": "dev.ms1-events-tap",
-      "vhost": "clinilink",
-      "durable": true,
-      "auto_delete": false,
-      "arguments": {
-        "x-message-ttl": 3600000,
-        "x-max-length": 10000
-      }
-    }
-  ],
-  "bindings": [
-    {
-      "source": "clinilink.events",
-      "vhost": "clinilink",
-      "destination": "appointment-service.doctor-absence",
-      "destination_type": "queue",
-      "routing_key": "doctor.absence_recorded",
-      "arguments": {}
-    },
-    {
-      "source": "clinilink.events",
-      "vhost": "clinilink",
-      "destination": "notification-service.appointment-events",
-      "destination_type": "queue",
-      "routing_key": "appointment.*",
-      "arguments": {}
-    },
-    {
-      "source": "clinilink.events",
-      "vhost": "clinilink",
-      "destination": "notification-service.doctor-absence",
-      "destination_type": "queue",
-      "routing_key": "doctor.absence_recorded",
-      "arguments": {}
-    },
-    {
-      "source": "clinilink.events",
-      "vhost": "clinilink",
-      "destination": "queue-resource-service.appointment-events",
-      "destination_type": "queue",
-      "routing_key": "appointment.*",
-      "arguments": {}
-    },
-    {
-      "source": "clinilink.events",
-      "vhost": "clinilink",
-      "destination": "doctor-availability-service.doctor-rated",
-      "destination_type": "queue",
-      "routing_key": "doctor.rated",
-      "arguments": {}
-    },
-    {
-      "source": "clinilink.dlx",
-      "vhost": "clinilink",
-      "destination": "appointment-service.doctor-absence.dlq",
-      "destination_type": "queue",
-      "routing_key": "appointment-service.doctor-absence",
-      "arguments": {}
-    },
-    {
-      "source": "clinilink.dlx",
-      "vhost": "clinilink",
-      "destination": "notification-service.appointment-events.dlq",
-      "destination_type": "queue",
-      "routing_key": "notification-service.appointment-events",
-      "arguments": {}
-    },
-    {
-      "source": "clinilink.dlx",
-      "vhost": "clinilink",
-      "destination": "notification-service.doctor-absence.dlq",
-      "destination_type": "queue",
-      "routing_key": "notification-service.doctor-absence",
-      "arguments": {}
-    },
-    {
-      "source": "clinilink.dlx",
-      "vhost": "clinilink",
-      "destination": "queue-resource-service.appointment-events.dlq",
-      "destination_type": "queue",
-      "routing_key": "queue-resource-service.appointment-events",
-      "arguments": {}
-    },
-    {
-      "source": "clinilink.dlx",
-      "vhost": "clinilink",
-      "destination": "doctor-availability-service.doctor-rated.dlq",
-      "destination_type": "queue",
-      "routing_key": "doctor-availability-service.doctor-rated",
-      "arguments": {}
-    },
-    {
-      "source": "clinilink.events",
-      "vhost": "clinilink",
-      "destination": "dev.ms1-events-tap",
-      "destination_type": "queue",
-      "routing_key": "user.*",
-      "arguments": {}
-    },
-    {
-      "source": "clinilink.events",
-      "vhost": "clinilink",
-      "destination": "dev.ms1-events-tap",
-      "destination_type": "queue",
-      "routing_key": "staff.*",
-      "arguments": {}
-    }
-  ]
+   ]
 }
