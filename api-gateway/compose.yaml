@@ -1,12 +1,11 @@
 # API Gateway: the single public entry point (REST and WebSocket) in front of the services.
 #   cp .env.example .env
-#   docker compose --profile planned up -d --build
-# TEMPLATE: this folder has no code yet, so the gateway is in the "planned" profile and a
-# plain `up` (here or in the root compose.yaml) does not build it.
+#   docker compose up -d --build
+# On its own the gateway answers 503 for every route: start it from the root compose.yaml so it
+# shares the Docker network with Keycloak and the services it forwards to.
 
 services:
   api-gateway:
-    profiles: ["planned"]
     build: .
     image: clinilink/api-gateway:dev
     restart: unless-stopped

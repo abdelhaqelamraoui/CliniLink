@@ -3,11 +3,11 @@
 # inside their folder, with their own .env (copied from .env.example). This file only includes them.
 #
 #   # once: create each folder's .env from its template (dev-only values)
-#   for d in message-broker user-auth-service notification-service; do cp $d/.env.example $d/.env; done
+#   for d in message-broker user-auth-service notification-service api-gateway; do cp $d/.env.example $d/.env; done
 #   docker compose up -d --build          # from the repo root
 #
-# Services without code yet (api-gateway, appointment, doctor-availability, feedback,
-# medical-records) are in the "planned" profile: add `--profile planned` once they exist.
+# Services without code yet (appointment, doctor-availability, feedback, medical-records)
+# are in the "planned" profile: add `--profile planned` once they exist.
 # Dev-only credentials; use secrets in any real deployment.
 
 name: clinilink

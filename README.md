@@ -27,11 +27,11 @@ with what it needs (each service's `compose.yaml` includes the message broker).
 
 ```bash
 # once: create each folder's .env from its template (dev-only values)
-for d in message-broker user-auth-service notification-service; do cp $d/.env.example $d/.env; done
+for d in message-broker user-auth-service notification-service api-gateway; do cp $d/.env.example $d/.env; done
 docker compose up -d --build
 ```
 
-Services without code yet (api-gateway, appointment, doctor-availability, feedback, medical-records)
+Services without code yet (appointment, doctor-availability, feedback, medical-records)
 are in the `planned` profile and are not built by a plain `up`.
 
 ## Host ports (127.0.0.1)
@@ -48,7 +48,7 @@ are in the `planned` profile and are not built by a plain `up`.
 | 8007 | notification-service |
 | 8025, 1025 | Mailpit inbox, SMTP |
 | 8080, 9000 | Keycloak, its management port |
-| 8090 | api-gateway (planned) |
+| 8090 | api-gateway |
 
 ## Not here yet
 
