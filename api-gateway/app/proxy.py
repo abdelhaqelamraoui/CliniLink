@@ -14,7 +14,7 @@ import logging
 import random
 
 import httpx
-from starlette.requests import Request
+from starlette.requests import HTTPConnection, Request
 from starlette.responses import Response
 
 from app.config import Settings
@@ -56,15 +56,20 @@ _REQUEST_HEADERS_REPLACED = frozenset(
 _RESPONSE_HEADERS_DROPPED = frozenset({"content-length", "content-encoding"})
 
 
-def client_ip(request: Request) -> str:
-    return request.client.host if request.client else "unknown"
+def client_ip(connection: HTTPConnection) -> str:
+    return connection.client.host if connection.client else "unknown"
 
 
-def forward_headers(request: Request, correlation_id: str) -> list[tuple[str, str]]:
+def forward_headers(
+    request: Request, correlation_id: str, *, drop_authorization: bool = False
+) -> list[tuple[str, str]]:
+    """The client's headers for the service. The token is forwarded: services validate it too."""
     headers = [
         (name, value)
         for name, value in request.headers.items()
-        if name not in HOP_BY_HOP_HEADERS and name not in _REQUEST_HEADERS_REPLACED
+        if name not in HOP_BY_HOP_HEADERS
+        and name not in _REQUEST_HEADERS_REPLACED
+        and not (drop_authorization and name == "authorization")
     ]
     previous = request.headers.get("x-forwarded-for")
     ip = client_ip(request)
@@ -107,13 +112,11 @@ class UpstreamClient:
         path: str,
         body: bytes,
         correlation_id: str,
-        extra_headers: dict[str, str] | None = None,
+        drop_authorization: bool = False,
     ) -> Response:
         method = request.method.upper()
         url = upstream_url(self._settings, service, path, request.url.query)
-        headers = forward_headers(request, correlation_id)
-        if extra_headers:
-            headers += list(extra_headers.items())
+        headers = forward_headers(request, correlation_id, drop_authorization=drop_authorization)
 
         attempts = 1 + (self._settings.upstream_max_retries if method in SAFE_METHODS else 0)
         error: GatewayError | None = None

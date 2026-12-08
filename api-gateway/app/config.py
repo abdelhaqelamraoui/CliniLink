@@ -13,6 +13,22 @@ class Settings(BaseSettings):
 
     log_level: str = "INFO"
 
+    # JWT validation. The issuer is the exact `iss` in tokens (the browser-facing Keycloak URL);
+    # the JWKS URL is where the gateway fetches the signing keys (the container-facing URL).
+    keycloak_issuer: str = "http://localhost:8080/realms/clinilink"
+    keycloak_jwks_url: str = "http://keycloak:8080/realms/clinilink/protocol/openid-connect/certs"
+    jwt_audience: str = "clinilink-api"
+    jwt_leeway_seconds: int = Field(default=10, ge=0)
+    jwks_cache_seconds: int = Field(default=300, gt=0)
+
+    # Rate limiting per user (token subject) or, without a valid token, per client IP.
+    rate_limit_enabled: bool = True
+    rate_limit_requests: int = Field(default=120, gt=0)
+    rate_limit_window_seconds: int = Field(default=60, gt=0)
+
+    # Request validation: largest accepted request body.
+    max_request_body_bytes: int = Field(default=1_048_576, gt=0)
+
     # Upstream services, as reached over the private Docker network. A URL may carry a path: the
     # part of the public path after /api/v1 is appended to it (e.g. /doctors/42 ->
     # http://doctor-availability-service:8000/api/v1/doctors/42).

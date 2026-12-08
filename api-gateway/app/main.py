@@ -9,6 +9,7 @@ import httpx
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 
+from app.auth import JwksCache, TokenValidator
 from app.config import Settings, get_settings
 from app.correlation import HEADER_NAME, CorrelationIdMiddleware
 from app.gateway import router as gateway_router
@@ -16,6 +17,8 @@ from app.health import router as health_router
 from app.logging_setup import setup_logging
 from app.problems import register_exception_handlers
 from app.proxy import UpstreamClient
+from app.ratelimit import RateLimiter
+from app.websocket import router as websocket_router
 
 
 def create_app(
@@ -24,12 +27,29 @@ def create_app(
     """``transport`` replaces the network for the outgoing HTTP calls (used by the tests)."""
     settings = settings or get_settings()
     setup_logging(settings.log_level)
+
     upstream = UpstreamClient(settings, transport=transport)
+    jwks_client = httpx.AsyncClient(
+        timeout=httpx.Timeout(settings.upstream_timeout_seconds), transport=transport
+    )
+    jwks = JwksCache(jwks_client, settings.keycloak_jwks_url, settings.jwks_cache_seconds)
+    validator = TokenValidator(
+        jwks,
+        issuer=settings.keycloak_issuer,
+        audience=settings.jwt_audience,
+        leeway_seconds=settings.jwt_leeway_seconds,
+    )
+    rate_limiter = (
+        RateLimiter(settings.rate_limit_requests, settings.rate_limit_window_seconds)
+        if settings.rate_limit_enabled
+        else None
+    )
 
     @asynccontextmanager
     async def lifespan(_: FastAPI) -> AsyncIterator[None]:
         yield
         await upstream.aclose()
+        await jwks_client.aclose()
 
     app = FastAPI(
         title="CliniLink API Gateway",
@@ -40,9 +60,14 @@ def create_app(
     )
     app.state.settings = settings
     app.state.upstream = upstream
+    app.state.jwks = jwks
+    app.state.validator = validator
+    app.state.rate_limiter = rate_limiter
 
     register_exception_handlers(app)
     app.include_router(health_router)
+    # The WebSocket route first: it shares the /api/v1/ws prefix with the HTTP catch-all.
+    app.include_router(websocket_router)
     app.include_router(gateway_router)
 
     if settings.cors_origins:
