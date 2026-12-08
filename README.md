@@ -23,23 +23,34 @@ with what it needs (each service's `compose.yaml` includes the message broker).
 
 ## Whole platform
 
-[`compose.yaml`](compose.yaml) at the root only includes every folder's `compose.yaml`:
+[`compose.yaml`](compose.yaml) at the root only includes every folder's `compose.yaml`.
+[`run.sh`](run.sh) runs it all in one command: it creates each missing `.env` from its
+`.env.example`, builds the images, applies the user-auth migrations, starts everything and waits
+until every health check passes.
 
 ```bash
-# once: create each folder's .env from its template (dev-only values)
-for d in message-broker user-auth-service notification-service api-gateway; do cp $d/.env.example $d/.env; done
-docker compose up -d --build
+./run.sh            # build and start the whole platform
+./run.sh status     # containers and their health
+./run.sh logs api-gateway
+./run.sh down       # stop and remove containers (data volumes are kept)
 ```
+
+`./run.sh help` lists every command. By hand, the same thing is
+`docker compose --profile app up -d --build` (the `app` profile adds user-auth-service itself).
 
 Services without code yet (appointment, doctor-availability, feedback, medical-records)
 are in the `planned` profile and are not built by a plain `up`.
 
 ## Host ports (127.0.0.1)
 
+Every published port is unique across all services and profiles, so any combination can run at
+once. `./run.sh ports` checks this, and that none is already taken on your machine; `./run.sh`
+runs the same check before starting anything.
+
 | Port | What |
 |---|---|
-| 3000 | frontend |
-| 5432 / 5433 / 5434 | notification / user-auth / queue-resource databases |
+| 3000, 3001 | frontend, frontend-dev (profile `dev`) |
+| 5433 / 5434 / 5435 | user-auth / queue-resource / notification databases |
 | 5436–5439 | doctor-availability / appointment / feedback / medical-records databases (planned) |
 | 5672, 15672 | RabbitMQ AMQP, management UI |
 | 8000 | user-auth-service |
@@ -48,7 +59,11 @@ are in the `planned` profile and are not built by a plain `up`.
 | 8007 | notification-service |
 | 8025, 1025 | Mailpit inbox, SMTP |
 | 8080, 9000 | Keycloak, its management port |
+| 8081, 9001 | keycloak-prodlike (profile `prodlike`) |
 | 8090 | api-gateway |
+| 9094 | queue-resource Prometheus (profile `monitoring`) |
+
+5432 is left free on purpose: it is the default port of a PostgreSQL installed on the machine.
 
 ## Not here yet
 

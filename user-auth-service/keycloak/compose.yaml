@@ -80,7 +80,8 @@ services:
         condition: service_healthy
     healthcheck: *keycloak-healthcheck
 
-  # Production-style mode: optimised image + `start`. Run INSTEAD of `keycloak`, never together:
+  # Production-style mode: optimised image + `start`, on http://localhost:8081 (its own ports).
+  # It uses the same keycloak-db, so stop `keycloak` first:
   #   docker compose stop keycloak
   #   docker compose --profile prodlike up -d --build --wait keycloak-prodlike
   keycloak-prodlike:
@@ -93,19 +94,18 @@ services:
     command: ["start", "--optimized", "--import-realm"]
     environment:
       <<: *keycloak-env
+      # Its own public URL (and token issuer), on its own host port.
+      KC_HOSTNAME: http://localhost:${KEYCLOAK_PRODLIKE_HTTP_PORT:-8081}
     volumes:
       - ./clinilink-realm.json:/opt/keycloak/data/import/clinilink-realm.json:ro
     ports:
-      - "127.0.0.1:${KEYCLOAK_HTTP_PORT:-8080}:8080"
-      - "127.0.0.1:${KEYCLOAK_MGMT_PORT:-9000}:9000"
+      # Own host ports: never the same as `keycloak` (8080 / 9000), so both can be up.
+      - "127.0.0.1:${KEYCLOAK_PRODLIKE_HTTP_PORT:-8081}:8080"
+      - "127.0.0.1:${KEYCLOAK_PRODLIKE_MGMT_PORT:-9001}:9000"
     depends_on:
       keycloak-db:
         condition: service_healthy
     healthcheck: *keycloak-healthcheck
-    networks:
-      default:
-        aliases:
-          - keycloak
 
 volumes:
   keycloak-db-data:

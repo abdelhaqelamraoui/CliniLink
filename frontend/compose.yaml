@@ -17,7 +17,7 @@ services:
     image: clinilink/frontend:0.1
     container_name: clinilink-frontend
     ports:
-      - "3000:3000"
+      - "127.0.0.1:3000:3000"
     restart: unless-stopped
 
   frontend-dev:
@@ -28,7 +28,7 @@ services:
     image: clinilink/frontend:dev
     container_name: clinilink-frontend-dev
     ports:
-      - "3001:3000"
+      - "127.0.0.1:3001:3000"
     environment:
       NEXT_PUBLIC_SITE_URL: http://localhost:3001
       # File events from the host don't always reach the container; polling makes reload reliable.

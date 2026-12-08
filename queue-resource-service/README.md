@@ -184,7 +184,7 @@ Schema changes go through Alembic migrations in `migrations/versions/`.
 
 | Variable | Default | Notes |
 |---|---|---|
-| `DATABASE_URL` | `postgresql+asyncpg://queue:queue@localhost:5432/queue_db` | |
+| `DATABASE_URL` | `postgresql+asyncpg://queue:queue@localhost:5434/queue_db` | |
 | `RABBITMQ_URL` | `amqp://clinilink:clinilink@localhost:5672/clinilink` | |
 | `RABBITMQ_QUEUE` | `queue-resource-service.appointment-events` | declared by the broker, not the service |
 | `REDIS_URL` | empty | empty = in-process updates (single instance only) |

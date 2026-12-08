@@ -2,9 +2,8 @@
 # Every service and the message broker define their own containers in a compose.yaml
 # inside their folder, with their own .env (copied from .env.example). This file only includes them.
 #
-#   # once: create each folder's .env from its template (dev-only values)
-#   for d in message-broker user-auth-service notification-service api-gateway; do cp $d/.env.example $d/.env; done
-#   docker compose up -d --build          # from the repo root
+#   ./run.sh                              # easiest: creates missing .env files, builds, migrates, starts, waits
+#   docker compose --profile app up -d --build   # by hand ("app" adds user-auth-service itself)
 #
 # Services without code yet (appointment, doctor-availability, feedback, medical-records)
 # are in the "planned" profile: add `--profile planned` once they exist.

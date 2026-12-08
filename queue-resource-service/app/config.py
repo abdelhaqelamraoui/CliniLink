@@ -11,7 +11,7 @@ class Settings(BaseSettings):
     log_level: str = "INFO"
     timezone: str = "Europe/Paris"  # used for "today" and estimated times
 
-    database_url: str = "postgresql+asyncpg://queue:queue@localhost:5432/queue_db"
+    database_url: str = "postgresql+asyncpg://queue:queue@localhost:5434/queue_db"
     db_null_pool: bool = False  # tests only
 
     rabbitmq_url: str = "amqp://clinilink:clinilink@localhost:5672/clinilink"

@@ -9,7 +9,7 @@ class Settings(BaseSettings):
     service_name: str = "notification-service"
 
     # Notification DB (PostgreSQL)
-    database_url: str = "postgresql+asyncpg://notification:notification@localhost:5432/notification_db"
+    database_url: str = "postgresql+asyncpg://notification:notification@localhost:5435/notification_db"
 
     # Message broker (RabbitMQ)
     rabbitmq_url: str = "amqp://clinilink:clinilink@localhost:5672/clinilink"
