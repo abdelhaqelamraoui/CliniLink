@@ -9,6 +9,9 @@
 #
 # Stop: docker compose --profile dev down
 
+# One project for every compose file: shared containers, network and volumes.
+name: clinilink
+
 services:
   frontend:
     build:

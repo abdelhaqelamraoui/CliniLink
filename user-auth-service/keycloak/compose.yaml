@@ -1,9 +1,12 @@
-# Keycloak (realm "clinilink") with its own PostgreSQL, and Mailpit for its emails.
+# Keycloak (realm "clinilink") with its own PostgreSQL, and the shared Mailpit (../../mailpit) for its emails.
 # Part of user-auth-service: started by ../compose.yaml, with settings from user-auth-service/.env.
 # Dev-only credentials; use secrets in any real deployment.
 
+# One project for every compose file: shared containers, network and volumes.
+name: clinilink
+
 include:
-  - ../../notification-service/mailpit/compose.yaml
+  - ../../mailpit/compose.yaml
 
 # Shared by `keycloak` (start-dev) and `keycloak-prodlike` (start --optimized).
 x-keycloak-env: &keycloak-env

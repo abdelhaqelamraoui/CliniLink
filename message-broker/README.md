@@ -20,6 +20,10 @@ docker run -d -p 5672:5672 -p 15672:15672 -v rabbitmq-data:/var/lib/rabbitmq cli
 
 After changing `rabbitmq.conf` or `definitions.json`, rebuild the image (`--build`).
 
+There is one broker for the whole platform. Every service's `compose.yaml` includes this folder's
+`compose.yaml` and uses the project name `clinilink`, so a service started from its own folder
+connects to the running broker instead of starting a second one.
+
 - AMQP: `amqp://clinilink:clinilink@localhost:5672/clinilink`
 - Management UI: http://localhost:15672 (user `clinilink`, password `clinilink`, dev only)
 

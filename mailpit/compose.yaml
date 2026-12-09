@@ -1,7 +1,15 @@
-# Mailpit: fake SMTP server and web inbox for local development, part of notification-service.
-# Also used by Keycloak (user-auth-service/keycloak) for verification and setup emails.
-# Host ports can be changed with MAILPIT_UI_HOST_PORT / MAILPIT_SMTP_HOST_PORT.
+# CliniLink Mailpit: the one fake SMTP server and web inbox for local development.
+#   cp .env.example .env        # once (optional: only host ports)
+#   docker compose up -d
+#
+# Senders: notification-service (every email to patients and staff) and Keycloak
+# (verification and setup emails). Other services publish events instead of sending email.
 # Containers send to mailpit:1025; the inbox is at http://localhost:8025.
+#
+# notification-service and user-auth-service (Keycloak) include this file, and every compose.yaml
+# uses the project name "clinilink", so they all share this one container.
+
+name: clinilink
 
 services:
   mailpit:

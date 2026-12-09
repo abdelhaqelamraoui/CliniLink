@@ -5,18 +5,25 @@ reports, ratings and notifications.
 
 ## Layout
 
-Every top-level folder is one microservice (plus the shared message broker, the frontend, `shared/`
-and `docs/`), and keeps its own Docker files: `Dockerfile`,
+Every top-level folder is one microservice (plus the shared message broker and Mailpit, the
+frontend, `shared/` and `docs/`), and keeps its own Docker files: `Dockerfile`,
 `.dockerignore`, `compose.yaml` (its containers, including its database) and `.env.example`
 (copy to `.env`, untracked). Running `docker compose up` inside one folder starts that component
-with what it needs (each service's `compose.yaml` includes the message broker).
+with what it needs (each service's `compose.yaml` includes the message broker, and
+notification-service and Keycloak include Mailpit).
+
+There is **one RabbitMQ and one Mailpit** for the whole platform. Every `compose.yaml` uses the
+project name `clinilink`, so a service started from its own folder joins the containers, network
+and volumes already running instead of creating its own broker or inbox. In turn,
+`docker compose down` in a service folder also stops the broker (and Mailpit, for
+notification-service and user-auth-service); `down -v` also deletes their data.
 
 | Folder | Contents |
 |---|---|
-| [`message-broker/`](message-broker) | RabbitMQ with the CliniLink topology (`definitions.json`) |
+| [`message-broker/`](message-broker) | The one RabbitMQ, with the CliniLink topology (`definitions.json`) |
 | `*-service/`, [`api-gateway/`](api-gateway) | Each microservice and its database |
 | [`user-auth-service/keycloak/`](user-auth-service/keycloak) | Keycloak (realm `clinilink`), part of user-auth-service |
-| [`notification-service/mailpit/`](notification-service/mailpit) | Fake SMTP server and inbox, part of notification-service (Keycloak sends through it too) |
+| [`mailpit/`](mailpit) | The one fake SMTP server and inbox: notification-service and Keycloak send through it |
 | [`frontend/`](frontend) | Web client |
 | [`shared/`](shared) | Event contracts, role policy, dev accounts |
 | [`docs/`](docs) | Documentation, including the [messaging architecture](docs/messaging/README.md) |

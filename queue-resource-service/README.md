@@ -19,7 +19,7 @@ The service runs with its own PostgreSQL and Redis, and the shared CliniLink bro
 
 ```bash
 docker compose up -d --build
-docker compose down -v          # stop and delete the data
+docker compose down             # stop (the shared broker too); -v also deletes the data, the broker's included
 ```
 
 | What | Where |
@@ -216,7 +216,7 @@ All commands from this folder, on the standalone stack (`compose.yaml`).
 | Metrics | `curl localhost:8004/metrics`, or `docker compose --profile monitoring up -d` → Prometheus on http://localhost:9094 |
 | Messages in error | RabbitMQ UI → Queues → `queue-resource-service.appointment-events.dlq` |
 | Stop, keep the data | `docker compose stop` then `docker compose start` (or `down` / `up`: volumes are kept) |
-| Reset everything (destroys queues and events) | `docker compose down -v` |
+| Reset everything (destroys queues and events, and the shared broker's data) | `docker compose down -v` |
 
 **Unavailable service.** `docker compose ps` shows the health state; the container restarts on its own
 (`restart: unless-stopped`) and the Docker healthcheck polls `/health/live` every 10 s. If it keeps

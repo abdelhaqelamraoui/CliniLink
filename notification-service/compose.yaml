@@ -1,12 +1,15 @@
-# Notification Service with its own PostgreSQL and Mailpit (mailpit/, the fake email provider),
-# plus the shared CliniLink broker (../message-broker).
+# Notification Service with its own PostgreSQL, plus the shared CliniLink broker (../message-broker)
+# and the shared Mailpit (../mailpit, the fake email provider).
 #   docker compose up -d --build
 # Service: http://localhost:8007 · emails: http://localhost:8025 · RabbitMQ UI: http://localhost:15672
 # The whole platform: the root compose.yaml.
 
+# One project for every compose file: shared containers, network and volumes.
+name: clinilink
+
 include:
   - ../message-broker/compose.yaml
-  - mailpit/compose.yaml
+  - ../mailpit/compose.yaml
 
 services:
   notification-db:
@@ -30,7 +33,7 @@ services:
     environment:
       DATABASE_URL: postgresql+asyncpg://notification:notification@notification-db:5432/notification_db
       # User and vhost come from message-broker/definitions.json.
-      RABBITMQ_URL: amqp://clinilink:clinilink@rabbitmq:5672/clinilink
+      RABBITMQ_URL: amqp://${RABBITMQ_USER:-clinilink}:${RABBITMQ_PASSWORD:-clinilink}@rabbitmq:5672/clinilink
       SMTP_HOST: mailpit
       SMTP_PORT: "1025"
       # Keycloak access tokens on the REST API (issuer = Keycloak's public URL).

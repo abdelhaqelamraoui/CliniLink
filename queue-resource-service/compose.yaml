@@ -1,7 +1,7 @@
 # Runs the Queue & Resource Management Service with its own PostgreSQL and Redis, and the shared
 # CliniLink broker (included from ../message-broker, no other CliniLink service needed):
 #   docker compose up -d --build
-#   docker compose down -v
+#   docker compose down       # also stops the shared broker; `down -v` would delete its data too
 #
 # Service:        http://localhost:8004  (Swagger UI: /api/v1/queues/docs)
 # RabbitMQ UI:    http://localhost:15672 (clinilink / clinilink, vhost "clinilink")
@@ -11,7 +11,8 @@
 #   QUEUE_AUTH_JWKS_URL=
 #   QUEUE_AUTH_ALLOW_UNVERIFIED=true   # dev only: any JWT with a UUID "sub", signature unchecked
 
-name: clinilink-queue-resource
+# One project for every compose file: shared containers, network and volumes.
+name: clinilink
 
 include:
   - ../message-broker/compose.yaml
@@ -46,7 +47,7 @@ services:
     image: clinilink/queue-resource-service:${QUEUE_SERVICE_VERSION:-1.1.0}
     environment:
       DATABASE_URL: postgresql+asyncpg://queue:queue@queue-db:5432/queue_db
-      RABBITMQ_URL: amqp://clinilink:clinilink@rabbitmq:5672/clinilink
+      RABBITMQ_URL: amqp://${RABBITMQ_USER:-clinilink}:${RABBITMQ_PASSWORD:-clinilink}@rabbitmq:5672/clinilink
       REDIS_URL: redis://queue-redis:6379/0
       # Same Keycloak settings as the API gateway: the EXACT issuer found in tokens (public URL)
       # and where to fetch the signing keys (container URL).

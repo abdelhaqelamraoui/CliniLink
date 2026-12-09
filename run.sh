@@ -18,7 +18,7 @@ ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 cd "$ROOT"
 
 # Folders whose .env is read by compose. Missing ones are copied from .env.example.
-ENV_DIRS=(message-broker user-auth-service queue-resource-service notification-service
+ENV_DIRS=(message-broker mailpit user-auth-service queue-resource-service notification-service
           doctor-availability-service appointment-service feedback-service
           medical-records-service api-gateway)
 

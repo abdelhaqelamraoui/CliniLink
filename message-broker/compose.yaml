@@ -6,7 +6,11 @@
 # Management UI: http://localhost:15672  (clinilink / clinilink, dev only)
 #
 # Each service's compose.yaml includes this file, so `docker compose up` in a service folder
-# starts this broker too. the root compose.yaml includes everything for the whole platform.
+# starts this broker when it is not running yet. Every compose.yaml uses the project name
+# "clinilink", so they all share this one container. The root compose.yaml includes everything.
+
+# One project for every compose file: shared containers, network and volumes.
+name: clinilink
 
 services:
   rabbitmq:

@@ -13,7 +13,7 @@ The analysis was done from the files actually present in the repository, not fro
 | `queue-resource-service/` (branch `queue-resource-service`, merged in `develop`) | The implemented consumer of appointment events: envelope parsing, idempotency, aggregate versions, backoff, DLQ; `contracts/asyncapi.yaml` and `contracts/openapi.yaml`. |
 | `user-auth-service/` (branch `feature/user-authentication-service`, in `develop`) and `appointment-service/` (branch `feature/appointment-service`, in progress) | Implemented domain models: accounts, roles and Keycloak integration; the appointment entity and its statuses. |
 | `frontend/` source (branch `frontend`, in `develop`) | Real client operations and API shapes: booking, reschedule, cancel, check-in, no-show, absences, ratings, medical reports, queues and WebSocket updates. |
-| the root `compose.yaml` | Includes each folder's `compose.yaml`: the broker (`message-broker/`) and every service (Keycloak in `user-auth-service/keycloak/`, Mailpit in `notification-service/mailpit/`) with its own database. |
+| the root `compose.yaml` | Includes each folder's `compose.yaml`: the broker (`message-broker/`) and every service (Keycloak in `user-auth-service/keycloak/`, Mailpit in `mailpit/`) with its own database. |
 | `message-broker/definitions.json` | The only implemented messaging topology: vhost, exchanges, queues, bindings and DLQs. |
 | `message-broker/README.md` and the root `README.md` | The project's own description of the broker and its intended topology. |
 | `shared/README.md`, `docs/README.md` | Existing placeholders for shared contracts and documentation. |

@@ -11,6 +11,7 @@ name: clinilink
 
 include:
   - message-broker/compose.yaml
+  - mailpit/compose.yaml
   - user-auth-service/compose.yaml
   - queue-resource-service/compose.yaml
   - notification-service/compose.yaml

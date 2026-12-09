@@ -4,6 +4,9 @@
 # On its own the gateway answers 503 for every route: start it from the root compose.yaml so it
 # shares the Docker network with Keycloak and the services it forwards to.
 
+# One project for every compose file: shared containers, network and volumes.
+name: clinilink
+
 services:
   api-gateway:
     build: .

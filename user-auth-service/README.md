@@ -84,7 +84,7 @@ Key variables in `user-auth-service/.env`:
 
 ## 4. Running Docker & Infrastructure
 
-Run Docker Compose commands from the `user-auth-service/` directory (or pass `-f user-auth-service/compose.yaml` from the repo root). Its `compose.yaml` includes its Keycloak (`keycloak/`), Mailpit (`../notification-service/mailpit`) and RabbitMQ (`../message-broker`), so one command starts all of them:
+Run Docker Compose commands from the `user-auth-service/` directory (or pass `-f user-auth-service/compose.yaml` from the repo root). Its `compose.yaml` includes its Keycloak (`keycloak/`), Mailpit (`../mailpit`) and RabbitMQ (`../message-broker`), so one command starts all of them:
 
 ```powershell
 cd user-auth-service

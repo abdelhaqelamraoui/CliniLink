@@ -1,9 +1,12 @@
 # user-auth-service (MS1) with its PostgreSQL and its Keycloak (keycloak/), plus the shared
-# message broker (../message-broker) and Mailpit (../notification-service/mailpit, for Keycloak's emails).
+# message broker (../message-broker) and Mailpit (../mailpit, for Keycloak's emails).
 #   cp .env.example .env                                  # once: dev-only values (MS1 and Keycloak)
 #   docker compose up -d --wait                           # databases, Keycloak, Mailpit, RabbitMQ
 #   docker compose --profile app up -d user-auth-service  # MS1 itself, hot reload
 # Dev-only credentials; use secrets in any real deployment.
+
+# One project for every compose file: shared containers, network and volumes.
+name: clinilink
 
 include:
   - ../message-broker/compose.yaml

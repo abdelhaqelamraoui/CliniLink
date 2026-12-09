@@ -3,6 +3,9 @@
 #   docker compose up -d --build   # database, broker and service
 # Access tokens come from Keycloak (../user-auth-service/keycloak), started by the root compose.yaml.
 
+# One project for every compose file: shared containers, network and volumes.
+name: clinilink
+
 include:
   - ../message-broker/compose.yaml
 
@@ -36,7 +39,7 @@ services:
     environment:
       DOCTOR_DB_HOST: doctor-availability-db
       DOCTOR_DB_PORT: "5432"
-      RABBITMQ_URL: amqp://clinilink:clinilink@rabbitmq:5672/clinilink
+      RABBITMQ_URL: amqp://${RABBITMQ_USER:-clinilink}:${RABBITMQ_PASSWORD:-clinilink}@rabbitmq:5672/clinilink
       # Keys from inside the network; the issuer is the URL browsers sign in with.
       AUTH_JWKS_URL: http://keycloak:8080/realms/clinilink/protocol/openid-connect/certs
       AUTH_ISSUER: http://localhost:${KEYCLOAK_HTTP_PORT:-8080}/realms/clinilink
