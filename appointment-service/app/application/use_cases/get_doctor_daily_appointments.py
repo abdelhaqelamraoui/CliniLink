@@ -24,4 +24,5 @@ class GetDoctorDailyAppointmentsUseCase:
         return self.appointment_repository.find_by_doctor_and_date(
             doctor_id=request.doctor_id,
             appointment_date=request.appointment_date,
+            timezone_name=request.timezone_name,
         )

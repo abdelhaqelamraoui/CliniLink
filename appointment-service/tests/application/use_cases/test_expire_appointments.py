@@ -33,7 +33,12 @@ class FakeAppointmentRepository(AppointmentRepository):
     def find_by_patient_id(self, patient_id):
         return []
 
-    def find_by_doctor_and_date(self, doctor_id, appointment_date):
+    def find_by_doctor_and_date(
+        self,
+        doctor_id,
+        appointment_date,
+        timezone_name,
+    ):
         return []
 
     def find_expiration_candidates(self, now):

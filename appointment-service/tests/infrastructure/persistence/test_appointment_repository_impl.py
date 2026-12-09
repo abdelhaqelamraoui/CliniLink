@@ -22,13 +22,13 @@ def db_session():
     engine = create_engine("sqlite:///:memory:")
     Base.metadata.create_all(engine)
 
-    TestingSessionLocal = sessionmaker(
+    testing_session_local = sessionmaker(
         bind=engine,
         autoflush=False,
         autocommit=False,
     )
 
-    session = TestingSessionLocal()
+    session = testing_session_local()
 
     try:
         yield session
@@ -39,18 +39,31 @@ def db_session():
 
 def create_appointment_model(
     *,
+    doctor_id=None,
+    start_at=None,
+    end_at=None,
     status: str = "RESERVED",
     price_amount: Decimal | None = Decimal("45.00"),
     price_currency: str | None = "EUR",
     version: int = 3,
 ) -> AppointmentModel:
+    if start_at is None:
+        start_at = datetime(
+            2026, 12, 10, 10, 0, tzinfo=timezone.utc
+        )
+
+    if end_at is None:
+        from datetime import timedelta
+
+        end_at = start_at + timedelta(minutes=30)
+
     return AppointmentModel(
         id=uuid4(),
         patient_id=uuid4(),
-        doctor_id=uuid4(),
+        doctor_id=doctor_id or uuid4(),
         facility_id=uuid4(),
-        start_at=datetime(2026, 12, 10, 10, 0, tzinfo=timezone.utc),
-        end_at=datetime(2026, 12, 10, 10, 30, tzinfo=timezone.utc),
+        start_at=start_at,
+        end_at=end_at,
         price_amount=price_amount,
         price_currency=price_currency,
         status=status,
@@ -64,8 +77,12 @@ def create_domain_appointment() -> Appointment:
         patient_id=uuid4(),
         doctor_id=uuid4(),
         facility_id=uuid4(),
-        start_at=datetime(2026, 12, 10, 10, 0, tzinfo=timezone.utc),
-        end_at=datetime(2026, 12, 10, 10, 30, tzinfo=timezone.utc),
+        start_at=datetime(
+            2026, 12, 10, 10, 0, tzinfo=timezone.utc
+        ),
+        end_at=datetime(
+            2026, 12, 10, 10, 30, tzinfo=timezone.utc
+        ),
         price=Money(
             amount=Decimal("45.00"),
             currency="EUR",
@@ -152,8 +169,12 @@ def test_to_model_handles_missing_price():
         patient_id=uuid4(),
         doctor_id=uuid4(),
         facility_id=uuid4(),
-        start_at=datetime(2026, 12, 10, 10, 0, tzinfo=timezone.utc),
-        end_at=datetime(2026, 12, 10, 10, 30, tzinfo=timezone.utc),
+        start_at=datetime(
+            2026, 12, 10, 10, 0, tzinfo=timezone.utc
+        ),
+        end_at=datetime(
+            2026, 12, 10, 10, 30, tzinfo=timezone.utc
+        ),
         price=None,
     )
 
@@ -204,10 +225,97 @@ def test_save_updates_existing_appointment(db_session):
     assert saved_model.version == 2
 
 
-
 def test_get_by_id_returns_none_for_unknown_id(db_session):
     repository = SqlAlchemyAppointmentRepository(db_session)
 
     retrieved = repository.get_by_id(uuid4())
 
     assert retrieved is None
+
+
+def test_find_by_doctor_and_date_uses_local_day_boundaries(db_session):
+    doctor_id = uuid4()
+
+    before_day = create_appointment_model(
+        doctor_id=doctor_id,
+        start_at=datetime(2027, 3, 14, 22, 59, tzinfo=timezone.utc),
+    )
+    first = create_appointment_model(
+        doctor_id=doctor_id,
+        start_at=datetime(2027, 3, 14, 23, 0, tzinfo=timezone.utc),
+    )
+    second = create_appointment_model(
+        doctor_id=doctor_id,
+        start_at=datetime(2027, 3, 15, 9, 0, tzinfo=timezone.utc),
+    )
+    at_next_day = create_appointment_model(
+        doctor_id=doctor_id,
+        start_at=datetime(2027, 3, 15, 23, 0, tzinfo=timezone.utc),
+    )
+    another_doctor = create_appointment_model(
+        start_at=datetime(2027, 3, 15, 9, 30, tzinfo=timezone.utc),
+    )
+
+    db_session.add_all([
+        before_day,
+        first,
+        second,
+        at_next_day,
+        another_doctor,
+    ])
+    db_session.flush()
+
+    repository = SqlAlchemyAppointmentRepository(db_session)
+
+    result = repository.find_by_doctor_and_date(
+        doctor_id=doctor_id,
+        appointment_date=datetime(2027, 3, 15).date(),
+        timezone_name="Europe/Paris",
+    )
+
+    assert [appointment.id for appointment in result] == [
+        first.id,
+        second.id,
+    ]
+
+
+def test_find_by_doctor_and_date_handles_daylight_saving_transition(
+    db_session,
+):
+    doctor_id = uuid4()
+
+    # In Paris, 28 March 2027 is a 23-hour local day.
+    inside_day = create_appointment_model(
+        doctor_id=doctor_id,
+        start_at=datetime(2027, 3, 28, 21, 30, tzinfo=timezone.utc),
+    )
+    next_day = create_appointment_model(
+        doctor_id=doctor_id,
+        start_at=datetime(2027, 3, 28, 22, 0, tzinfo=timezone.utc),
+    )
+
+    db_session.add_all([inside_day, next_day])
+    db_session.flush()
+
+    repository = SqlAlchemyAppointmentRepository(db_session)
+
+    result = repository.find_by_doctor_and_date(
+        doctor_id=doctor_id,
+        appointment_date=datetime(2027, 3, 28).date(),
+        timezone_name="Europe/Paris",
+    )
+
+    assert [appointment.id for appointment in result] == [
+        inside_day.id,
+    ]
+
+
+def test_find_by_doctor_and_date_rejects_unknown_timezone(db_session):
+    repository = SqlAlchemyAppointmentRepository(db_session)
+
+    with pytest.raises(ValueError, match="Invalid doctor timezone"):
+        repository.find_by_doctor_and_date(
+            doctor_id=uuid4(),
+            appointment_date=datetime(2027, 3, 15).date(),
+            timezone_name="Invalid/Timezone",
+        )

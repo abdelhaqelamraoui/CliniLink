@@ -1,4 +1,3 @@
-
 from abc import ABC, abstractmethod
 from datetime import date, datetime
 from uuid import UUID
@@ -29,8 +28,9 @@ class AppointmentRepository(ABC):
         self,
         doctor_id: UUID,
         appointment_date: date,
+        timezone_name: str,
     ) -> list[Appointment]:
-        """Retrieve a doctor's appointments on a specific date."""
+        """Retrieve a doctor's appointments for a date in their timezone."""
 
     @abstractmethod
     def find_expiration_candidates(

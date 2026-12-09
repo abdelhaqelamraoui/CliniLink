@@ -1,7 +1,8 @@
 
-from datetime import date, datetime, timezone
+from datetime import date, datetime, time, timedelta, timezone
 from decimal import Decimal
 from uuid import UUID
+from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 
 from sqlalchemy import select
 from sqlalchemy.exc import IntegrityError
@@ -165,10 +166,42 @@ class SqlAlchemyAppointmentRepository(AppointmentRepository):
         self,
         doctor_id: UUID,
         appointment_date: date,
+        timezone_name: str,
     ) -> list[Appointment]:
-        raise NotImplementedError(
-            "Doctor timezone policy must be defined before implementing daily queries"
+        try:
+            doctor_timezone = ZoneInfo(timezone_name)
+        except (ZoneInfoNotFoundError, ValueError) as error:
+            raise ValueError(
+                f"Invalid doctor timezone: {timezone_name}"
+            ) from error
+
+        local_start = datetime.combine(
+            appointment_date,
+            time.min,
+            tzinfo=doctor_timezone,
         )
+        local_end = datetime.combine(
+            appointment_date + timedelta(days=1),
+            time.min,
+            tzinfo=doctor_timezone,
+        )
+
+        start_utc = local_start.astimezone(timezone.utc)
+        end_utc = local_end.astimezone(timezone.utc)
+
+        statement = (
+            select(AppointmentModel)
+            .where(
+                AppointmentModel.doctor_id == doctor_id,
+                AppointmentModel.start_at >= start_utc,
+                AppointmentModel.start_at < end_utc,
+            )
+            .order_by(AppointmentModel.start_at.asc())
+        )
+
+        models = self.session.scalars(statement).all()
+
+        return [self._to_domain(model) for model in models]
 
     def find_expiration_candidates(
         self,

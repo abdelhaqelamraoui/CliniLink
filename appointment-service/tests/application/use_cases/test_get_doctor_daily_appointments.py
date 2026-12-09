@@ -10,16 +10,25 @@ from app.application.use_cases.get_doctor_daily_appointments import (
 )
 from app.domain.entities.appointment import Appointment
 
+
 class FakeAppointmentRepository:
     def __init__(self, appointments=None):
         self.appointments = appointments or []
         self.requested_doctor_id = None
         self.requested_date = None
+        self.requested_timezone = None
 
-    def find_by_doctor_and_date(self, doctor_id, appointment_date):
+    def find_by_doctor_and_date(
+        self,
+        doctor_id,
+        appointment_date,
+        timezone_name,
+    ):
         self.requested_doctor_id = doctor_id
         self.requested_date = appointment_date
+        self.requested_timezone = timezone_name
         return self.appointments
+
 
 def create_appointment(doctor_id):
     start_at = datetime(2027, 3, 15, 10, 0, tzinfo=timezone.utc)
@@ -33,6 +42,7 @@ def create_appointment(doctor_id):
         end_at=start_at + timedelta(minutes=30),
         price=None,
     )
+
 
 def test_get_doctor_daily_appointments_successfully():
     doctor_id = uuid4()
@@ -50,6 +60,7 @@ def test_get_doctor_daily_appointments_successfully():
     request = GetDoctorDailyAppointmentsRequest(
         doctor_id=doctor_id,
         appointment_date=appointment_date,
+        timezone_name="Europe/Paris",
     )
 
     result = use_case.execute(request)
@@ -57,6 +68,8 @@ def test_get_doctor_daily_appointments_successfully():
     assert result == [first_appointment, second_appointment]
     assert repository.requested_doctor_id == doctor_id
     assert repository.requested_date == appointment_date
+    assert repository.requested_timezone == "Europe/Paris"
+
 
 def test_get_doctor_daily_appointments_returns_empty_list():
     doctor_id = uuid4()
@@ -68,6 +81,7 @@ def test_get_doctor_daily_appointments_returns_empty_list():
     request = GetDoctorDailyAppointmentsRequest(
         doctor_id=doctor_id,
         appointment_date=appointment_date,
+        timezone_name="Europe/Paris",
     )
 
     result = use_case.execute(request)
@@ -75,3 +89,4 @@ def test_get_doctor_daily_appointments_returns_empty_list():
     assert result == []
     assert repository.requested_doctor_id == doctor_id
     assert repository.requested_date == appointment_date
+    assert repository.requested_timezone == "Europe/Paris"
