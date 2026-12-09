@@ -22,6 +22,22 @@ Realm base path: `/realms/clinilink`. Replace `8080` if you changed `KEYCLOAK_HT
 | Admin REST base | `http://localhost:8080/admin/realms/clinilink` | `http://keycloak:8080/admin/realms/clinilink` |
 | Health / metrics (management port) | `http://localhost:9000/health/ready`, `/metrics` | `http://keycloak:9000/health/ready`, `/metrics` |
 
+## Login pages (theme `clinilink`)
+
+Sign-in, sign-up, password reset and e-mail verification are Keycloak pages, drawn with the
+frontend's look by the login theme in [`themes/clinilink/login`](themes/clinilink/login): logo,
+colours, fonts (Geist, IBM Plex Sans Arabic), rounded card on the teal gradient, English and Arabic
+(right to left). It extends Keycloak's `keycloak.v2` theme: only the page layout (`template.ftl`),
+the stylesheet (`resources/css/clinilink.css`) and a few messages are CliniLink's, so every page
+and field still comes from Keycloak.
+
+- `keycloak` (start-dev) mounts the folder and does not cache themes: edit, then reload the page.
+- `keycloak-prodlike` copies it into its image (`docker compose --profile prodlike build`).
+- The realm uses it through `"loginTheme": "clinilink"`. A realm imported before that keeps its old
+  settings: `../../run.sh` applies the theme, the languages (`en`, `ar`) and the frontend's address
+  (logo link) to it on every start.
+- The frontend sends `ui_locales`, so the page opens in the user's language.
+
 ## The issuer problem and how it is solved
 
 A token's `iss` must equal what the verifier expects, but a browser reaches Keycloak at

@@ -12,8 +12,9 @@
   "rememberMe": true,
   "verifyEmail": true,
 
+  "loginTheme": "clinilink",
   "internationalizationEnabled": true,
-  "supportedLocales": ["en", "fr"],
+  "supportedLocales": ["en", "ar"],
   "defaultLocale": "en",
 
   "accessTokenLifespan": 300,
@@ -145,6 +146,7 @@
     {
       "clientId": "clinilink-web",
       "name": "CliniLink web (patient app, doctor portal, admin back-office)",
+      "baseUrl": "http://localhost:3000",
       "description": "Public client, Authorization Code + PKCE (S256). DEV defaults: localhost redirect URIs only. Replace them before production.",
       "enabled": true,
       "protocol": "openid-connect",

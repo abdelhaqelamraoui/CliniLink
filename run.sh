@@ -86,6 +86,21 @@ $dups"
 $busy"
 }
 
+# Keycloak imports clinilink-realm.json only when the realm does not exist yet. These settings were
+# added later, so they are applied to an existing realm too (idempotent): the CliniLink login theme,
+# the languages of the frontend (en, ar) and the frontend's address (the logo link on the login page).
+sync_keycloak_realm() {
+  compose exec -T keycloak bash -c '
+    kc() { /opt/keycloak/bin/kcadm.sh "$@" --config /tmp/kcadm.config; }
+    kc config credentials --server http://localhost:8080 --realm master \
+      --user "$KC_BOOTSTRAP_ADMIN_USERNAME" --password "$KC_BOOTSTRAP_ADMIN_PASSWORD" >/dev/null &&
+    kc update realms/clinilink -s loginTheme=clinilink -s internationalizationEnabled=true \
+      -s "supportedLocales=[\"en\",\"ar\"]" -s defaultLocale=en &&
+    id=$(kc get clients -r clinilink -q clientId=clinilink-web --fields id --format csv --noquotes) &&
+    kc update "clients/$id" -r clinilink -s baseUrl=http://localhost:3000
+  ' || warn "could not apply the login theme to the clinilink realm (Keycloak admin login failed?)"
+}
+
 print_urls() {
   cat <<EOF
 
@@ -138,6 +153,8 @@ cmd_up() {
     compose ps -a
     die "see the logs: ./run.sh logs <service>"
   fi
+  info "applying the CliniLink login theme and languages to the Keycloak realm"
+  sync_keycloak_realm
   compose ps
   print_urls
 }
