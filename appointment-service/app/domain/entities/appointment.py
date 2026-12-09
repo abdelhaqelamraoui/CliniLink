@@ -65,7 +65,10 @@ class Appointment:
         start_at: datetime,
         end_at: datetime,
     ) -> None:
-        if not isinstance(start_at, datetime) or not isinstance(end_at, datetime):
+        if (
+            not isinstance(start_at, datetime)
+            or not isinstance(end_at, datetime)
+        ):
             raise InvalidAppointmentTimeError(
                 "Appointment times must be datetime objects"
             )
@@ -116,7 +119,11 @@ class Appointment:
         if not isinstance(status, AppointmentStatus):
             raise ValueError("Invalid persisted appointment status")
 
-        if not isinstance(version, int) or isinstance(version, bool) or version < 1:
+        if (
+            not isinstance(version, int)
+            or isinstance(version, bool)
+            or version < 1
+        ):
             raise ValueError("Appointment version must be a positive integer")
 
         appointment = cls(
@@ -154,6 +161,12 @@ class Appointment:
 
         self._validate_price_for_status(new_status)
         self.__status = new_status
+
+    def complete(self) -> None:
+        """Complete a reserved appointment and increment its version."""
+
+        self.transition_to(AppointmentStatus.COMPLETED)
+        self.version += 1
 
     def cancel(
         self,
@@ -229,7 +242,7 @@ class Appointment:
         self.version += 1
 
     def expire_if_overdue(self, now: datetime) -> bool:
-        """Expire a reserved appointment when lateness exceeds 20% of its duration."""
+        """Expire a reserved appointment when lateness exceeds 20%."""
 
         if not isinstance(now, datetime):
             raise InvalidAppointmentTimeError(

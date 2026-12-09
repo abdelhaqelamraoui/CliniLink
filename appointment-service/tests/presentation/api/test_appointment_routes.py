@@ -450,3 +450,84 @@ def test_reschedule_appointment_rejects_invalid_uuid(api_context):
     )
 
     assert response.status_code == 422
+
+
+def test_complete_appointment_returns_completed_appointment(api_context):
+    client, repository, unit_of_work, availability_service = api_context
+
+    create_response = client.post(
+        "/api/v1/appointments",
+        json=create_request_body(),
+    )
+
+    assert create_response.status_code == 201
+
+    appointment_id = create_response.json()["id"]
+
+    response = client.post(
+        f"/api/v1/appointments/{appointment_id}/complete",
+    )
+
+    assert response.status_code == 200
+
+    body = response.json()
+
+    assert body["id"] == appointment_id
+    assert body["status"] == "COMPLETED"
+    assert body["version"] == 2
+
+    assert unit_of_work.committed is True
+    assert unit_of_work.rolled_back is False
+
+
+def test_complete_appointment_returns_404_when_not_found(api_context):
+    client, repository, unit_of_work, availability_service = api_context
+
+    response = client.post(
+        f"/api/v1/appointments/{uuid4()}/complete",
+    )
+
+    assert response.status_code == 404
+    assert response.json()["detail"] == "Appointment not found."
+    assert unit_of_work.rolled_back is True
+
+
+def test_complete_appointment_rejects_cancelled_appointment(api_context):
+    client, repository, unit_of_work, availability_service = api_context
+
+    create_response = client.post(
+        "/api/v1/appointments",
+        json=create_request_body(),
+    )
+
+    assert create_response.status_code == 201
+
+    appointment_id = create_response.json()["id"]
+
+    cancel_response = client.post(
+        f"/api/v1/appointments/{appointment_id}/cancel",
+        json=cancel_request_body(),
+    )
+
+    assert cancel_response.status_code == 200
+    assert cancel_response.json()["status"] == "CANCELLED"
+
+    response = client.post(
+        f"/api/v1/appointments/{appointment_id}/complete",
+    )
+
+    assert response.status_code == 409
+    assert response.json()["detail"] == (
+        "The requested appointment operation cannot be completed."
+    )
+    assert unit_of_work.rolled_back is True
+
+
+def test_complete_appointment_rejects_invalid_uuid(api_context):
+    client, repository, unit_of_work, availability_service = api_context
+
+    response = client.post(
+        "/api/v1/appointments/not-a-valid-uuid/complete",
+    )
+
+    assert response.status_code == 422

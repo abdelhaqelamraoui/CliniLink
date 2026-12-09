@@ -85,7 +85,7 @@ def test_complete_appointment_successfully(reserved_appointment):
     result = use_case.execute(request)
 
     assert result.status == AppointmentStatus.COMPLETED
-    assert result.version == 1
+    assert result.version == 2
     assert repository.saved_appointment is result
     assert unit_of_work.committed is True
     assert unit_of_work.rolled_back is False

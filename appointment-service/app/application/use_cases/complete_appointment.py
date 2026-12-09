@@ -7,7 +7,6 @@ from app.application.exceptions.appointment_exceptions import (
 )
 from app.application.interfaces.unit_of_work import UnitOfWork
 from app.domain.entities.appointment import Appointment
-from app.domain.enums.appointment_status import AppointmentStatus
 
 
 class CompleteAppointmentUseCase:
@@ -35,7 +34,7 @@ class CompleteAppointmentUseCase:
                     f"Appointment {request.appointment_id} was not found"
                 )
 
-            appointment.transition_to(AppointmentStatus.COMPLETED)
+            appointment.complete()
 
             self.unit_of_work.appointment_repository.save(appointment)
             self.unit_of_work.commit()

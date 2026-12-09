@@ -3,11 +3,17 @@ from uuid import UUID
 
 from fastapi import APIRouter, Depends, status
 
+from app.application.dto.complete_appointment_request import (
+    CompleteAppointmentRequest,
+)
 from app.application.dto.get_appointment_request import (
     GetAppointmentRequest,
 )
 from app.application.use_cases.cancel_appointment import (
     CancelAppointmentUseCase,
+)
+from app.application.use_cases.complete_appointment import (
+    CompleteAppointmentUseCase,
 )
 from app.application.use_cases.create_appointment import (
     CreateAppointmentUseCase,
@@ -34,6 +40,7 @@ from app.presentation.api.schemas.appointment_response import (
 from app.presentation.dependencies.use_cases import (
     get_appointment_use_case,
     get_cancel_appointment_use_case,
+    get_complete_appointment_use_case,
     get_create_appointment_use_case,
     get_reschedule_appointment_use_case,
 )
@@ -125,6 +132,27 @@ def reschedule_appointment(
     application_request = to_reschedule_appointment_request(
         appointment_id,
         request,
+    )
+    appointment = use_case.execute(application_request)
+
+    return AppointmentResponse.model_validate(appointment)
+
+
+@router.post(
+    "/{appointment_id}/complete",
+    response_model=AppointmentResponse,
+    status_code=status.HTTP_200_OK,
+)
+def complete_appointment(
+    appointment_id: UUID,
+    use_case: CompleteAppointmentUseCase = Depends(
+        get_complete_appointment_use_case
+    ),
+) -> AppointmentResponse:
+    """Mark an existing appointment as completed."""
+
+    application_request = CompleteAppointmentRequest(
+        appointment_id=appointment_id
     )
     appointment = use_case.execute(application_request)
 
