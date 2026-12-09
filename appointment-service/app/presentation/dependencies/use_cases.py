@@ -34,6 +34,9 @@ from app.application.use_cases.get_patient_appointments import (
 from app.application.use_cases.reschedule_appointment import (
     RescheduleAppointmentUseCase,
 )
+from app.application.use_cases.verify_appointment_completion import (
+    VerifyAppointmentCompletionUseCase,
+)
 from app.domain.repositories.appointment_repository import (
     AppointmentRepository,
 )
@@ -146,3 +149,13 @@ def get_doctor_appointment_conflicts_use_case(
     """Provide the doctor appointment conflict-checking use case."""
 
     return GetDoctorAppointmentConflictsUseCase(repository)
+
+
+def get_verify_appointment_completion_use_case(
+    repository: AppointmentRepository = Depends(
+        get_appointment_repository
+    ),
+) -> VerifyAppointmentCompletionUseCase:
+    """Provide the appointment completion verification use case."""
+
+    return VerifyAppointmentCompletionUseCase(repository)
