@@ -3,7 +3,8 @@
  * Endpoints and shapes: queue-resource-service/contracts/openapi.yaml.
  */
 import { WS_BASE_URL, apiFetch } from "./client";
-import { addDays, doctors, resources, todayIso } from "./mock-data";
+import { listAllDoctors, listResources } from "./doctors";
+import { addDays, todayIso } from "./mock-data";
 import type { EntryStatus, EntryView, MyQueueEntry, QueueSnapshot, QueueType } from "./types";
 import type { Session } from "../session";
 
@@ -23,12 +24,14 @@ export async function getMyQueues(session: Session): Promise<MyQueueEntry[]> {
 /**
  * Every queue of the day, for the back-office board. The queue service has no list endpoint, so
  * this asks for the queue of each doctor and resource.
- * TODO(api): the doctor and resource lists still come from the mock data until
- * doctor-availability-service exists; then use listDoctors() / listResources().
+ * Doctors come from doctor-availability-service (active ones only: the others take no
+ * appointments); resources from listResources(), still mock data until queue-resource-service
+ * offers /resources.
  */
 export async function listQueues(session: Session, date = todayIso()): Promise<QueueSnapshot[]> {
+  const [doctors, resources] = await Promise.all([listAllDoctors(session), listResources()]);
   const owners: [QueueType, string][] = [
-    ...doctors().map((d) => ["DOCTOR", d.id] as [QueueType, string]),
+    ...doctors.filter((d) => d.active).map((d) => ["DOCTOR", d.id] as [QueueType, string]),
     ...resources.map((r) => ["RESOURCE", r.id] as [QueueType, string]),
   ];
   return Promise.all(owners.map(([type, id]) =>

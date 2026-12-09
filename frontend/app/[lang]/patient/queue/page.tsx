@@ -2,20 +2,20 @@ import { PatientQueue } from "@/components/queue/patient-queue";
 import { QueueIcon } from "@/components/icons";
 import { ButtonLink, Card, EmptyState, PageHeader } from "@/components/ui";
 import { getDictionary, getLocale } from "@/i18n/get-dictionary";
-import { doctorName, resources } from "@/lib/api/mock-data";
 import { getDoctorQueue, getMyQueues, getResourceQueue } from "@/lib/api/queues";
 import { formatDate } from "@/lib/format";
 import { getSession } from "@/lib/auth/session";
+import { queueOwnerNames } from "@/lib/names";
 
 export default async function MyQueuePage() {
   const [locale, t, session] = await Promise.all([getLocale(), getDictionary(), getSession("patient")]);
   const mine = await getMyQueues(session);
-  // TODO(api): doctor and resource names come from the Doctor & Facility Service (getDoctor / listResources).
+  const ownerName = await queueOwnerNames(mine, session);
   const queues = await Promise.all(
     mine.map(async (m) => ({
       mine: m,
       snapshot: m.doctor_id ? await getDoctorQueue(session, m.doctor_id, m.date) : await getResourceQueue(session, m.resource_id!, m.date),
-      title: m.doctor_id ? doctorName(m.doctor_id) : resources.find((r) => r.id === m.resource_id)?.name ?? "",
+      title: ownerName(m),
     })),
   );
   const q = t.patient.queue;

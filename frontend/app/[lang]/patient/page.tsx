@@ -4,11 +4,11 @@ import { ArrowIcon, CalendarIcon, QueueIcon, ReportIcon, SearchIcon } from "@/co
 import { ButtonLink, Card, CardHeader, EmptyState, LiveDot } from "@/components/ui";
 import { getDictionary, getLocale } from "@/i18n/get-dictionary";
 import { listMyAppointments } from "@/lib/api/appointments";
-import { doctorName } from "@/lib/api/mock-data";
 import { getMyQueues } from "@/lib/api/queues";
 import { listMyReports } from "@/lib/api/reports";
 import { fill, formatDate, formatTime } from "@/lib/format";
 import { getSession } from "@/lib/auth/session";
+import { queueOwnerNames } from "@/lib/names";
 
 export default async function PatientHome() {
   const [locale, t, session] = await Promise.all([getLocale(), getDictionary(), getSession("patient")]);
@@ -22,6 +22,7 @@ export default async function PatientHome() {
     .sort((a, b) => a.start.localeCompare(b.start));
   const next = upcoming[0];
   const live = myQueues[0];
+  const liveName = live ? (await queueOwnerNames([live], session))(live) : "";
   const h = t.patient.home;
   const base = `/${locale}/patient`;
   const ahead = live ? Math.max(live.entry.position - 1, 0) : 0;
@@ -55,7 +56,7 @@ export default async function PatientHome() {
               </div>
               <div>
                 <p className="text-xs text-slate-500">{t.screen.doctor}</p>
-                <p className="mt-1 text-sm font-semibold text-slate-900">{live.doctor_id ? doctorName(live.doctor_id) : ""}</p>
+                <p className="mt-1 text-sm font-semibold text-slate-900">{liveName}</p>
               </div>
             </div>
             <div className="flex items-center justify-between gap-3 border-t border-slate-100 px-5 py-3">

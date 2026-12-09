@@ -5,7 +5,7 @@ import { getDictionary, getLocale } from "@/i18n/get-dictionary";
 import { getOverview } from "@/lib/api/admin";
 import { listQueues } from "@/lib/api/queues";
 import { fill } from "@/lib/format";
-import { queueOwnerName } from "@/lib/names";
+import { queueOwnerNames } from "@/lib/names";
 import { getSession } from "@/lib/auth/session";
 
 export default async function AdminOverview() {
@@ -13,6 +13,7 @@ export default async function AdminOverview() {
   const [overview, queues] = await Promise.all([getOverview(session), listQueues(session)]);
   const o = t.admin.overview;
   const busiest = [...queues].sort((a, b) => b.waiting_count - a.waiting_count).slice(0, 3);
+  const queueOwnerName = await queueOwnerNames(busiest, session);
 
   return (
     <>

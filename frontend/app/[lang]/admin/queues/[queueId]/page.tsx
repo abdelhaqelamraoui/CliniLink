@@ -5,7 +5,7 @@ import { PageHeader } from "@/components/ui";
 import { getDictionary, getLocale } from "@/i18n/get-dictionary";
 import { listQueues } from "@/lib/api/queues";
 import { formatDate } from "@/lib/format";
-import { queueOwnerName } from "@/lib/names";
+import { queueOwnerNames } from "@/lib/names";
 import { getSession } from "@/lib/auth/session";
 import { clientSession } from "@/lib/session";
 
@@ -18,6 +18,7 @@ export default async function ManageQueuePage({ params }: PageProps<"/[lang]/adm
   const queue = (await listQueues(session)).find((q) => q.queue_id === queueId);
   if (!queue) notFound();
   const owner = queue.doctor_id ?? queue.resource_id;
+  const queueOwnerName = await queueOwnerNames([queue], session);
 
   return (
     <>
