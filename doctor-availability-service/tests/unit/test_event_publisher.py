@@ -1,20 +1,22 @@
-from datetime import datetime
-from uuid import uuid4
+from collections.abc import Mapping
 
 import pytest
 
 from app.application.ports.event_publisher import EventPublisher
-from app.domain.events.doctor_absence_recorded import DoctorAbsenceRecorded
 
 
 class FakeEventPublisher(EventPublisher):
     """Test implementation of the EventPublisher contract."""
 
     def __init__(self) -> None:
-        self.published_events: list[DoctorAbsenceRecorded] = []
+        self.published_messages: list[tuple[Mapping[str, object], str]] = []
 
-    def publish(self, event: DoctorAbsenceRecorded) -> None:
-        self.published_events.append(event)
+    def publish(
+        self,
+        envelope: Mapping[str, object],
+        routing_key: str,
+    ) -> None:
+        self.published_messages.append((envelope, routing_key))
 
 
 def test_event_publisher_is_abstract() -> None:
@@ -22,24 +24,21 @@ def test_event_publisher_is_abstract() -> None:
         EventPublisher()
 
 
-def test_event_publisher_publishes_doctor_absence_event() -> None:
+def test_event_publisher_publishes_envelope_and_routing_key() -> None:
+    publisher = FakeEventPublisher()
+    envelope = {
+        "event_id": "event-123",
+        "event_type": "DoctorAbsenceRecorded",
+        "event_version": 1,
+        "payload": {"doctor_id": "doctor-123"},
+    }
+
+    publisher.publish(envelope, "doctor.absence_recorded")
+
+    assert publisher.published_messages == [(envelope, "doctor.absence_recorded")]
+
+
+def test_event_publisher_starts_with_no_published_messages() -> None:
     publisher = FakeEventPublisher()
 
-    event = DoctorAbsenceRecorded(
-        doctor_id=uuid4(),
-        absence_id=uuid4(),
-        start_date=datetime(2026, 12, 10, 9, 0),
-        end_date=datetime(2026, 12, 12, 17, 0),
-        reason="Annual leave",
-    )
-
-    publisher.publish(event)
-
-    assert len(publisher.published_events) == 1
-    assert publisher.published_events[0] == event
-
-
-def test_event_publisher_starts_with_no_published_events() -> None:
-    publisher = FakeEventPublisher()
-
-    assert publisher.published_events == []
+    assert publisher.published_messages == []

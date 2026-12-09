@@ -13,3 +13,6 @@ coverage
 .env
 app_backup/
 *.log
+
+.env.*
+!.env.example

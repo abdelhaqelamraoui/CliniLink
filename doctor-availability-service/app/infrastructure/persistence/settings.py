@@ -27,6 +27,15 @@ class Settings(BaseSettings):
         validation_alias=AliasChoices("DOCTOR_DB_PORT", "DB_PORT"),
     )
 
+    rabbitmq_url: str = Field(
+        default="amqp://guest:guest@localhost:5672/%2F",
+        validation_alias="RABBITMQ_URL",
+    )
+    rabbitmq_exchange: str = Field(
+        default="clinilink.events",
+        validation_alias="RABBITMQ_EXCHANGE",
+    )
+
 
 @lru_cache
 def get_settings() -> Settings:

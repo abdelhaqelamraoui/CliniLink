@@ -1,0 +1,232 @@
+from datetime import UTC, datetime
+from uuid import UUID
+from zoneinfo import ZoneInfo
+
+from app.application.ports.absence_repository import AbsenceRepository
+from app.application.ports.availability_repository import AvailabilityRepository
+from app.application.ports.pending_schedule_change_repository import (
+    PendingScheduleChangeRepository,
+)
+from app.domain.entities.availability import Availability
+from app.domain.entities.pending_schedule_change import (
+    ScheduleChangeStatus,
+)
+
+
+class AvailabilityService:
+    """Check doctor availability using schedules, absences and pending changes."""
+
+    def __init__(
+        self,
+        availability_repository: AvailabilityRepository,
+        absence_repository: AbsenceRepository,
+        pending_schedule_change_repository: PendingScheduleChangeRepository,
+    ) -> None:
+        self.availability_repository = availability_repository
+        self.absence_repository = absence_repository
+        self.pending_schedule_change_repository = pending_schedule_change_repository
+
+    def is_available(
+        self,
+        doctor_id: UUID,
+        start_at: datetime,
+        end_at: datetime,
+    ) -> bool:
+        """Check working hours and absences, excluding appointment bookings."""
+        self._validate_interval(start_at, end_at)
+
+        schedule = self.availability_repository.get_schedule_for(
+            doctor_id,
+            start_at,
+        )
+
+        if schedule is None:
+            return False
+
+        pending_change = self.pending_schedule_change_repository.get_pending_by_doctor(
+            doctor_id
+        )
+
+        if pending_change is not None and (
+            pending_change.status != ScheduleChangeStatus.ACTIVATED
+        ):
+            if not self._is_available_during_pending_change(
+                start_at,
+                end_at,
+                schedule.rules,
+                pending_change.proposed_rules,
+                schedule.doctor_timezone,
+                pending_change.effective_from,
+            ):
+                return False
+        elif not self._is_covered_by_schedule_versions(
+            doctor_id,
+            start_at,
+            end_at,
+        ):
+            return False
+
+        return not self._overlaps_absence(doctor_id, start_at, end_at)
+
+    @staticmethod
+    def _validate_interval(start_at: datetime, end_at: datetime) -> None:
+        if start_at.tzinfo is None or start_at.utcoffset() is None:
+            raise ValueError("start_at must be timezone-aware")
+
+        if end_at.tzinfo is None or end_at.utcoffset() is None:
+            raise ValueError("end_at must be timezone-aware")
+
+        if start_at.astimezone(UTC) >= end_at.astimezone(UTC):
+            raise ValueError("end_at must be after start_at")
+
+    def _is_available_during_pending_change(
+        self,
+        start_at: datetime,
+        end_at: datetime,
+        current_rules: tuple[Availability, ...],
+        proposed_rules: tuple[Availability, ...],
+        doctor_timezone: str,
+        effective_from: datetime,
+    ) -> bool:
+        start_utc = start_at.astimezone(UTC)
+        end_utc = end_at.astimezone(UTC)
+        effective_utc = effective_from.astimezone(UTC)
+
+        if start_utc < effective_utc < end_utc:
+            return self._is_covered_by_rules(
+                start_at,
+                effective_from,
+                current_rules,
+                doctor_timezone,
+            ) and self._is_covered_by_rules(
+                effective_from,
+                end_at,
+                proposed_rules,
+                doctor_timezone,
+            )
+
+        if end_utc <= effective_utc:
+            return self._is_covered_by_rules(
+                start_at,
+                end_at,
+                current_rules,
+                doctor_timezone,
+            )
+
+        return self._is_covered_by_rules(
+            start_at,
+            end_at,
+            current_rules,
+            doctor_timezone,
+        ) and self._is_covered_by_rules(
+            start_at,
+            end_at,
+            proposed_rules,
+            doctor_timezone,
+        )
+
+    def _is_covered_by_schedule_versions(
+        self,
+        doctor_id: UUID,
+        start_at: datetime,
+        end_at: datetime,
+    ) -> bool:
+        """Check each interval segment against its effective schedule version."""
+        versions = self.availability_repository.list_versions(doctor_id)
+
+        if not versions:
+            return False
+
+        start_utc = start_at.astimezone(UTC)
+        end_utc = end_at.astimezone(UTC)
+
+        boundaries = sorted(
+            {
+                version.effective_from.astimezone(UTC)
+                for version in versions
+                if start_utc < version.effective_from.astimezone(UTC) < end_utc
+            }
+        )
+
+        boundaries_with_end = [start_at, *boundaries, end_at]
+
+        for segment_start, segment_end in zip(
+            boundaries_with_end,
+            boundaries_with_end[1:],
+            strict=False,
+        ):
+            segment_start_utc = segment_start.astimezone(UTC)
+
+            eligible_versions = [
+                version
+                for version in versions
+                if version.effective_from.astimezone(UTC) <= segment_start_utc
+            ]
+
+            if not eligible_versions:
+                return False
+
+            effective_version = max(
+                eligible_versions,
+                key=lambda version: version.effective_from.astimezone(UTC),
+            )
+
+            if not self._is_covered_by_rules(
+                segment_start,
+                segment_end,
+                effective_version.rules,
+                effective_version.doctor_timezone,
+            ):
+                return False
+
+        return True
+
+    @staticmethod
+    def _is_covered_by_rules(
+        start_at: datetime,
+        end_at: datetime,
+        rules: tuple[Availability, ...] | list[Availability],
+        doctor_timezone: str,
+    ) -> bool:
+        timezone = ZoneInfo(doctor_timezone)
+        local_start = start_at.astimezone(timezone)
+        local_end = end_at.astimezone(timezone)
+
+        if local_start.date() != local_end.date():
+            return False
+
+        weekday = local_start.strftime("%A")
+        local_start_time = local_start.timetz().replace(tzinfo=None)
+        local_end_time = local_end.timetz().replace(tzinfo=None)
+
+        return any(
+            rule.day.value == weekday
+            and rule.start_time <= local_start_time
+            and rule.end_time >= local_end_time
+            for rule in rules
+        )
+
+    def _overlaps_absence(
+        self,
+        doctor_id: UUID,
+        start_at: datetime,
+        end_at: datetime,
+    ) -> bool:
+        for absence in self.absence_repository.list_by_doctor(doctor_id):
+            if (
+                absence.start_date.tzinfo is None
+                or absence.start_date.utcoffset() is None
+                or absence.end_date.tzinfo is None
+                or absence.end_date.utcoffset() is None
+            ):
+                raise ValueError("absence timestamps must be timezone-aware")
+
+            absence_start_utc = absence.start_date.astimezone(UTC)
+            absence_end_utc = absence.end_date.astimezone(UTC)
+
+            if absence_start_utc < end_at.astimezone(
+                UTC
+            ) and absence_end_utc > start_at.astimezone(UTC):
+                return True
+
+        return False

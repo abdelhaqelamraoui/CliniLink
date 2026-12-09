@@ -1,0 +1,64 @@
+services:
+  doctor-availability-service:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    container_name: clinilink-ms2
+    command: sh -c "alembic upgrade head && uvicorn app.main:app --host 0.0.0.0 --port 8000 --reload"
+    ports:
+      - "3002:8000"
+    environment:
+      DOCTOR_DB_HOST: doctor-db
+      DOCTOR_DB_PORT: 5432
+      DOCTOR_DB_USER: ${DOCTOR_DB_USER}
+      DOCTOR_DB_PASSWORD: ${DOCTOR_DB_PASSWORD}
+      DOCTOR_DB_NAME: ${DOCTOR_DB_NAME}
+      RABBITMQ_URL: amqp://${RABBITMQ_USER:-clinilink}:${RABBITMQ_PASSWORD:-clinilink_dev_only}@rabbitmq:5672/%2F
+      RABBITMQ_EXCHANGE: clinilink.events
+    volumes:
+      - .:/app
+    depends_on:
+      doctor-db:
+        condition: service_healthy
+      rabbitmq:
+        condition: service_healthy
+
+  doctor-db:
+    image: postgres:18
+    container_name: clinilink-doctor-db
+    environment:
+      POSTGRES_USER: ${DOCTOR_DB_USER}
+      POSTGRES_PASSWORD: ${DOCTOR_DB_PASSWORD}
+      POSTGRES_DB: ${DOCTOR_DB_NAME}
+    ports:
+      - "127.0.0.1:5434:5432"
+    volumes:
+      - doctor_db_data:/var/lib/postgresql
+    healthcheck:
+      test:
+        - CMD-SHELL
+        - pg_isready -U $${POSTGRES_USER} -d $${POSTGRES_DB}
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+  rabbitmq:
+    image: rabbitmq:4-management
+    container_name: clinilink-rabbitmq
+    environment:
+      RABBITMQ_DEFAULT_USER: ${RABBITMQ_USER:-clinilink}
+      RABBITMQ_DEFAULT_PASS: ${RABBITMQ_PASSWORD:-clinilink_dev_only}
+    ports:
+      - "127.0.0.1:5672:5672"
+      - "127.0.0.1:15672:15672"
+    volumes:
+      - rabbitmq_data:/var/lib/rabbitmq
+    healthcheck:
+      test: ["CMD", "rabbitmq-diagnostics", "-q", "ping"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+
+volumes:
+  doctor_db_data:
+  rabbitmq_data:

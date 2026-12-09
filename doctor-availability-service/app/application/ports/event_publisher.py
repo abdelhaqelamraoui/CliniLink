@@ -1,12 +1,15 @@
 from abc import ABC, abstractmethod
-
-from app.domain.events.doctor_absence_recorded import DoctorAbsenceRecorded
+from collections.abc import Mapping
 
 
 class EventPublisher(ABC):
-    """Port for publishing domain events."""
+    """Port for publishing serialized integration event envelopes."""
 
     @abstractmethod
-    def publish(self, event: DoctorAbsenceRecorded) -> None:
-        """Publish a doctor absence recorded event."""
+    def publish(
+        self,
+        envelope: Mapping[str, object],
+        routing_key: str,
+    ) -> None:
+        """Publish an event envelope using the supplied routing key."""
         raise NotImplementedError
