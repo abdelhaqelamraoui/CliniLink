@@ -1,16 +1,18 @@
 "use client";
 
 import Link from "next/link";
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import type { Locale } from "@/i18n/config";
 import type { Dictionary } from "@/i18n/dictionaries/en";
-import type { Doctor, SpecialtyCode } from "@/lib/api/types";
+import { SEARCH_PAGE_SIZE, searchDoctors } from "@/lib/api/doctors";
+import type { Doctor, DoctorSearch as DoctorFilters, SpecialtyCode } from "@/lib/api/types";
 import { fill, formatDate, formatPrice, formatRating, formatTime, initials } from "@/lib/format";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { NativeSelect, NativeSelectOption } from "@/components/ui/native-select";
 import { EmptyState } from "../common/empty-state";
+import { Notice } from "../common/notice";
 import { PersonAvatar } from "../common/person-avatar";
 import { Stars } from "../common/stars";
 import { ClockIcon, MapPinIcon, SearchIcon } from "../icons";
@@ -21,9 +23,8 @@ const PRICES = [30, 40, 50, 60];
 const RATINGS = [4, 4.5];
 
 /**
- * Filters the list on the client for now.
- * TODO(api): send the filters to searchDoctors() (query string), with pagination, once the
- * catalogue is large; the gateway can cache these reads (report: browsing load >> booking load).
+ * Sends the filters to doctor-availability-service (GET /doctors, public), 300 ms after the last
+ * change, and pages through the results with "Show more". The first page comes from the server.
  */
 export function DoctorSearch({ doctors, cities, locale, t }: { doctors: Doctor[]; cities: string[]; locale: Locale; t: Text }) {
   const [query, setQuery] = useState("");
@@ -31,19 +32,54 @@ export function DoctorSearch({ doctors, cities, locale, t }: { doctors: Doctor[]
   const [city, setCity] = useState("");
   const [maxPrice, setMaxPrice] = useState("");
   const [minRating, setMinRating] = useState("");
+  const [results, setResults] = useState(doctors);
+  const [hasMore, setHasMore] = useState(doctors.length === SEARCH_PAGE_SIZE);
+  const [loading, setLoading] = useState(false);
+  const [failed, setFailed] = useState(false);
+  const first = useRef(true);
   const s = t.search;
 
-  const results = useMemo(() => {
-    const q = query.trim().toLowerCase();
-    return doctors.filter(
-      (d) =>
-        (!q || `${d.firstName} ${d.lastName} ${d.facilityName} ${t.specialties[d.specialty]}`.toLowerCase().includes(q)) &&
-        (!specialty || d.specialty === specialty) &&
-        (!city || d.city === city) &&
-        (!maxPrice || d.price <= Number(maxPrice)) &&
-        (!minRating || d.rating >= Number(minRating)),
-    );
-  }, [doctors, query, specialty, city, maxPrice, minRating, t.specialties]);
+  const filters = useMemo<DoctorFilters>(() => ({
+    query: query.trim() || undefined,
+    specialty: (specialty || undefined) as SpecialtyCode | undefined,
+    city: city || undefined,
+    maxPrice: maxPrice ? Number(maxPrice) : undefined,
+    minRating: minRating ? Number(minRating) : undefined,
+  }), [query, specialty, city, maxPrice, minRating]);
+
+  useEffect(() => {
+    if (first.current) { first.current = false; return; } // first page already rendered by the server
+    let stale = false;
+    const timer = setTimeout(async () => {
+      setLoading(true);
+      try {
+        const page = await searchDoctors({ ...filters, limit: SEARCH_PAGE_SIZE, offset: 0 });
+        if (stale) return;
+        setResults(page);
+        setHasMore(page.length === SEARCH_PAGE_SIZE);
+        setFailed(false);
+      } catch {
+        if (!stale) setFailed(true);
+      } finally {
+        if (!stale) setLoading(false);
+      }
+    }, 300);
+    return () => { stale = true; clearTimeout(timer); };
+  }, [filters]);
+
+  async function more() {
+    setLoading(true);
+    try {
+      const page = await searchDoctors({ ...filters, limit: SEARCH_PAGE_SIZE, offset: results.length });
+      setResults((prev) => [...prev, ...page.filter((d) => !prev.some((p) => p.id === d.id))]);
+      setHasMore(page.length === SEARCH_PAGE_SIZE);
+      setFailed(false);
+    } catch {
+      setFailed(true);
+    } finally {
+      setLoading(false);
+    }
+  }
 
   const reset = () => { setQuery(""); setSpecialty(""); setCity(""); setMaxPrice(""); setMinRating(""); };
 
@@ -73,7 +109,10 @@ export function DoctorSearch({ doctors, cities, locale, t }: { doctors: Doctor[]
         </NativeSelect>
       </div>
 
-      <p className="text-ui text-fg-3" aria-live="polite">{fill(s.results, { n: results.length })}</p>
+      <p className="text-ui text-fg-3" aria-live="polite">
+        {loading ? t.common.loading : fill(hasMore ? s.resultsMore : s.results, { n: results.length })}
+      </p>
+      {failed && <Notice tone="destructive">{t.common.errors.generic}</Notice>}
 
       {results.length === 0 ? (
         <Card><EmptyState icon={<SearchIcon />} title={s.noResults} action={<Button variant="outline" size="sm" onClick={reset}>{s.reset}</Button>} /></Card>
@@ -118,6 +157,11 @@ export function DoctorSearch({ doctors, cities, locale, t }: { doctors: Doctor[]
             );
           })}
         </ul>
+      )}
+      {hasMore && results.length > 0 && (
+        <div className="flex justify-center">
+          <Button variant="outline" onClick={more} disabled={loading}>{loading ? t.common.loading : s.more}</Button>
+        </div>
       )}
     </div>
   );

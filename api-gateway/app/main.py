@@ -15,6 +15,7 @@ from app.correlation import HEADER_NAME, CorrelationIdMiddleware
 from app.gateway import router as gateway_router
 from app.health import router as health_router
 from app.logging_setup import setup_logging
+from app.metrics import router as metrics_router
 from app.problems import register_exception_handlers
 from app.proxy import UpstreamClient
 from app.ratelimit import RateLimiter
@@ -66,6 +67,7 @@ def create_app(
 
     register_exception_handlers(app)
     app.include_router(health_router)
+    app.include_router(metrics_router)
     # The WebSocket route first: it shares the /api/v1/ws prefix with the HTTP catch-all.
     app.include_router(websocket_router)
     app.include_router(gateway_router)

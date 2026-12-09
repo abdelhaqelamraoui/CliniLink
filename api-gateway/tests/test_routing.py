@@ -74,6 +74,8 @@ def test_unknown_or_unsafe_paths_have_no_route(path: str) -> None:
         ("GET", "/doctors/42/ratings"),
         ("GET", "/facilities"),
         ("GET", "/facilities/7"),
+        ("GET", "/resources"),
+        ("GET", "/resources/7"),
     ],
 )
 def test_public_routes(method: str, path: str) -> None:
@@ -91,6 +93,9 @@ def test_public_routes(method: str, path: str) -> None:
         ("PUT", "/doctors/me/price"),
         ("POST", "/doctors/42/absences"),
         ("POST", "/doctors"),
+        ("POST", "/resources"),
+        ("PATCH", "/resources/7"),
+        ("DELETE", "/resources/7"),
         ("GET", "/doctors/42/appointments"),
         ("GET", "/appointments/42"),
         ("POST", "/appointments"),

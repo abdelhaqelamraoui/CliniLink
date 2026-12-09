@@ -1,26 +1,24 @@
-import { DoctorsTable } from "@/components/admin/doctors-table";
-import { PlusIcon } from "@/components/icons";
-import { PageHeader } from "@/components/common/page-header";
-import { Button } from "@/components/ui/button";
-import { Card } from "@/components/ui/card";
+import { DoctorsManager } from "@/components/admin/doctors-manager";
 import { getDictionary, getLocale } from "@/i18n/get-dictionary";
-import { listAllDoctors } from "@/lib/api/doctors";
+import { listAllDoctors, listFacilities } from "@/lib/api/doctors";
+import type { UserAccount } from "@/lib/api/types";
 import { getSession } from "@/lib/auth/session";
-import { canManageUsers } from "@/lib/api/users";
-import { Notice } from "@/components/common/notice";
+import { canManageUsers, searchUsers } from "@/lib/api/users";
 
 export default async function AdminDoctorsPage() {
   const [locale, t, session] = await Promise.all([getLocale(), getDictionary(), getSession("admin")]);
-  const doctors = await listAllDoctors(session);
-  const d = t.admin.doctors;
-  // Showing and hiding doctors: ADMIN and SUPER_ADMIN (doctor-availability-service answers 403 to STAFF).
+  // Showing, hiding and adding doctors: ADMIN and SUPER_ADMIN (doctor-availability-service answers 403 to STAFF).
   const canEdit = canManageUsers(session.user.role);
+  const [doctors, facilities, accounts] = await Promise.all([
+    listAllDoctors(session),
+    canEdit ? listFacilities() : Promise.resolve([]),
+    canEdit ? searchUsers(session, { role: "DOCTOR", limit: 100 }).then((p) => p.items) : Promise.resolve([] as UserAccount[]),
+  ]);
+  // Doctor accounts (user-auth-service) that have no profile yet (doctor-availability-service).
+  const withProfile = new Set(doctors.map((d) => d.id));
+  const free = accounts.filter((a) => !withProfile.has(a.id) && a.status !== "DEACTIVATED");
   return (
-    <>
-      {/* TODO(api): "Add a doctor" opens a form that calls POST /doctors (Doctor & Facility Service). */}
-      <PageHeader title={d.title} subtitle={d.subtitle} actions={canEdit ? <Button disabled><PlusIcon />{d.add}</Button> : undefined} />
-      {!canEdit && <Notice tone="info">{d.readOnly}</Notice>}
-      <Card className="overflow-hidden"><DoctorsTable initial={doctors} locale={locale} canEdit={canEdit} t={{ doctors: d, specialties: t.specialties, common: t.common }} /></Card>
-    </>
+    <DoctorsManager initial={doctors} accounts={free} facilities={facilities} locale={locale} canEdit={canEdit}
+      t={{ doctors: t.admin.doctors, specialties: t.specialties, common: t.common }} />
   );
 }

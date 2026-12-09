@@ -73,7 +73,7 @@ The session runs the real migrations up, and down at the end. `test_integration.
 
 ## API (`/api/v1`)
 
-All endpoints need `Authorization: Bearer <JWT>` (Keycloak). Errors use RFC 7807 Problem Details
+All endpoints except the resource reads need `Authorization: Bearer <JWT>` (Keycloak). Errors use RFC 7807 Problem Details
 with a `code` and `correlation_id`. `X-Correlation-ID` is read from the request, or generated.
 
 | Method | Path | Who | Description |
@@ -83,6 +83,11 @@ with a `code` and `correlation_id`. `X-Correlation-ID` is read from the request,
 | GET | `/queues/me` | any user | The caller's own entries and positions, today and later |
 | POST | `/queues/{queue_id}/call-next` | queue's doctor, staff | Calls the earliest waiting patient (`409 QUEUE_EMPTY` if none) |
 | PATCH | `/queues/{queue_id}/entries/{entry_id}` | queue's doctor, staff | `{"status": "..."}`, allowed moves below |
+| GET | `/resources?facilityId=` | anyone (no token) | Rooms, equipment and labs, optionally of one facility |
+| GET | `/resources/{resource_id}` | anyone (no token) | One resource (`404 RESOURCE_NOT_FOUND`) |
+| POST | `/resources` | ADMIN, SUPER_ADMIN | `{"facilityId", "name", "type": ROOM\|EQUIPMENT\|LAB}`; starts `AVAILABLE`; `409 RESOURCE_EXISTS` for a name already used in the facility |
+| PATCH | `/resources/{resource_id}` | status: STAFF and up; other fields: ADMIN, SUPER_ADMIN | Any of `facilityId`, `name`, `type`, `status` (AVAILABLE, IN_USE, MAINTENANCE) |
+| DELETE | `/resources/{resource_id}` | ADMIN, SUPER_ADMIN | `204`; past queues keep their entries |
 
 What each caller sees: the queue's doctor and STAFF/ADMIN/SUPER_ADMIN get `patient_id` and
 `appointment_id`. Patients get anonymized entries, with `is_mine: true` on their own.
@@ -181,6 +186,7 @@ Delivery guarantees:
 | `queue_entries` | appointment, patient, scheduled time, status, check-in / call times |
 | `appointment_versions` | last applied `aggregate_version` per appointment |
 | `processed_events` | `event_id`s already applied |
+| `resources` | rooms, equipment and labs: facility, name (unique per facility), type, status (migration 0002) |
 
 Schema changes go through Alembic migrations in `migrations/versions/`.
 
@@ -200,6 +206,7 @@ Schema changes go through Alembic migrations in `migrations/versions/`.
 | `CONSUMER_ENABLED` | `true` | `false` = HTTP only, no RabbitMQ consumer |
 | `RABBITMQ_PREFETCH` | `10` | unacked messages per consumer |
 | `LOG_LEVEL` | `INFO` | |
+| `SEED_DEV_DATA` | `false` (`true` in compose) | dev only: adds the demo resources of doctor-availability-service's demo facilities |
 
 [`.env.example`](.env.example) lists them with local values (no real secrets). Copy it to `.env` to run
 the service outside Docker.
@@ -213,7 +220,7 @@ All commands from this folder, on the standalone stack (`compose.yaml`).
 | Start from scratch | `docker compose up -d --build --wait` (migrations run at start) |
 | Check health | `curl localhost:8004/health/ready` → `UP`, or `DEGRADED` if RabbitMQ / Redis is down |
 | Logs (one line per request / event, with `cid=` correlation ID) | `docker compose logs -f queue-resource-service` |
-| Metrics | `curl localhost:8004/metrics`, or `docker compose --profile monitoring up -d` → Prometheus on http://localhost:9094 |
+| Metrics | `curl localhost:8004/metrics`; the platform's Prometheus ([`monitoring/`](../monitoring)) scrapes it: http://localhost:9094 |
 | Messages in error | RabbitMQ UI → Queues → `queue-resource-service.appointment-events.dlq` |
 | Stop, keep the data | `docker compose stop` then `docker compose start` (or `down` / `up`: volumes are kept) |
 | Reset everything (destroys queues and events, and the shared broker's data) | `docker compose down -v` |

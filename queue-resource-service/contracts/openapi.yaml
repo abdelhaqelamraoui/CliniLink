@@ -303,6 +303,215 @@ paths:
             application/problem+json:
               schema:
                 $ref: '#/components/schemas/ProblemDetails'
+  /api/v1/resources:
+    get:
+      tags:
+      - resources
+      summary: Resources, optionally of one facility (public)
+      operationId: list_resources_api_v1_resources_get
+      parameters:
+      - name: facilityId
+        in: query
+        required: false
+        schema:
+          anyOf:
+          - type: string
+            format: uuid
+          - type: 'null'
+          title: Facilityid
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/ResourceOut'
+                title: Response List Resources Api V1 Resources Get
+        '400':
+          description: Invalid parameter (VALIDATION_FAILED)
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/ProblemDetails'
+    post:
+      tags:
+      - resources
+      summary: Add a resource (ADMIN)
+      operationId: create_resource_api_v1_resources_post
+      security:
+      - HTTPBearer: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ResourceIn'
+      responses:
+        '201':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ResourceOut'
+        '400':
+          description: Invalid parameter (VALIDATION_FAILED)
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/ProblemDetails'
+        '401':
+          description: Missing or invalid token (UNAUTHORIZED)
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/ProblemDetails'
+        '403':
+          description: Not allowed for this role (FORBIDDEN)
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/ProblemDetails'
+        '409':
+          description: The facility already has a resource with this name (RESOURCE_EXISTS)
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/ProblemDetails'
+  /api/v1/resources/{resource_id}:
+    get:
+      tags:
+      - resources
+      summary: One resource (public)
+      operationId: get_resource_api_v1_resources__resource_id__get
+      parameters:
+      - name: resource_id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+          title: Resource Id
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ResourceOut'
+        '400':
+          description: Invalid parameter (VALIDATION_FAILED)
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/ProblemDetails'
+        '404':
+          description: Unknown resource (RESOURCE_NOT_FOUND)
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/ProblemDetails'
+    patch:
+      tags:
+      - resources
+      summary: 'Change a resource (status: STAFF; other fields: ADMIN)'
+      operationId: update_resource_api_v1_resources__resource_id__patch
+      security:
+      - HTTPBearer: []
+      parameters:
+      - name: resource_id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+          title: Resource Id
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ResourcePatch'
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ResourceOut'
+        '400':
+          description: Invalid parameter (VALIDATION_FAILED)
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/ProblemDetails'
+        '401':
+          description: Missing or invalid token (UNAUTHORIZED)
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/ProblemDetails'
+        '403':
+          description: Not allowed for this role (FORBIDDEN)
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/ProblemDetails'
+        '404':
+          description: Unknown resource (RESOURCE_NOT_FOUND)
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/ProblemDetails'
+        '409':
+          description: The facility already has a resource with this name (RESOURCE_EXISTS)
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/ProblemDetails'
+    delete:
+      tags:
+      - resources
+      summary: Delete a resource (ADMIN)
+      operationId: delete_resource_api_v1_resources__resource_id__delete
+      security:
+      - HTTPBearer: []
+      parameters:
+      - name: resource_id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+          title: Resource Id
+      responses:
+        '204':
+          description: Successful Response
+        '400':
+          description: Invalid parameter (VALIDATION_FAILED)
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/ProblemDetails'
+        '401':
+          description: Missing or invalid token (UNAUTHORIZED)
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/ProblemDetails'
+        '403':
+          description: Not allowed for this role (FORBIDDEN)
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/ProblemDetails'
+        '404':
+          description: Unknown resource (RESOURCE_NOT_FOUND)
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/ProblemDetails'
 components:
   schemas:
     CallNextResult:
@@ -512,6 +721,93 @@ components:
       - DOCTOR
       - RESOURCE
       title: QueueType
+    ResourceIn:
+      properties:
+        facilityId:
+          type: string
+          format: uuid
+          title: Facilityid
+        name:
+          type: string
+          maxLength: 100
+          minLength: 1
+          title: Name
+        type:
+          $ref: '#/components/schemas/ResourceType'
+      additionalProperties: false
+      type: object
+      required:
+      - facilityId
+      - name
+      - type
+      title: ResourceIn
+    ResourceOut:
+      properties:
+        id:
+          type: string
+          format: uuid
+          title: Id
+        facilityId:
+          type: string
+          format: uuid
+          title: Facilityid
+        name:
+          type: string
+          title: Name
+        type:
+          $ref: '#/components/schemas/ResourceType'
+        status:
+          $ref: '#/components/schemas/ResourceStatus'
+      additionalProperties: false
+      type: object
+      required:
+      - id
+      - facilityId
+      - name
+      - type
+      - status
+      title: ResourceOut
+    ResourcePatch:
+      properties:
+        facilityId:
+          anyOf:
+          - type: string
+            format: uuid
+          - type: 'null'
+          title: Facilityid
+        name:
+          anyOf:
+          - type: string
+            maxLength: 100
+            minLength: 1
+          - type: 'null'
+          title: Name
+        type:
+          anyOf:
+          - $ref: '#/components/schemas/ResourceType'
+          - type: 'null'
+        status:
+          anyOf:
+          - $ref: '#/components/schemas/ResourceStatus'
+          - type: 'null'
+      additionalProperties: false
+      type: object
+      title: ResourcePatch
+      description: Staff may change `status` only; administrators may change every field.
+    ResourceStatus:
+      type: string
+      enum:
+      - AVAILABLE
+      - IN_USE
+      - MAINTENANCE
+      title: ResourceStatus
+    ResourceType:
+      type: string
+      enum:
+      - ROOM
+      - EQUIPMENT
+      - LAB
+      title: ResourceType
     StatusUpdate:
       properties:
         status:

@@ -9,7 +9,7 @@ import { canManageUsers } from "@/lib/api/users";
 import { fullName, type Session } from "@/lib/session";
 import { AccountButton } from "../account/account-button";
 import {
-  BuildingIcon, CalendarIcon, ChartIcon, ClockIcon, HomeIcon, InfoIcon, QueueIcon, ReportIcon,
+  BuildingIcon, CalendarIcon, ChartIcon, ClockIcon, HomeIcon, QueueIcon, ReportIcon,
   KeyIcon, SearchIcon, StethoscopeIcon, UserIcon, UsersIcon,
 } from "../icons";
 import { LanguageSwitcher } from "../language-switcher";
@@ -106,10 +106,6 @@ export function AppShell({ locale, area, session, t, children }: {
           </div>
         </header>
         <div className="min-h-0 flex-1 overflow-y-auto">
-          <p className="flex items-center gap-2 border-b border-transparent bg-[color-mix(in_srgb,var(--amber)_10%,transparent)] px-4 py-1.5 text-xs font-medium text-warning sm:px-6">
-            <InfoIcon className="size-3.5 shrink-0" />
-            {t.common.demoBanner}
-          </p>
           <main className="mx-auto w-full max-w-[1160px] animate-rise space-y-6 px-4 pt-7 pb-16 sm:px-6">{children}</main>
         </div>
       </SidebarInset>

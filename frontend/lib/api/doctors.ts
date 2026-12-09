@@ -1,13 +1,12 @@
 /**
  * Doctor & Availability Service (doctor-availability-service), through the API gateway: doctor
- * profiles and facilities. Resources still come from queue-resource-service (mock for now).
+ * profiles and facilities. Resources (rooms, equipment, labs) come from queue-resource-service.
  *
  * Reads are public. Calls that change data need a token: on the server pass the session; in the
  * browser /api/gateway adds it.
  */
-import { apiFetch, ApiError, mock, mockError } from "./client";
-import { resources } from "./mock-data";
-import type { Doctor, DoctorSearch, Facility, Resource, ResourceStatus } from "./types";
+import { apiFetch, ApiError } from "./client";
+import type { Doctor, DoctorSearch, Facility, Resource, ResourceStatus, SpecialtyCode } from "./types";
 import type { Session } from "../session";
 
 function query(search: DoctorSearch): string {
@@ -17,11 +16,16 @@ function query(search: DoctorSearch): string {
   if (search.city) q.set("city", search.city);
   if (search.maxPrice !== undefined) q.set("maxPrice", String(search.maxPrice));
   if (search.minRating !== undefined) q.set("minRating", String(search.minRating));
+  if (search.limit !== undefined) q.set("limit", String(search.limit));
+  if (search.offset) q.set("offset", String(search.offset));
   const s = q.toString();
   return s ? `?${s}` : "";
 }
 
-/** Active doctors matching the filters (name or facility, specialty, city, price, rating). */
+/** Results per page of the patients' doctor search. */
+export const SEARCH_PAGE_SIZE = 20;
+
+/** Active doctors matching the filters (name or facility, specialty, city, price, rating), one page at a time. */
 export async function searchDoctors(search: DoctorSearch = {}): Promise<Doctor[]> {
   return apiFetch<Doctor[]>(`/doctors${query(search)}`);
 }
@@ -44,6 +48,23 @@ export async function getDoctor(id: string, session?: Session): Promise<Doctor |
   }
 }
 
+export interface NewDoctorProfile {
+  /** The doctor's account id in user-auth-service (an account with the DOCTOR role). */
+  id: string;
+  firstName: string;
+  lastName: string;
+  specialty: SpecialtyCode;
+  facilityId: string;
+  price: number;
+  languages: string[];
+  bio: string;
+}
+
+/** ADMIN and SUPER_ADMIN. 409 DOCTOR_ALREADY_EXISTS if the account already has a profile. */
+export async function createDoctor(input: NewDoctorProfile): Promise<Doctor> {
+  return apiFetch<Doctor>("/doctors", { method: "POST", body: input });
+}
+
 /** ADMIN and SUPER_ADMIN only. */
 export async function setDoctorActive(id: string, active: boolean, session?: Session): Promise<Doctor> {
   return apiFetch<Doctor>(`/doctors/${id}`, { method: "PATCH", body: { active }, token: session?.accessToken });
@@ -53,30 +74,33 @@ export async function listFacilities(): Promise<Facility[]> {
   return apiFetch<Facility[]>("/facilities");
 }
 
-/** TODO(api): apiFetch<Resource[]>(`/resources?facility_id=${facilityId}`) or `/resources` for all (queue-resource-service; /facilities/... goes to doctor-availability-service) */
+/** Rooms, equipment and labs, optionally of one facility (queue-resource-service; public). */
 export async function listResources(facilityId?: string): Promise<Resource[]> {
-  return mock(resources.filter((r) => !facilityId || r.facilityId === facilityId));
+  return apiFetch<Resource[]>(facilityId ? `/resources?facilityId=${facilityId}` : "/resources");
 }
 
-/** TODO(api): apiFetch<Resource>(`/resources/${id}`, { method: "PATCH", body: { status }, token }) */
+/** STAFF, ADMIN and SUPER_ADMIN. */
 export async function setResourceStatus(id: string, status: ResourceStatus): Promise<Resource> {
-  const r = resources.find((x) => x.id === id);
-  return r ? mock({ ...r, status }) : mockError(404, "RESOURCE_NOT_FOUND", "Unknown resource.");
+  return apiFetch<Resource>(`/resources/${id}`, { method: "PATCH", body: { status } });
 }
 
-/** TODO(api): apiFetch<Resource>("/resources", { method: "POST", body: input, token }) */
+/** ADMIN and SUPER_ADMIN. 409 RESOURCE_EXISTS if the facility already has this name. */
 export async function createResource(input: Omit<Resource, "id" | "status">): Promise<Resource> {
-  return mock({ ...input, id: crypto.randomUUID(), status: "AVAILABLE" as const });
+  return apiFetch<Resource>("/resources", { method: "POST", body: input });
 }
 
-/** TODO(api): apiFetch<Resource>(`/resources/${id}`, { method: "PATCH", body: input, token }) */
+/** Status: STAFF and up; the other fields: ADMIN and SUPER_ADMIN. Sends only what changed. */
 export async function updateResource(current: Resource, input: Partial<Omit<Resource, "id">>): Promise<Resource> {
-  return mock({ ...current, ...input });
+  const changes = Object.fromEntries(
+    Object.entries(input).filter(([k, v]) => v !== undefined && v !== current[k as keyof Resource]),
+  );
+  if (Object.keys(changes).length === 0) return current;
+  return apiFetch<Resource>(`/resources/${current.id}`, { method: "PATCH", body: changes });
 }
 
-/** TODO(api): apiFetch<void>(`/resources/${id}`, { method: "DELETE", token }) */
+/** ADMIN and SUPER_ADMIN. */
 export async function deleteResource(id: string): Promise<void> {
-  await mock(id);
+  await apiFetch<void>(`/resources/${id}`, { method: "DELETE" });
 }
 
 /** Cities that have at least one active doctor, for the search filter. */

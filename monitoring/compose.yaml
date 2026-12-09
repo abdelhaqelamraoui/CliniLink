@@ -1,0 +1,34 @@
+# CliniLink monitoring: one Prometheus that scrapes every service's /metrics (and RabbitMQ).
+#   docker compose up -d prometheus        # from this folder, or with the whole platform (root compose.yaml)
+#   http://localhost:9094                  # queries, targets (Status > Targets) and alerts
+#
+# Useful queries:
+#   sum by (service, status) (rate(gateway_requests_total[1m]))                        # traffic and errors
+#   histogram_quantile(0.95, sum by (le, service) (rate(gateway_request_duration_seconds_bucket[1m])))
+#   sum by (job, route) (rate(http_requests_total{status=~"5.."}[1m]))                 # 5xx per service route
+#   up                                                                                 # which instances answer
+
+# One project for every compose file: shared containers, network and volumes.
+name: clinilink
+
+services:
+  prometheus:
+    image: prom/prometheus:v3.1.0
+    restart: unless-stopped
+    command:
+      - --config.file=/etc/prometheus/prometheus.yml
+      - --storage.tsdb.retention.time=7d
+    ports:
+      - "127.0.0.1:${PROMETHEUS_HOST_PORT:-9094}:9090"
+    volumes:
+      - ./prometheus.yml:/etc/prometheus/prometheus.yml:ro
+      - ./alerts.yml:/etc/prometheus/alerts.yml:ro
+      - prometheus-data:/prometheus
+    healthcheck:
+      test: ["CMD", "wget", "-q", "--spider", "http://127.0.0.1:9090/-/ready"]
+      interval: 10s
+      timeout: 3s
+      retries: 10
+
+volumes:
+  prometheus-data:

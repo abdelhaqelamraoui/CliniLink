@@ -73,6 +73,9 @@ export interface DoctorSearch {
   city?: string;
   maxPrice?: number;
   minRating?: number;
+  /** Page size (1-200, the service's default is 100) and how many results to skip. */
+  limit?: number;
+  offset?: number;
 }
 
 // ---------- Availability (Doctor & Availability Service) ----------

@@ -5,7 +5,7 @@
 #
 # Service:        http://localhost:8004  (Swagger UI: /api/v1/queues/docs)
 # RabbitMQ UI:    http://localhost:15672 (clinilink / clinilink, vhost "clinilink")
-# Metrics:        http://localhost:8004/metrics  (Prometheus UI on :9094 with --profile monitoring)
+# Metrics:        http://localhost:8004/metrics  (scraped by ../monitoring: Prometheus on :9094)
 # Auth: tokens are checked against Keycloak (signature via JWKS, issuer, audience), as in the root
 # compose.yaml where Keycloak runs too. To run this folder alone, without Keycloak, put in .env:
 #   QUEUE_AUTH_JWKS_URL=
@@ -56,6 +56,8 @@ services:
       AUTH_AUDIENCE: ${QUEUE_AUTH_AUDIENCE:-clinilink-api}
       AUTH_ALLOW_UNVERIFIED: ${QUEUE_AUTH_ALLOW_UNVERIFIED:-false}
       TIMEZONE: Europe/Paris
+      # Dev only: demo resources matching doctor-availability-service's demo facilities.
+      SEED_DEV_DATA: ${QUEUE_SEED_DEV_DATA:-true}
     ports:
       - "127.0.0.1:8004:8000"
     depends_on:
@@ -66,15 +68,6 @@ services:
       queue-redis:
         condition: service_healthy
     restart: unless-stopped
-
-  # Optional: docker compose --profile monitoring up -d  ->  http://localhost:9094
-  queue-prometheus:
-    image: prom/prometheus:v3.1.0
-    profiles: [monitoring]
-    ports:
-      - "127.0.0.1:9094:9090"
-    volumes:
-      - ./docker/prometheus/prometheus.yml:/etc/prometheus/prometheus.yml:ro
 
 volumes:
   queue-db-data:

@@ -25,8 +25,7 @@ export async function getMyQueues(session: Session): Promise<MyQueueEntry[]> {
  * Every queue of the day, for the back-office board. The queue service has no list endpoint, so
  * this asks for the queue of each doctor and resource.
  * Doctors come from doctor-availability-service (active ones only: the others take no
- * appointments); resources from listResources(), still mock data until queue-resource-service
- * offers /resources.
+ * appointments); resources from queue-resource-service (listResources()).
  */
 export async function listQueues(session: Session, date = todayIso()): Promise<QueueSnapshot[]> {
   const [doctors, resources] = await Promise.all([listAllDoctors(session), listResources()]);

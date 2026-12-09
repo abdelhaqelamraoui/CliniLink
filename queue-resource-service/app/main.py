@@ -6,10 +6,10 @@ from contextlib import asynccontextmanager
 from fastapi import FastAPI, Request
 from fastapi.openapi.utils import get_openapi
 
-from app import __version__, api, health, metrics, ws
+from app import __version__, api, health, metrics, resources, ws
 from app.config import settings
 from app.consumer import consumer
-from app.db import engine
+from app.db import SessionLocal, engine
 from app.errors import install_error_handlers
 from app.logging_setup import correlation_id_var, setup_logging
 from app.realtime import broadcaster
@@ -19,6 +19,8 @@ setup_logging(settings.log_level)
 
 @asynccontextmanager
 async def lifespan(_: FastAPI):
+    if settings.seed_dev_data:
+        await resources.seed_dev_resources(SessionLocal)
     await broadcaster.start()
     consumer_task = asyncio.create_task(consumer.run()) if settings.consumer_enabled else None
     yield
@@ -57,6 +59,7 @@ install_error_handlers(app)
 app.include_router(health.router)
 app.include_router(metrics.router)
 app.include_router(api.router)
+app.include_router(resources.router)
 app.include_router(ws.router)
 
 

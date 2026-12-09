@@ -1,8 +1,8 @@
-from datetime import datetime
+from datetime import date, datetime
 from typing import Annotated
 from uuid import UUID
 
-from fastapi import APIRouter, Depends, Header, status
+from fastapi import APIRouter, Depends, Header, Query, status
 
 from app.application.dto.viewer import Viewer
 from app.application.exceptions.appointment_exceptions import AppointmentNotFoundError
@@ -20,6 +20,7 @@ from app.application.use_cases.get_appointment import (
     FindBookingUseCase,
     GetAppointmentUseCase,
 )
+from app.application.use_cases.get_daily_stats import GetDailyStatsUseCase
 from app.application.use_cases.get_patient_appointments import (
     GetPatientAppointmentsUseCase,
 )
@@ -33,7 +34,10 @@ from app.presentation.api.schemas.appointment_request import (
     CreateAppointmentAPIRequest,
     RescheduleAppointmentAPIRequest,
 )
-from app.presentation.api.schemas.appointment_response import AppointmentResponse
+from app.presentation.api.schemas.appointment_response import (
+    AppointmentResponse,
+    DailyStatsResponse,
+)
 from app.presentation.dependencies import use_cases as uc
 
 router = APIRouter(prefix="/api/v1/appointments", tags=["Appointments"])
@@ -119,6 +123,23 @@ def find_booking(
     if appointment is None:
         raise AppointmentNotFoundError("No booking was made with this key.")
     return out(appointment)
+
+
+@router.get(
+    "/stats",
+    response_model=DailyStatsResponse,
+    summary="Appointment counts of one clinic-local day (STAFF, ADMIN, SUPER_ADMIN)",
+)
+def daily_stats(
+    viewer: CurrentViewer,
+    use_case: Annotated[GetDailyStatsUseCase, Depends(uc.get_daily_stats_use_case)],
+    day: Annotated[date | None, Query(alias="date", description="Defaults to today")] = None,
+) -> DailyStatsResponse:
+    policy = get_settings().policy()
+    stats = use_case.execute(day or datetime.now(policy.clinic_tz).date(), viewer)
+    return DailyStatsResponse(
+        day=stats.day, booked=stats.booked, cancelled=stats.cancelled, by_status=stats.by_status
+    )
 
 
 @router.get("/{appointment_id}", response_model=AppointmentResponse)

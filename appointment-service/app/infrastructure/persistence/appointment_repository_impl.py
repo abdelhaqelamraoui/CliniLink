@@ -2,7 +2,7 @@ from datetime import UTC, datetime
 from decimal import Decimal
 from uuid import UUID
 
-from sqlalchemy import Select, select
+from sqlalchemy import Select, func, select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
@@ -152,6 +152,17 @@ class SqlAlchemyAppointmentRepository(AppointmentRepository):
             )
             .order_by(AppointmentModel.start_at)
         )
+
+    def count_by_status_between(self, start: datetime, end: datetime) -> dict[str, int]:
+        rows = self.session.execute(
+            select(AppointmentModel.status, func.count())
+            .where(
+                AppointmentModel.start_at >= _utc(start),
+                AppointmentModel.start_at < _utc(end),
+            )
+            .group_by(AppointmentModel.status)
+        ).all()
+        return {str(getattr(status, "value", status)): count for status, count in rows}
 
     def find_active_for_doctor_between(
         self, doctor_id: UUID, start: datetime, end: datetime

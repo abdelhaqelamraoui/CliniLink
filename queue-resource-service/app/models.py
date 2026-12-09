@@ -81,3 +81,30 @@ class ProcessedEvent(Base):
     event_id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), primary_key=True)
     event_type: Mapped[str] = mapped_column(String(100))
     processed_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
+
+
+class ResourceType(str, enum.Enum):
+    ROOM = "ROOM"
+    EQUIPMENT = "EQUIPMENT"
+    LAB = "LAB"
+
+
+class ResourceStatus(str, enum.Enum):
+    AVAILABLE = "AVAILABLE"
+    IN_USE = "IN_USE"
+    MAINTENANCE = "MAINTENANCE"
+
+
+class Resource(Base):
+    """A room, piece of equipment or lab of a facility, with its own daily queue (FR20)."""
+
+    __tablename__ = "resources"
+    __table_args__ = (UniqueConstraint("facility_id", "name", name="uq_resource_facility_name"),)
+
+    id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), primary_key=True, default=uuid.uuid4)
+    facility_id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), index=True)
+    name: Mapped[str] = mapped_column(String(100))
+    type: Mapped[ResourceType] = mapped_column(Enum(ResourceType, name="resource_type"))
+    status: Mapped[ResourceStatus] = mapped_column(Enum(ResourceStatus, name="resource_status"))
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
+    updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now(), onupdate=func.now())

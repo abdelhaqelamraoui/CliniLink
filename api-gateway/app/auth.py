@@ -40,6 +40,8 @@ _PUBLIC_HTTP_ROUTES: tuple[tuple[frozenset[str], re.Pattern[str]], ...] = (
     (_READ, re.compile(rf"/doctors/{_DOCTOR_ID}/(?:availability|slots|ratings)")),
     # Facility (location) information shown with the doctors
     (_READ, re.compile(r"/facilities(?:/[^/]+)?")),
+    # Rooms, equipment and labs (names shown on waiting-room screens and the queue board)
+    (_READ, re.compile(r"/resources(?:/[^/]+)?")),
 )
 # Live queues: anonymized snapshots, so waiting-room screens can connect without a login.
 _PUBLIC_WEBSOCKET_ROUTES: tuple[re.Pattern[str], ...] = (

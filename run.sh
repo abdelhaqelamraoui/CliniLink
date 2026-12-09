@@ -126,6 +126,7 @@ ${G}CliniLink is up.${N}
   Keycloak              http://localhost:8080      (realm clinilink)
   RabbitMQ UI           http://localhost:15672     (clinilink / clinilink)
   Mailpit inbox         http://localhost:8025
+  Prometheus            http://localhost:9094      (Status > Targets: every service)
 
   ./run.sh status | ./run.sh logs <service> | ./run.sh down
 EOF

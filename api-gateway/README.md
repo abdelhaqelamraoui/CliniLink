@@ -56,6 +56,7 @@ Paths with `.`, `..` or empty segments are never forwarded.
 | POST | `/auth/register` |
 | GET | `/doctors`, `/doctors/{id}`, `/doctors/{id}/availability`, `/doctors/{id}/slots`, `/doctors/{id}/ratings` |
 | GET | `/facilities`, `/facilities/{id}` |
+| GET | `/resources`, `/resources/{id}` |
 | WebSocket | `/ws/queues/doctors/{id}`, `/ws/queues/resources/{id}` (anonymized live queues) |
 
 `{id}` never matches `me`: `/doctors/me/...` is always protected. On a public route a missing or bad

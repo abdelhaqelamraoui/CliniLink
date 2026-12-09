@@ -8,3 +8,4 @@ pydantic-settings>=2.3
 aio-pika>=9.4
 PyJWT[crypto]>=2.9
 tzdata>=2024.1
+prometheus-client>=0.21

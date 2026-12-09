@@ -19,6 +19,9 @@ class Settings(BaseSettings):
     rabbitmq_prefetch: int = 10
     consumer_enabled: bool = True
 
+    # Dev only: add the demo resources (same facilities as doctor-availability-service's seed).
+    seed_dev_data: bool = False
+
     # Redis pub/sub fans queue updates out to every instance's WebSocket clients.
     # Empty = in-process only (fine for a single instance).
     redis_url: str | None = None

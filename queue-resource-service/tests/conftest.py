@@ -33,7 +33,7 @@ async def clean_tables():
     from app.db import engine
 
     async with engine.begin() as conn:
-        await conn.execute(text("TRUNCATE queue_entries, queues, appointment_versions, processed_events CASCADE"))
+        await conn.execute(text("TRUNCATE queue_entries, queues, appointment_versions, processed_events, resources CASCADE"))
     yield
 
 

@@ -60,6 +60,13 @@ async def test_login_redirects_to_keycloak_without_a_token(client: httpx.AsyncCl
     assert "set-cookie" not in response.headers
 
 
+async def test_login_passes_the_arabic_locale_to_keycloak(client: httpx.AsyncClient) -> None:
+    response = await client.get(LOGIN, params=query(ui_locales="ar"))
+
+    assert response.status_code == 302
+    assert parameters(response.headers["location"])["ui_locales"] == "ar"
+
+
 async def test_register_redirects_to_the_registration_page(client: httpx.AsyncClient) -> None:
     response = await client.get(REGISTER, params=query())
     assert response.status_code == 302

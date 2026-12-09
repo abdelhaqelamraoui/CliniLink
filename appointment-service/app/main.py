@@ -7,6 +7,8 @@ from fastapi.responses import JSONResponse
 from sqlalchemy import text
 
 from app.config import get_settings
+from app.observability import install as install_observability
+from app.observability import setup_logging
 from app.infrastructure.jobs import run_jobs
 from app.infrastructure.messaging.consumer import EventConsumer
 from app.infrastructure.messaging.relay import run_relay
@@ -14,9 +16,7 @@ from app.infrastructure.persistence.database import engine
 from app.presentation.api.exception_handlers import register_exception_handlers
 from app.presentation.api.routes import router as appointment_router
 
-logging.basicConfig(
-    level=logging.INFO, format="%(asctime)s %(levelname)s %(name)s: %(message)s"
-)
+setup_logging()
 
 
 @asynccontextmanager
@@ -48,6 +48,7 @@ app = FastAPI(
     openapi_url="/api/v1/appointments/openapi.json",
 )
 
+install_observability(app, "appointment-service", app.version)
 register_exception_handlers(app)
 app.include_router(appointment_router)
 

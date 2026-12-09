@@ -1,9 +1,9 @@
 "use client";
 
 import Link from "next/link";
-import { useState, useTransition } from "react";
+import { useEffect, useState, useTransition } from "react";
 import type { Dictionary } from "@/i18n/dictionaries/en";
-import { callNext, changeEntryStatus } from "@/lib/api/queues";
+import { callNext, changeEntryStatus, getDoctorQueue, getResourceQueue, subscribeToQueue } from "@/lib/api/queues";
 import type { EntryStatus, EntryView, QueueSnapshot } from "@/lib/api/types";
 import { errorMessage } from "@/lib/errors";
 import { fill, formatTime } from "@/lib/format";
@@ -35,8 +35,22 @@ export function QueueManager({ initial, session, t, screenHref }: {
   const [busy, setBusy] = useState<string | null>(null); // entry id or "next"
   const [, startTransition] = useTransition();
 
-  // TODO(api): also subscribe to the WebSocket (subscribeToQueue) so changes made by a colleague
-  // or by an appointment event show up here without reloading.
+  // Live: the public WebSocket says when the queue changes (a colleague, a check-in, a cancellation);
+  // the snapshot it sends is anonymized, so fetch this manager's full view again.
+  const ownerType = initial.type;
+  const ownerId = initial.type === "DOCTOR" ? initial.doctor_id : initial.resource_id;
+  const day = initial.date;
+  useEffect(() => {
+    if (!ownerId) return;
+    let latest = 0;
+    return subscribeToQueue(ownerType, ownerId, day, () => {
+      const ticket = ++latest;
+      const load = ownerType === "DOCTOR" ? getDoctorQueue : getResourceQueue;
+      load(session, ownerId, day)
+        .then((fresh) => { if (ticket === latest) setQueue(fresh); })
+        .catch(() => { /* keep what is shown; the next change or action refreshes it */ });
+    });
+  }, [ownerType, ownerId, day, session]);
 
   function run(key: string, action: () => Promise<QueueSnapshot>) {
     setBusy(key);

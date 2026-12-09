@@ -1,6 +1,0 @@
-global:
-  scrape_interval: 5s
-scrape_configs:
-  - job_name: queue-resource-service
-    static_configs:
-      - targets: ["queue-resource-service:8000"]

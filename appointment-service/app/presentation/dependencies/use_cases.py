@@ -16,6 +16,7 @@ from app.application.use_cases.get_appointment import (
     FindBookingUseCase,
     GetAppointmentUseCase,
 )
+from app.application.use_cases.get_daily_stats import GetDailyStatsUseCase
 from app.application.use_cases.get_doctor_daily_appointments import (
     GetDoctorDailyAppointmentsUseCase,
 )
@@ -88,3 +89,7 @@ def get_doctor_daily_appointments_use_case(
     uow: UoW, policy: Policy
 ) -> GetDoctorDailyAppointmentsUseCase:
     return GetDoctorDailyAppointmentsUseCase(uow, policy)
+
+
+def get_daily_stats_use_case(uow: UoW, policy: Policy) -> GetDailyStatsUseCase:
+    return GetDailyStatsUseCase(uow, policy)

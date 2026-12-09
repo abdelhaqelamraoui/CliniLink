@@ -6,6 +6,8 @@ from fastapi import FastAPI
 
 from app.api import admin, router
 from app.config import get_settings
+from app.observability import install as install_observability
+from app.observability import setup_logging
 from app.consumer import EventConsumer
 from app.contacts import UserAuthContacts
 from app.db import SessionLocal, init_db
@@ -13,7 +15,7 @@ from app.dispatcher import run_dispatcher
 from app.senders import build_senders
 from app.service import NotificationService
 
-logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(name)s: %(message)s")
+setup_logging()
 
 
 @asynccontextmanager
@@ -45,6 +47,7 @@ async def lifespan(app: FastAPI):
 
 
 app = FastAPI(title="CliniLink Notification Service", version="1.0.0", lifespan=lifespan)
+install_observability(app, "notification-service", app.version)
 app.include_router(router)
 app.include_router(admin)
 

@@ -13,7 +13,8 @@ import { getSession } from "@/lib/auth/session";
 
 export default async function AdminOverview() {
   const [locale, t, session] = await Promise.all([getLocale(), getDictionary(), getSession("admin")]);
-  const [overview, queues] = await Promise.all([getOverview(session), listQueues(session)]);
+  const queues = await listQueues(session);
+  const overview = await getOverview(session, queues);
   const o = t.admin.overview;
   const busiest = [...queues].sort((a, b) => b.waiting_count - a.waiting_count).slice(0, 3);
   const queueOwnerName = await queueOwnerNames(busiest, session);

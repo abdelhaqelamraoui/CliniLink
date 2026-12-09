@@ -21,3 +21,4 @@ include:
   - medical-records-service/compose.yaml
   - api-gateway/compose.yaml
   - frontend/compose.yaml
+  - monitoring/compose.yaml

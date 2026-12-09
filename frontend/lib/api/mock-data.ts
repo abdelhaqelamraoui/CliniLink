@@ -7,7 +7,6 @@
  */
 import type {
   Absence,
-  AdminOverview,
   Appointment,
   Doctor,
   EntryStatus,
@@ -251,12 +250,3 @@ export const reports: MedicalReport[] = [
   { id: "rep-0003", appointmentId: "a-1000", patientName: "Lucas Petit", doctorName: doctorName("00000000-0000-4000-8000-000000000002"), specialty: "cardiology", date: at(0, "09:00"), diagnosis: "Non-cardiac chest pain, normal ECG.", prescription: "None.", notes: "Musculoskeletal origin likely. Follow-up with the GP." },
 ];
 
-// ---------- back-office ----------
-
-export const overview: AdminOverview = {
-  appointmentsToday: 86,
-  patientsWaiting: 14,
-  activeDoctors: 7,
-  cancellationsToday: 5,
-  averageWaitMinutes: 18,
-};

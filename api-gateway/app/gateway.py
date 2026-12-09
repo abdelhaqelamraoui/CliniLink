@@ -19,6 +19,7 @@ from fastapi import APIRouter, Request
 from starlette.requests import HTTPConnection
 from starlette.responses import Response
 
+from app import metrics
 from app.auth import TokenValidator, authenticate, is_public
 from app.config import Settings
 from app.correlation import correlation_id_of
@@ -84,6 +85,10 @@ def log_request(
     connection: HTTPConnection, method: str, service: Service | None, status: int, started: float
 ) -> None:
     path = connection.url.path  # never the query string: it may carry a token
+    duration = time.perf_counter() - started
+    # Refused before routing finished (401, 429...): still count it against the service it was for.
+    routed = service or resolve_service(path.removeprefix(API_PREFIX))
+    metrics.observe(method, str(routed) if routed else None, status, duration)
     logger.info(
         "%s %s -> %s %d",
         method,
@@ -96,7 +101,7 @@ def log_request(
                 "path": path,
                 "service": str(service) if service else None,
                 "status": status,
-                "duration_ms": round((time.perf_counter() - started) * 1000, 1),
+                "duration_ms": round(duration * 1000, 1),
             }
         },
     )

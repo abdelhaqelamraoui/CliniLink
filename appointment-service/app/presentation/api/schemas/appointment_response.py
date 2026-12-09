@@ -2,7 +2,7 @@ from datetime import date, datetime
 from uuid import UUID
 from zoneinfo import ZoneInfo
 
-from pydantic import BaseModel, ConfigDict
+from pydantic import BaseModel, ConfigDict, Field
 from pydantic.alias_generators import to_camel
 
 from app.domain.entities.appointment import Appointment
@@ -91,3 +91,16 @@ class InternalAppointmentResponse(BaseModel):
             specialty=a.specialty,
             facility_name=a.facility_name,
         )
+
+
+class DailyStatsResponse(BaseModel):
+    """Back-office figures of one day. `booked` excludes cancellations of any cause."""
+
+    model_config = ConfigDict(
+        alias_generator=to_camel, populate_by_name=True, serialize_by_alias=True
+    )
+
+    day: date = Field(alias="date")
+    booked: int
+    cancelled: int
+    by_status: dict[str, int]

@@ -9,11 +9,13 @@ from sqlalchemy import text
 from app import errors
 from app.api import router
 from app.config import get_settings
+from app.observability import install as install_observability
+from app.observability import setup_logging
 from app.consumer import EventConsumer
 from app.db import engine
 from app.relay import run_relay
 
-logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(name)s: %(message)s")
+setup_logging()
 
 
 @asynccontextmanager
@@ -42,6 +44,7 @@ app = FastAPI(
     docs_url="/api/v1/reports/docs",
     openapi_url="/api/v1/reports/openapi.json",
 )
+install_observability(app, "medical-records-service", app.version)
 errors.register(app)
 app.include_router(router)
 

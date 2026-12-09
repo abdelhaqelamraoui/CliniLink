@@ -1,0 +1,29 @@
+# Shown on http://localhost:9094/alerts (no Alertmanager: nothing is sent anywhere).
+groups:
+  - name: clinilink
+    rules:
+      - alert: ServiceDown
+        expr: up == 0
+        for: 30s
+        labels: { severity: critical }
+        annotations:
+          summary: "{{ $labels.job }} ({{ $labels.instance }}) does not answer /metrics"
+      - alert: GatewayUpstreamErrors
+        # 502/503/504 from the gateway = the service behind it failed or timed out.
+        expr: sum by (service) (rate(gateway_requests_total{status=~"502|503|504"}[1m])) > 0
+        for: 30s
+        labels: { severity: warning }
+        annotations:
+          summary: "The gateway gets errors from {{ $labels.service }}"
+      - alert: SlowJourney
+        expr: |
+          histogram_quantile(0.95, sum by (le, service) (rate(gateway_request_duration_seconds_bucket[5m]))) > 1
+        for: 2m
+        labels: { severity: warning }
+        annotations:
+          summary: "p95 latency through the gateway to {{ $labels.service }} is above 1 s"
+      - alert: MessagesDeadLettered
+        expr: sum by (queue) (rabbitmq_detailed_queue_messages{queue=~".*\\.dlq"}) > 0
+        labels: { severity: warning }
+        annotations:
+          summary: "Messages are waiting in {{ $labels.queue }}"

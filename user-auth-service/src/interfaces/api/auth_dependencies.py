@@ -76,7 +76,7 @@ def authorize_query(
         Query(min_length=8, max_length=256, pattern=r"^[A-Za-z0-9._~\-]+$"),
     ] = None,
     ui_locales: Annotated[
-        Literal["en", "fr"] | None, Query(description="Language of the Keycloak page.")
+        Literal["en", "fr", "ar"] | None, Query(description="Language of the Keycloak page.")
     ] = None,
     response_format: Annotated[
         Literal["redirect", "json"],

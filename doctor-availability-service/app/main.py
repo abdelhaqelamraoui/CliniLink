@@ -8,6 +8,8 @@ from fastapi.responses import JSONResponse
 from sqlalchemy import text
 
 from app.config import get_settings
+from app.observability import install as install_observability
+from app.observability import setup_logging
 from app.domain.errors import DomainError
 from app.infrastructure.messaging.consumer import EventConsumer
 from app.infrastructure.messaging.relay import run_relay
@@ -15,9 +17,7 @@ from app.infrastructure.persistence.database import SessionLocal, engine
 from app.infrastructure.seed import seed_dev_data
 from app.presentation.api.routes import api, internal
 
-logging.basicConfig(
-    level=logging.INFO, format="%(asctime)s %(levelname)s %(name)s: %(message)s"
-)
+setup_logging()
 log = logging.getLogger(__name__)
 
 
@@ -64,6 +64,7 @@ def create_app() -> FastAPI:
         docs_url="/api/v1/doctors/docs",
         openapi_url="/api/v1/doctors/openapi.json",
     )
+    install_observability(app, "doctor-availability-service", app.version)
     app.include_router(api)
     app.include_router(internal)
 

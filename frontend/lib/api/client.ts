@@ -6,9 +6,6 @@
  * - In the browser: calls /api/gateway/... on this site, which adds the token kept in the
  *   httpOnly session cookie and forwards to the gateway (app/api/gateway/[...path]/route.ts).
  *   The token never reaches the browser.
- *
- * Functions in lib/api/*.ts whose service is not built yet still return mock data: each one
- * shows, in a TODO, the apiFetch() call it will make. To connect one, replace its body with it.
  */
 
 /** Gateway base URL as seen from the Next.js server. */

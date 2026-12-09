@@ -224,3 +224,20 @@ def test_internal_read_is_for_allowed_service_accounts(client):
 def test_health(client):
     assert client.get("/health/live").json() == {"status": "UP"}
     assert client.get("/health/ready").json()["database"] == "UP"
+
+
+def test_daily_stats_count_bookings_and_cancellations_for_staff(client):
+    kept = book(client, start="2030-01-07T10:00:00+01:00").json()
+    gone = book(client, start="2030-01-07T11:00:00+01:00").json()
+    book(client, start="2030-01-08T10:00:00+01:00")  # another day
+    client.post(f"/api/v1/appointments/{gone['id']}/cancel", headers=STAFF_H, json={"reason": "x"})
+
+    r = client.get("/api/v1/appointments/stats?date=2030-01-07", headers=STAFF_H)
+    assert r.status_code == 200, r.text
+    body = r.json()
+    assert (body["date"], body["booked"], body["cancelled"]) == ("2030-01-07", 1, 1)
+    assert body["byStatus"]["CONFIRMED"] == 1 and kept["status"] == "CONFIRMED"
+    assert (
+        client.get("/api/v1/appointments/stats?date=2030-01-07", headers=PATIENT_H).status_code
+        == 403
+    )

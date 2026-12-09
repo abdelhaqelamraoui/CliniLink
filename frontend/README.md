@@ -3,11 +3,10 @@ This is a [Next.js](https://nextjs.org) project bootstrapped with [`create-next-
 Client application for CliniLink. It talks only to the API Gateway.
 Next.js 16 (App Router) · React 19 · Tailwind CSS 4 · TypeScript.
 
-The UI is complete for every area, in English and Arabic. Sign-in is real (Keycloak), and the
-pages call the API gateway for the services that exist: **user-auth-service** (profile, staff
-administration) and **queue-resource-service** (queues, live WebSocket). Functions of the services
-not built yet (doctors, availability, appointments, reports, ratings) still return sample data (see
-[Connecting to the API](#connecting-to-the-api)). A yellow banner in the app says so.
+The UI is complete for every area, in English and Arabic. Sign-in is real (Keycloak), and every
+page calls the API gateway: the admin overview's figures come from appointment-service
+(`GET /appointments/stats`), doctor-availability-service and today's queues; rooms and equipment
+from queue-resource-service (`/resources`).
 
 Run it with the rest of the platform (`../run.sh`): it needs the gateway and Keycloak.
 
@@ -19,8 +18,9 @@ Run it with the rest of the platform (`../run.sh`): it needs the gateway and Key
 | Back-office | `/en/admin` | overview, queue board and per-queue management, doctors, facilities and resources, users and roles |
 | Waiting-room screen | `/en/screen/doctors/{id}`, `/en/screen/resources/{id}` | full-screen, anonymized live queue (no sign-in) |
 
-The sign-in page lists the development accounts (`*@clinilink.test`, created by `../run.sh`; their
-password is `KEYCLOAK_DEV_USER_PASSWORD` in `../user-auth-service/.env`). Each area requires its role:
+Development accounts (`*@clinilink.test`, created by `../run.sh`; listed in
+`../shared/dev/dev-accounts.json`, password `KEYCLOAK_DEV_USER_PASSWORD` in `../user-auth-service/.env`)
+sign in through the normal form; the sign-in page does not list them. Each area requires its role:
 signed-out visitors go to sign-in, and other roles go to their own area.
 
 ## Run
@@ -103,24 +103,18 @@ Browser ──► Next.js server ──► API gateway (/api/v1) ──► micro
   `/api/gateway/...` (`app/api/gateway/[...path]/route.ts`), which adds the token from the cookie and
   forwards to the gateway. Both add `X-Correlation-ID`, `Idempotency-Key`, a timeout, and turn
   RFC 7807 errors into `ApiError(status, code)`.
-- **`lib/api/<service>.ts`**: one file per service. `queues.ts` and `admin.ts` call the gateway. The
-  others still return mock data; each function has its final signature and a `TODO(api)` comment
-  with the exact `apiFetch()` call (paths that match the gateway's route table). To connect one,
-  replace its body with that call.
+- **`lib/api/<service>.ts`**: one file per service, each calling the gateway with `apiFetch()`.
 - **Live queues**: `subscribeToQueue()` opens the gateway's public WebSocket route
-  (`NEXT_PUBLIC_WS_URL`, default `ws://localhost:8090/api/v1/ws`) and reconnects with backoff.
-- `lib/api/mock-data.ts`: sample data for the services not built yet. Its user, doctor and resource
-  ids are the development accounts' ids, so the sample data belongs to the signed-in dev user.
+  (`NEXT_PUBLIC_WS_URL`, default `ws://localhost:8090/api/v1/ws`) and reconnects with backoff. The
+  queue manager (doctor and back-office) listens too, and reloads its full view on every change.
+- **Doctor search**: filters go to `GET /doctors` 300 ms after the last change, 20 results per page
+  ("Show more").
+- `lib/api/mock-data.ts`: date helpers (`todayIso()`, clinic time zone) and leftover sample data
+  that no page calls any more.
 
 Settings (see `compose.yaml`): `API_GATEWAY_URL` and `KEYCLOAK_INTERNAL_URL` at run time (server
 side); `NEXT_PUBLIC_SITE_URL` and `NEXT_PUBLIC_WS_URL` at build time (written into the bundle).
 Outside Docker the defaults (`localhost:8090`, `localhost:8080`, `localhost:3000`) work as they are.
-
-`grep -rn "TODO(api)" lib components app` lists everything left to connect.
-
-The remaining mocks follow the services' rules, so the UI already shows every outcome: a booking at
-**11:30** answers `409 SLOT_TAKEN` (someone was faster); one at **16:30** times out, and "Check the
-booking status" finds it confirmed with the same idempotency key, without booking twice.
 
 ## Structure
 
@@ -143,7 +137,7 @@ components/
   auth/ landing/             sign-in / sign-up forms; landing sections
   logo.tsx, icons.tsx, language-switcher.tsx
 lib/
-  api/                       client, types, one module per service, mock data
+  api/                       client, types, one module per service
   session.ts                 session type and role helpers (client-safe)
   auth/                      tokens and cookies, getSession() (server only)
   format.ts                  dates, times, prices, {placeholders}

@@ -57,3 +57,9 @@ class AppointmentRepository(ABC):
         """CONFIRMED and CHECKED_IN appointments of a doctor starting in [start,
         end).
         """
+
+    @abstractmethod
+    def count_by_status_between(self, start: datetime, end: datetime) -> dict[str, int]:
+        """How many appointments starting in [start, end) are in each status (all
+        doctors).
+        """

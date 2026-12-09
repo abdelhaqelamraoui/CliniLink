@@ -25,6 +25,7 @@ notification-service and user-auth-service); `down -v` also deletes their data.
 | [`user-auth-service/keycloak/`](user-auth-service/keycloak) | Keycloak (realm `clinilink`), part of user-auth-service |
 | [`mailpit/`](mailpit) | The one fake SMTP server and inbox: notification-service and Keycloak send through it |
 | [`frontend/`](frontend) | Web client |
+| [`monitoring/`](monitoring) | Prometheus scraping every service's `/metrics`, with alert rules |
 | [`shared/`](shared) | Event contracts, role policy, dev accounts |
 | [`docs/`](docs) | Documentation, including the [messaging architecture](docs/messaging/README.md) |
 
@@ -45,9 +46,6 @@ until every health check passes.
 `./run.sh help` lists every command. By hand, the same thing is
 `docker compose --profile app up -d --build` (the `app` profile adds user-auth-service itself).
 
-Services without code yet (appointment, doctor-availability, feedback, medical-records)
-are in the `planned` profile and are not built by a plain `up`.
-
 ## Host ports (127.0.0.1)
 
 Every published port is unique across all services and profiles, so any combination can run at
@@ -58,17 +56,17 @@ runs the same check before starting anything.
 |---|---|
 | 3000, 3001 | frontend, frontend-dev (profile `dev`) |
 | 5433 / 5434 / 5435 | user-auth / queue-resource / notification databases |
-| 5436–5439 | doctor-availability / appointment / feedback / medical-records databases (planned) |
+| 5436–5439 | doctor-availability / appointment / feedback / medical-records databases |
 | 5672, 15672 | RabbitMQ AMQP, management UI |
 | 8000 | user-auth-service |
-| 8002, 8003, 8005, 8006 | doctor-availability, appointment, feedback, medical-records (planned) |
+| 8002, 8003, 8005, 8006 | doctor-availability, appointment, feedback, medical-records |
 | 8004 | queue-resource-service |
 | 8007 | notification-service |
 | 8025, 1025 | Mailpit inbox, SMTP |
 | 8080, 9000 | Keycloak, its management port |
 | 8081, 9001 | keycloak-prodlike (profile `prodlike`) |
 | 8090 | api-gateway |
-| 9094 | queue-resource Prometheus (profile `monitoring`) |
+| 9094 | Prometheus ([`monitoring/`](monitoring)): every service's `/metrics` |
 
 5432 is left free on purpose: it is the default port of a PostgreSQL installed on the machine.
 
