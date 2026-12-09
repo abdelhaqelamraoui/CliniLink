@@ -30,6 +30,13 @@ class OutboundMessage:
     headers: dict[str, str]
     occurred_at: datetime
     event_version: int
+    # AMQP `correlation_id` and `type` properties (docs/messaging/conventions.md section 7).
+    correlation_id: str | None = None
+    event_type: str | None = None
+
+
+# The envelope's `producer` (shared/events/schemas/common/event-envelope.schema.json).
+PRODUCER = "user-auth-service"
 
 
 class MessagePublisher(Protocol):
@@ -91,6 +98,8 @@ class AioPikaPublisher:
         amqp_message = aio_pika.Message(
             body=body,
             message_id=str(message.message_id),
+            correlation_id=message.correlation_id,
+            type=message.event_type,
             content_type="application/json",
             delivery_mode=aio_pika.DeliveryMode.PERSISTENT,
             timestamp=message.occurred_at,
@@ -159,6 +168,24 @@ class OutboxRelay:
 
         return headers
 
+    def _build_envelope(
+        self,
+        row: OutboxEventModel,
+    ) -> dict[str, Any]:
+        """The common event envelope (docs/messaging/conventions.md section 4)."""
+        return {
+            "event_id": str(row.id),
+            "event_type": row.event_type,
+            "event_version": row.event_version,
+            "aggregate_id": str(row.aggregate_id),
+            "aggregate_version": row.aggregate_version,
+            "occurred_at": row.occurred_at.isoformat(),
+            # Required by the envelope; an event written without a request gets its own ID.
+            "correlation_id": row.correlation_id or str(row.id),
+            "producer": PRODUCER,
+            "payload": row.payload,
+        }
+
     async def publish_batch(
         self,
         now: datetime | None = None,
@@ -192,70 +219,54 @@ class OutboxRelay:
                     message_id=row.id,
                     exchange=self._config.exchange,
                     routing_key=routing_key,
-                    payload=row.payload,
+                    payload=self._build_envelope(row),
                     headers=headers,
                     occurred_at=row.occurred_at,
                     event_version=row.event_version,
+                    correlation_id=row.correlation_id,
+                    event_type=row.event_type,
                 )
 
-                is_new = await self._claim_unseen(session, row.id)
-
                 try:
-                    if is_new:
-                        await self._publisher.publish(msg)
+                    # The claim and the publish share a savepoint: if the publish fails, the
+                    # claim is rolled back too, so the next attempt publishes instead of
+                    # skipping the event.
+                    async with session.begin_nested():
+                        is_new = await self._claim_unseen(session, row.id)
+                        if is_new:
+                            await self._publisher.publish(msg)
 
                 except Exception as exc:
                     error_text = str(exc)[:1000]
                     exhausted = next_attempt >= self._config.max_attempts
 
-                    if exhausted:
-                        dlq_msg = OutboundMessage(
-                            message_id=row.id,
-                            exchange=self._config.dlx_exchange,
-                            routing_key=f"dlq.{routing_key}",
-                            payload=row.payload,
-                            headers={
-                                **headers,
-                                "x-error": error_text,
-                            },
-                            occurred_at=row.occurred_at,
-                            event_version=row.event_version,
+                    # A failed event is never marked published: the row keeps
+                    # published_at NULL and its error (conventions: keep the outbox row).
+                    await session.execute(
+                        update(OutboxEventModel)
+                        .where(OutboxEventModel.id == row.id)
+                        .values(
+                            attempts=next_attempt,
+                            last_error=error_text,
                         )
+                    )
 
-                        dlq_sent = False
-
-                        try:
-                            await self._publisher.publish(dlq_msg)
-                            dlq_sent = True
-
-                        except Exception as dlq_exc:
-                            logger.warning(
-                                "failed to publish dead-letter message "
-                                "for event_id=%s: %s",
-                                row.id,
-                                dlq_exc,
-                            )
-
-                        await session.execute(
-                            update(OutboxEventModel)
-                            .where(OutboxEventModel.id == row.id)
-                            .values(
-                                published_at=(
-                                    current_time if dlq_sent else None
-                                ),
-                                attempts=next_attempt,
-                                last_error=f"DEAD_LETTERED: {error_text}",
-                            )
+                    if exhausted:
+                        logger.error(
+                            "outbox event_id=%s (%s) failed %s times; it stays unpublished "
+                            "and is no longer retried: %s",
+                            row.id,
+                            row.event_type,
+                            next_attempt,
+                            error_text,
                         )
 
                     else:
-                        await session.execute(
-                            update(OutboxEventModel)
-                            .where(OutboxEventModel.id == row.id)
-                            .values(
-                                attempts=next_attempt,
-                                last_error=error_text,
-                            )
+                        logger.warning(
+                            "publishing outbox event_id=%s failed (attempt %s): %s",
+                            row.id,
+                            next_attempt,
+                            error_text,
                         )
 
                         delay = min(
