@@ -6,6 +6,12 @@ import { fill, formatTime } from "@/lib/format";
 import { Badge, Card, buttonClass } from "../ui";
 import { BuildingIcon, MonitorIcon, StethoscopeIcon } from "../icons";
 
+/**
+ * A React key for a queue. `queue_id` is null until the queue is opened, so it cannot be the key:
+ * the owner (doctor or resource) and the date identify the queue either way.
+ */
+export const queueKey = (q: QueueSnapshot) => `${q.type}:${q.doctor_id ?? q.resource_id}:${q.date}`;
+
 /** One queue on the back-office board: who is being served, how many wait. */
 export function QueueSummary({ queue, name, locale, t }: {
   queue: QueueSnapshot;
