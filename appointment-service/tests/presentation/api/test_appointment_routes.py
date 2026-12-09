@@ -113,6 +113,13 @@ def cancel_request_body():
     }
 
 
+def reschedule_request_body():
+    return {
+        "new_start_at": "2027-03-16T14:00:00+01:00",
+        "new_end_at": "2027-03-16T14:30:00+01:00",
+    }
+
+
 def test_create_appointment_returns_reserved_appointment(api_context):
     client, repository, unit_of_work, availability_service = api_context
 
@@ -327,3 +334,119 @@ def test_cancel_appointment_rejects_non_reserved_appointment(
 
     assert response.status_code == 409
     assert unit_of_work.rolled_back is True
+
+
+def test_reschedule_appointment_returns_rescheduled_appointment(
+    api_context,
+):
+    client, repository, unit_of_work, availability_service = api_context
+
+    create_response = client.post(
+        "/api/v1/appointments",
+        json=create_request_body(),
+    )
+
+    assert create_response.status_code == 201
+
+    appointment_id = create_response.json()["id"]
+    original_price = create_response.json()["price"]
+
+    response = client.put(
+        f"/api/v1/appointments/{appointment_id}/reschedule",
+        json=reschedule_request_body(),
+    )
+
+    assert response.status_code == 200
+
+    body = response.json()
+
+    assert body["id"] == appointment_id
+    assert body["status"] == "RESERVED"
+    assert body["start_at"].startswith("2027-03-16T14:00:00")
+    assert body["end_at"].startswith("2027-03-16T14:30:00")
+    assert body["price"] == original_price
+    assert body["version"] == 2
+
+    assert unit_of_work.committed is True
+    assert unit_of_work.rolled_back is False
+
+
+def test_reschedule_appointment_returns_404_when_not_found(api_context):
+    client, repository, unit_of_work, availability_service = api_context
+
+    response = client.put(
+        f"/api/v1/appointments/{uuid4()}/reschedule",
+        json=reschedule_request_body(),
+    )
+
+    assert response.status_code == 404
+    assert response.json()["detail"] == "Appointment not found."
+
+
+def test_reschedule_appointment_returns_409_when_doctor_unavailable(
+    api_context,
+):
+    client, repository, unit_of_work, availability_service = api_context
+
+    create_response = client.post(
+        "/api/v1/appointments",
+        json=create_request_body(),
+    )
+
+    assert create_response.status_code == 201
+
+    appointment_id = create_response.json()["id"]
+    original_start = create_response.json()["start_at"]
+    original_end = create_response.json()["end_at"]
+
+    availability_service.result = AvailabilityResult(
+        is_available=False,
+        consultation_price=None,
+    )
+
+    response = client.put(
+        f"/api/v1/appointments/{appointment_id}/reschedule",
+        json=reschedule_request_body(),
+    )
+
+    assert response.status_code == 409
+    assert response.json()["detail"] == "The doctor is unavailable."
+
+    appointment = repository.saved_appointment
+
+    assert appointment.start_at.isoformat() == original_start.replace(
+        "Z",
+        "+00:00",
+    ).replace("+01:00", "+01:00")
+    assert appointment.end_at.isoformat() == original_end.replace(
+        "Z",
+        "+00:00",
+    ).replace("+01:00", "+01:00")
+    assert unit_of_work.rolled_back is True
+
+
+def test_reschedule_appointment_rejects_timezone_naive_datetimes(
+    api_context,
+):
+    client, repository, unit_of_work, availability_service = api_context
+
+    request_body = reschedule_request_body()
+    request_body["new_start_at"] = "2027-03-16T14:00:00"
+
+    response = client.put(
+        f"/api/v1/appointments/{uuid4()}/reschedule",
+        json=request_body,
+    )
+
+    assert response.status_code == 422
+
+
+def test_reschedule_appointment_rejects_invalid_uuid(api_context):
+    client, repository, unit_of_work, availability_service = api_context
+
+    response = client.put(
+        "/api/v1/appointments/not-a-valid-uuid/reschedule",
+        json=reschedule_request_body(),
+    )
+
+    assert response.status_code == 422

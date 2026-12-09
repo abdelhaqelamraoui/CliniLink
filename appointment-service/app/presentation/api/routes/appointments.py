@@ -15,13 +15,18 @@ from app.application.use_cases.create_appointment import (
 from app.application.use_cases.get_appointment import (
     GetAppointmentUseCase,
 )
+from app.application.use_cases.reschedule_appointment import (
+    RescheduleAppointmentUseCase,
+)
 from app.presentation.api.mappers.appointment_mapper import (
     to_cancel_appointment_request,
     to_create_appointment_request,
+    to_reschedule_appointment_request,
 )
 from app.presentation.api.schemas.appointment_request import (
     CancelAppointmentAPIRequest,
     CreateAppointmentAPIRequest,
+    RescheduleAppointmentAPIRequest,
 )
 from app.presentation.api.schemas.appointment_response import (
     AppointmentResponse,
@@ -30,6 +35,7 @@ from app.presentation.dependencies.use_cases import (
     get_appointment_use_case,
     get_cancel_appointment_use_case,
     get_create_appointment_use_case,
+    get_reschedule_appointment_use_case,
 )
 
 
@@ -94,6 +100,29 @@ def cancel_appointment(
     """Cancel an existing reserved appointment."""
 
     application_request = to_cancel_appointment_request(
+        appointment_id,
+        request,
+    )
+    appointment = use_case.execute(application_request)
+
+    return AppointmentResponse.model_validate(appointment)
+
+
+@router.put(
+    "/{appointment_id}/reschedule",
+    response_model=AppointmentResponse,
+    status_code=status.HTTP_200_OK,
+)
+def reschedule_appointment(
+    appointment_id: UUID,
+    request: RescheduleAppointmentAPIRequest,
+    use_case: RescheduleAppointmentUseCase = Depends(
+        get_reschedule_appointment_use_case
+    ),
+) -> AppointmentResponse:
+    """Reschedule an existing appointment after checking availability."""
+
+    application_request = to_reschedule_appointment_request(
         appointment_id,
         request,
     )
