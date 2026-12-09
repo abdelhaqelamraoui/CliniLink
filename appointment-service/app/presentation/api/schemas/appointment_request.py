@@ -1,4 +1,3 @@
-
 from datetime import datetime
 from uuid import UUID
 
@@ -17,7 +16,9 @@ class AppointmentRequestBase(BaseModel):
         value: datetime,
     ) -> datetime:
         if value.tzinfo is None or value.utcoffset() is None:
-            raise ValueError("Datetime values must include timezone information")
+            raise ValueError(
+                "Datetime values must include timezone information"
+            )
 
         return value
 
@@ -25,7 +26,6 @@ class AppointmentRequestBase(BaseModel):
 class CreateAppointmentAPIRequest(AppointmentRequestBase):
     """HTTP request body for creating an appointment."""
 
-    patient_id: UUID
     doctor_id: UUID
     facility_id: UUID
     start_at: datetime
@@ -38,7 +38,6 @@ class CancelAppointmentAPIRequest(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
     cancellation_reason: str
-    cancelled_by: UUID
 
     @field_validator("cancellation_reason")
     @classmethod
@@ -57,16 +56,15 @@ class RescheduleAppointmentAPIRequest(AppointmentRequestBase):
     new_start_at: datetime
     new_end_at: datetime
 
-    @field_validator(
-        "new_start_at",
-        "new_end_at",
-    )
+    @field_validator("new_start_at", "new_end_at")
     @classmethod
     def validate_timezone_aware(
         cls,
         value: datetime,
     ) -> datetime:
         if value.tzinfo is None or value.utcoffset() is None:
-            raise ValueError("Datetime values must include timezone information")
+            raise ValueError(
+                "Datetime values must include timezone information"
+            )
 
         return value

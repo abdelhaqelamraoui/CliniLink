@@ -1,7 +1,7 @@
 from datetime import datetime, timezone
 from uuid import UUID
 
-from fastapi import APIRouter, Depends, Header, status
+from fastapi import APIRouter, Depends, Header, HTTPException, status
 from fastapi.responses import Response
 
 from app.application.dto.check_in_appointment_request import (
@@ -48,6 +48,7 @@ from app.presentation.api.schemas.appointment_request import (
 from app.presentation.api.schemas.appointment_response import (
     AppointmentResponse,
 )
+from app.presentation.dependencies.authentication import get_current_user
 from app.presentation.dependencies.use_cases import (
     get_appointment_use_case,
     get_cancel_appointment_use_case,
@@ -55,6 +56,14 @@ from app.presentation.dependencies.use_cases import (
     get_complete_appointment_use_case,
     get_create_appointment_use_case,
     get_reschedule_appointment_use_case,
+)
+from app.presentation.security.authenticated_user import AuthenticatedUser
+from app.presentation.security.authorization import (
+    get_authenticated_doctor_id,
+    get_authenticated_patient_id,
+    require_appointment_read_access,
+    require_doctor_ownership,
+    require_patient_ownership,
 )
 
 
@@ -111,6 +120,36 @@ def _execute_idempotent_write(
         raise
 
 
+def _authorize_existing_patient_appointment(
+    use_case,
+    appointment_id: UUID,
+    patient_id: UUID,
+) -> None:
+    """Check patient ownership before executing a patient write."""
+
+    appointment = use_case.unit_of_work.appointment_repository.get_by_id(
+        appointment_id
+    )
+
+    if appointment is not None:
+        require_patient_ownership(appointment, patient_id)
+
+
+def _authorize_existing_doctor_appointment(
+    use_case,
+    appointment_id: UUID,
+    doctor_id: UUID,
+) -> None:
+    """Check doctor ownership before executing a doctor write."""
+
+    appointment = use_case.unit_of_work.appointment_repository.get_by_id(
+        appointment_id
+    )
+
+    if appointment is not None:
+        require_doctor_ownership(appointment, doctor_id)
+
+
 @router.post(
     "",
     response_model=AppointmentResponse,
@@ -118,20 +157,28 @@ def _execute_idempotent_write(
 )
 def create_appointment(
     request: CreateAppointmentAPIRequest,
+    user: AuthenticatedUser = Depends(get_current_user),
     idempotency_key: UUID = Header(alias="Idempotency-Key"),
     use_case: CreateAppointmentUseCase = Depends(
         get_create_appointment_use_case
     ),
 ) -> Response | AppointmentResponse:
-    """Create an appointment after checking doctor availability."""
+    """Create an appointment for the authenticated patient."""
 
-    application_request = to_create_appointment_request(request)
+    patient_id = get_authenticated_patient_id(user)
+    application_request = to_create_appointment_request(
+        request,
+        patient_id,
+    )
 
     return _execute_idempotent_write(
         use_case=use_case,
         operation="appointments.create",
         idempotency_key=idempotency_key,
-        payload=request.model_dump(mode="json"),
+        payload={
+            **request.model_dump(mode="json"),
+            "authenticated_patient_id": str(patient_id),
+        },
         application_request=application_request,
         response_status=status.HTTP_201_CREATED,
     )
@@ -144,16 +191,19 @@ def create_appointment(
 )
 def get_appointment(
     appointment_id: UUID,
+    user: AuthenticatedUser = Depends(get_current_user),
     use_case: GetAppointmentUseCase = Depends(
         get_appointment_use_case
     ),
 ) -> AppointmentResponse:
-    """Retrieve a single appointment by its ID."""
+    """Retrieve an appointment belonging to the authenticated patient or doctor."""
 
     application_request = GetAppointmentRequest(
         appointment_id=appointment_id
     )
     appointment = use_case.execute(application_request)
+
+    require_appointment_read_access(appointment, user)
 
     return AppointmentResponse.model_validate(appointment)
 
@@ -166,16 +216,26 @@ def get_appointment(
 def cancel_appointment(
     appointment_id: UUID,
     request: CancelAppointmentAPIRequest,
+    user: AuthenticatedUser = Depends(get_current_user),
     idempotency_key: UUID = Header(alias="Idempotency-Key"),
     use_case: CancelAppointmentUseCase = Depends(
         get_cancel_appointment_use_case
     ),
 ) -> Response | AppointmentResponse:
-    """Cancel an existing reserved appointment."""
+    """Cancel an appointment belonging to the authenticated patient."""
+
+    patient_id = get_authenticated_patient_id(user)
+
+    _authorize_existing_patient_appointment(
+        use_case,
+        appointment_id,
+        patient_id,
+    )
 
     application_request = to_cancel_appointment_request(
         appointment_id,
         request,
+        cancelled_by=patient_id,
     )
 
     return _execute_idempotent_write(
@@ -185,6 +245,7 @@ def cancel_appointment(
         payload={
             "appointment_id": str(appointment_id),
             **request.model_dump(mode="json"),
+            "authenticated_patient_id": str(patient_id),
         },
         application_request=application_request,
         response_status=status.HTTP_200_OK,
@@ -199,12 +260,21 @@ def cancel_appointment(
 def reschedule_appointment(
     appointment_id: UUID,
     request: RescheduleAppointmentAPIRequest,
+    user: AuthenticatedUser = Depends(get_current_user),
     idempotency_key: UUID = Header(alias="Idempotency-Key"),
     use_case: RescheduleAppointmentUseCase = Depends(
         get_reschedule_appointment_use_case
     ),
 ) -> Response | AppointmentResponse:
-    """Reschedule an existing appointment after checking availability."""
+    """Reschedule an appointment belonging to the authenticated patient."""
+
+    patient_id = get_authenticated_patient_id(user)
+
+    _authorize_existing_patient_appointment(
+        use_case,
+        appointment_id,
+        patient_id,
+    )
 
     application_request = to_reschedule_appointment_request(
         appointment_id,
@@ -218,6 +288,7 @@ def reschedule_appointment(
         payload={
             "appointment_id": str(appointment_id),
             **request.model_dump(mode="json"),
+            "authenticated_patient_id": str(patient_id),
         },
         application_request=application_request,
         response_status=status.HTTP_200_OK,
@@ -231,12 +302,21 @@ def reschedule_appointment(
 )
 def complete_appointment(
     appointment_id: UUID,
+    user: AuthenticatedUser = Depends(get_current_user),
     idempotency_key: UUID = Header(alias="Idempotency-Key"),
     use_case: CompleteAppointmentUseCase = Depends(
         get_complete_appointment_use_case
     ),
 ) -> Response | AppointmentResponse:
-    """Mark an existing appointment as completed."""
+    """Complete an appointment assigned to the authenticated doctor."""
+
+    doctor_id = get_authenticated_doctor_id(user)
+
+    _authorize_existing_doctor_appointment(
+        use_case,
+        appointment_id,
+        doctor_id,
+    )
 
     application_request = CompleteAppointmentRequest(
         appointment_id=appointment_id
@@ -246,7 +326,10 @@ def complete_appointment(
         use_case=use_case,
         operation="appointments.complete",
         idempotency_key=idempotency_key,
-        payload={"appointment_id": str(appointment_id)},
+        payload={
+            "appointment_id": str(appointment_id),
+            "authenticated_doctor_id": str(doctor_id),
+        },
         application_request=application_request,
         response_status=status.HTTP_200_OK,
     )
@@ -259,12 +342,21 @@ def complete_appointment(
 )
 def check_in_appointment(
     appointment_id: UUID,
+    user: AuthenticatedUser = Depends(get_current_user),
     idempotency_key: UUID = Header(alias="Idempotency-Key"),
     use_case: CheckInAppointmentUseCase = Depends(
         get_check_in_appointment_use_case
     ),
 ) -> Response | AppointmentResponse:
-    """Record the check-in time for an existing appointment."""
+    """Record check-in for an appointment assigned to the authenticated doctor."""
+
+    doctor_id = get_authenticated_doctor_id(user)
+
+    _authorize_existing_doctor_appointment(
+        use_case,
+        appointment_id,
+        doctor_id,
+    )
 
     application_request = CheckInAppointmentRequest(
         appointment_id=appointment_id,
@@ -275,7 +367,10 @@ def check_in_appointment(
         use_case=use_case,
         operation="appointments.check_in",
         idempotency_key=idempotency_key,
-        payload={"appointment_id": str(appointment_id)},
+        payload={
+            "appointment_id": str(appointment_id),
+            "authenticated_doctor_id": str(doctor_id),
+        },
         application_request=application_request,
         response_status=status.HTTP_200_OK,
     )

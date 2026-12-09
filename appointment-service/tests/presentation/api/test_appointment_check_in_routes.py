@@ -1,4 +1,3 @@
-
 from decimal import Decimal
 from uuid import uuid4
 
@@ -11,10 +10,16 @@ from app.application.interfaces.availability_service import (
 )
 from app.domain.value_objects.money import Money
 from app.main import app
+from app.presentation.dependencies.authentication import get_current_user
 from app.presentation.dependencies.availability_service import (
     get_availability_service,
 )
 from app.presentation.dependencies.unit_of_work import get_unit_of_work
+from tests.presentation.api.auth_test_helpers import (
+    TEST_DOCTOR_ID,
+    TEST_PATIENT_ID,
+    get_test_authenticated_user,
+)
 
 
 class FakeAppointmentRepository:
@@ -69,7 +74,6 @@ class IdempotentTestClient(TestClient):
         headers = dict(kwargs.pop("headers", {}) or {})
         headers.setdefault("Idempotency-Key", str(uuid4()))
         kwargs["headers"] = headers
-
         return super().post(url, *args, **kwargs)
 
 
@@ -110,11 +114,12 @@ def check_in_api_context():
 
     original_overrides = app.dependency_overrides.copy()
 
-    app.dependency_overrides[get_unit_of_work] = (
-        lambda: unit_of_work
-    )
+    app.dependency_overrides[get_unit_of_work] = lambda: unit_of_work
     app.dependency_overrides[get_availability_service] = (
         lambda: availability_service
+    )
+    app.dependency_overrides[get_current_user] = (
+        get_test_authenticated_user
     )
 
     try:
@@ -129,8 +134,7 @@ def create_appointment(client):
     response = client.post(
         "/api/v1/appointments",
         json={
-            "patient_id": str(uuid4()),
-            "doctor_id": str(uuid4()),
+            "doctor_id": str(TEST_DOCTOR_ID),
             "facility_id": str(uuid4()),
             "start_at": "2027-03-15T10:00:00+01:00",
             "end_at": "2027-03-15T10:30:00+01:00",
@@ -138,6 +142,7 @@ def create_appointment(client):
     )
 
     assert response.status_code == 201
+    assert response.json()["patient_id"] == str(TEST_PATIENT_ID)
     return response.json()
 
 
@@ -154,14 +159,12 @@ def test_check_in_appointment_successfully(check_in_api_context):
     )
 
     assert response.status_code == 200
-
     body = response.json()
 
     assert body["id"] == appointment_id
     assert body["status"] == "RESERVED"
     assert body["checked_in_at"] is not None
     assert body["version"] == 2
-
     assert repository.saved_appointment.checked_in_at is not None
     assert unit_of_work.committed is True
     assert unit_of_work.rolled_back is False
@@ -225,7 +228,6 @@ def test_duplicate_check_in_returns_409(check_in_api_context):
     )
 
     assert first_response.status_code == 200
-
     original_checked_in_at = first_response.json()["checked_in_at"]
 
     second_response = client.post(
@@ -236,11 +238,9 @@ def test_duplicate_check_in_returns_409(check_in_api_context):
     assert second_response.json()["detail"] == (
         "The requested appointment operation cannot be completed."
     )
-
     assert repository.saved_appointment.checked_in_at.isoformat().replace(
         "+00:00", "Z"
     ) == original_checked_in_at
-
     assert repository.saved_appointment.version == 2
 
 

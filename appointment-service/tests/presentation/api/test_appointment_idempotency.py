@@ -1,6 +1,5 @@
-
 from decimal import Decimal
-from uuid import uuid4
+from uuid import UUID, uuid4
 
 import pytest
 from fastapi.testclient import TestClient
@@ -14,12 +13,17 @@ from app.application.use_cases.get_appointment import (
 )
 from app.domain.value_objects.money import Money
 from app.main import app
+from app.presentation.dependencies.authentication import get_current_user
 from app.presentation.dependencies.availability_service import (
     get_availability_service,
 )
 from app.presentation.dependencies.unit_of_work import get_unit_of_work
 from app.presentation.dependencies.use_cases import (
     get_appointment_use_case,
+)
+from tests.presentation.api.auth_test_helpers import (
+    TEST_DOCTOR_ID,
+    get_test_authenticated_user,
 )
 
 
@@ -99,14 +103,15 @@ def api_context():
 
     original_overrides = app.dependency_overrides.copy()
 
-    app.dependency_overrides[get_unit_of_work] = (
-        lambda: unit_of_work
-    )
+    app.dependency_overrides[get_unit_of_work] = lambda: unit_of_work
     app.dependency_overrides[get_availability_service] = (
         lambda: availability_service
     )
     app.dependency_overrides[get_appointment_use_case] = (
         lambda: GetAppointmentUseCase(appointment_repository)
+    )
+    app.dependency_overrides[get_current_user] = (
+        get_test_authenticated_user
     )
 
     try:
@@ -119,8 +124,7 @@ def api_context():
 
 def create_request_body():
     return {
-        "patient_id": str(uuid4()),
-        "doctor_id": str(uuid4()),
+        "doctor_id": str(TEST_DOCTOR_ID),
         "facility_id": str(uuid4()),
         "start_at": "2027-03-15T10:00:00+01:00",
         "end_at": "2027-03-15T10:30:00+01:00",
@@ -144,7 +148,6 @@ def test_same_create_request_and_key_replays_original_response(
 
     assert first_response.status_code == 201
     original_response_body = first_response.json()
-
     assert len(repository.appointments) == 1
 
     second_response = client.post(
@@ -155,12 +158,13 @@ def test_same_create_request_and_key_replays_original_response(
 
     assert second_response.status_code == 201
     assert second_response.json() == original_response_body
-
     assert len(repository.appointments) == 1
-    assert unit_of_work.idempotency_repository.get(
+
+    record = unit_of_work.idempotency_repository.get(
         "appointments.create",
-        __import__("uuid").UUID(idempotency_key),
-    )["response_status"] == 201
+        UUID(idempotency_key),
+    )
+    assert record["response_status"] == 201
 
 
 def test_reusing_create_key_with_different_payload_returns_422(
@@ -171,11 +175,9 @@ def test_reusing_create_key_with_different_payload_returns_422(
     idempotency_key = str(uuid4())
     headers = {"Idempotency-Key": idempotency_key}
 
-    first_request = create_request_body()
-
     first_response = client.post(
         "/api/v1/appointments",
-        json=first_request,
+        json=create_request_body(),
         headers=headers,
     )
 
@@ -212,26 +214,17 @@ def test_check_in_retry_with_same_key_replays_original_response(
     headers = {"Idempotency-Key": str(uuid4())}
     endpoint = f"/api/v1/appointments/{appointment_id}/check-in"
 
-    first_response = client.post(
-        endpoint,
-        headers=headers,
-    )
+    first_response = client.post(endpoint, headers=headers)
 
     assert first_response.status_code == 200
     original_response_body = first_response.json()
 
-    second_response = client.post(
-        endpoint,
-        headers=headers,
-    )
+    second_response = client.post(endpoint, headers=headers)
 
     assert second_response.status_code == 200
     assert second_response.json() == original_response_body
 
-    appointment = repository.get_by_id(
-        __import__("uuid").UUID(appointment_id)
-    )
-
+    appointment = repository.get_by_id(UUID(appointment_id))
     assert appointment.version == 2
     assert appointment.checked_in_at is not None
 

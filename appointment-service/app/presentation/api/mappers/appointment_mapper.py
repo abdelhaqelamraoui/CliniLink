@@ -1,4 +1,3 @@
-
 from uuid import UUID
 
 from app.application.dto.cancel_appointment_request import (
@@ -19,11 +18,12 @@ from app.presentation.api.schemas.appointment_request import (
 
 def to_create_appointment_request(
     request: CreateAppointmentAPIRequest,
+    patient_id: UUID,
 ) -> CreateAppointmentRequest:
-    """Convert an HTTP creation request into an application DTO."""
+    """Map the HTTP request and authenticated patient to an application DTO."""
 
     return CreateAppointmentRequest(
-        patient_id=request.patient_id,
+        patient_id=patient_id,
         doctor_id=request.doctor_id,
         facility_id=request.facility_id,
         start_at=request.start_at,
@@ -34,13 +34,14 @@ def to_create_appointment_request(
 def to_cancel_appointment_request(
     appointment_id: UUID,
     request: CancelAppointmentAPIRequest,
+    cancelled_by: UUID,
 ) -> CancelAppointmentRequest:
-    """Convert an HTTP cancellation request into an application DTO."""
+    """Map the HTTP request and authenticated actor to an application DTO."""
 
     return CancelAppointmentRequest(
         appointment_id=appointment_id,
         cancellation_reason=request.cancellation_reason,
-        cancelled_by=request.cancelled_by,
+        cancelled_by=cancelled_by,
     )
 
 

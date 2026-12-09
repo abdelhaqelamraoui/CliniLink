@@ -1,5 +1,3 @@
-from uuid import UUID
-
 from fastapi import APIRouter, Depends, status
 
 from app.application.dto.get_patient_appointments_request import (
@@ -11,8 +9,13 @@ from app.application.use_cases.get_patient_appointments import (
 from app.presentation.api.schemas.appointment_response import (
     AppointmentResponse,
 )
+from app.presentation.dependencies.authentication import get_current_user
 from app.presentation.dependencies.use_cases import (
     get_patient_appointments_use_case,
+)
+from app.presentation.security.authenticated_user import AuthenticatedUser
+from app.presentation.security.authorization import (
+    get_authenticated_patient_id,
 )
 
 
@@ -23,17 +26,19 @@ router = APIRouter(
 
 
 @router.get(
-    "/{patient_id}/appointments",
+    "/me/appointments",
     response_model=list[AppointmentResponse],
     status_code=status.HTTP_200_OK,
 )
 def get_patient_appointments(
-    patient_id: UUID,
+    user: AuthenticatedUser = Depends(get_current_user),
     use_case: GetPatientAppointmentsUseCase = Depends(
         get_patient_appointments_use_case
     ),
 ) -> list[AppointmentResponse]:
-    """Retrieve all appointments belonging to a patient."""
+    """Retrieve appointments belonging to the authenticated patient."""
+
+    patient_id = get_authenticated_patient_id(user)
 
     application_request = GetPatientAppointmentsRequest(
         patient_id=patient_id

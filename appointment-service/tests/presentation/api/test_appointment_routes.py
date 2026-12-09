@@ -1,4 +1,3 @@
-
 from decimal import Decimal
 from uuid import uuid4
 
@@ -14,12 +13,18 @@ from app.application.use_cases.get_appointment import (
 )
 from app.domain.value_objects.money import Money
 from app.main import app
+from app.presentation.dependencies.authentication import get_current_user
 from app.presentation.dependencies.availability_service import (
     get_availability_service,
 )
 from app.presentation.dependencies.unit_of_work import get_unit_of_work
 from app.presentation.dependencies.use_cases import (
     get_appointment_use_case,
+)
+from tests.presentation.api.auth_test_helpers import (
+    TEST_DOCTOR_ID,
+    TEST_PATIENT_ID,
+    get_test_authenticated_user,
 )
 
 
@@ -71,7 +76,6 @@ class IdempotentTestClient(TestClient):
         headers = dict(kwargs.pop("headers", {}) or {})
         headers.setdefault("Idempotency-Key", str(uuid4()))
         kwargs["headers"] = headers
-
         return super().post(url, *args, **kwargs)
 
 
@@ -114,23 +118,21 @@ def api_context():
     availability_service = FakeAvailabilityService(
         AvailabilityResult(
             is_available=True,
-            consultation_price=Money(
-                Decimal("50.00"),
-                "EUR",
-            ),
+            consultation_price=Money(Decimal("50.00"), "EUR"),
         )
     )
 
     original_overrides = app.dependency_overrides.copy()
 
-    app.dependency_overrides[get_unit_of_work] = (
-        lambda: unit_of_work
-    )
+    app.dependency_overrides[get_unit_of_work] = lambda: unit_of_work
     app.dependency_overrides[get_availability_service] = (
         lambda: availability_service
     )
     app.dependency_overrides[get_appointment_use_case] = (
         lambda: GetAppointmentUseCase(repository)
+    )
+    app.dependency_overrides[get_current_user] = (
+        get_test_authenticated_user
     )
 
     try:
@@ -143,8 +145,7 @@ def api_context():
 
 def create_request_body():
     return {
-        "patient_id": str(uuid4()),
-        "doctor_id": str(uuid4()),
+        "doctor_id": str(TEST_DOCTOR_ID),
         "facility_id": str(uuid4()),
         "start_at": "2027-03-15T10:00:00+01:00",
         "end_at": "2027-03-15T10:30:00+01:00",
@@ -154,7 +155,6 @@ def create_request_body():
 def cancel_request_body():
     return {
         "cancellation_reason": "Patient requested cancellation",
-        "cancelled_by": str(uuid4()),
     }
 
 
@@ -174,15 +174,12 @@ def test_create_appointment_returns_reserved_appointment(api_context):
     )
 
     assert response.status_code == 201
-
     body = response.json()
 
+    assert body["patient_id"] == str(TEST_PATIENT_ID)
+    assert body["doctor_id"] == str(TEST_DOCTOR_ID)
     assert body["status"] == "RESERVED"
-    assert body["price"] == {
-        "amount": "50.00",
-        "currency": "EUR",
-    }
-
+    assert body["price"] == {"amount": "50.00", "currency": "EUR"}
     assert repository.saved_appointment is not None
     assert unit_of_work.committed is True
     assert unit_of_work.rolled_back is False
@@ -192,7 +189,6 @@ def test_create_appointment_returns_rejected_when_doctor_unavailable(
     api_context,
 ):
     client, repository, unit_of_work, availability_service = api_context
-
     availability_service.result = AvailabilityResult(
         is_available=False,
         consultation_price=None,
@@ -204,29 +200,21 @@ def test_create_appointment_returns_rejected_when_doctor_unavailable(
     )
 
     assert response.status_code == 201
-
     body = response.json()
 
     assert body["status"] == "REJECTED"
     assert body["price"] is None
-
     assert repository.saved_appointment is not None
     assert unit_of_work.committed is True
     assert unit_of_work.rolled_back is False
 
 
-def test_create_appointment_rejects_timezone_naive_datetimes(
-    api_context,
-):
+def test_create_appointment_rejects_timezone_naive_datetimes(api_context):
     client, repository, unit_of_work, availability_service = api_context
-
     request_body = create_request_body()
     request_body["start_at"] = "2027-03-15T10:00:00"
 
-    response = client.post(
-        "/api/v1/appointments",
-        json=request_body,
-    )
+    response = client.post("/api/v1/appointments", json=request_body)
 
     assert response.status_code == 422
     assert repository.saved_appointment is None
@@ -234,21 +222,28 @@ def test_create_appointment_rejects_timezone_naive_datetimes(
     assert unit_of_work.rolled_back is False
 
 
+def test_create_appointment_rejects_client_supplied_patient_id(api_context):
+    client, repository, unit_of_work, availability_service = api_context
+    request_body = create_request_body()
+    request_body["patient_id"] = str(uuid4())
+
+    response = client.post("/api/v1/appointments", json=request_body)
+
+    assert response.status_code == 422
+    assert repository.saved_appointment is None
+
+
 def test_get_appointment_returns_existing_appointment(api_context):
     client, repository, unit_of_work, availability_service = api_context
-
     create_response = client.post(
         "/api/v1/appointments",
         json=create_request_body(),
     )
 
     assert create_response.status_code == 201
-
     appointment_id = create_response.json()["id"]
 
-    response = client.get(
-        f"/api/v1/appointments/{appointment_id}"
-    )
+    response = client.get(f"/api/v1/appointments/{appointment_id}")
 
     assert response.status_code == 200
     assert response.json() == create_response.json()
@@ -257,11 +252,7 @@ def test_get_appointment_returns_existing_appointment(api_context):
 def test_get_appointment_returns_404_when_not_found(api_context):
     client, repository, unit_of_work, availability_service = api_context
 
-    unknown_appointment_id = uuid4()
-
-    response = client.get(
-        f"/api/v1/appointments/{unknown_appointment_id}"
-    )
+    response = client.get(f"/api/v1/appointments/{uuid4()}")
 
     assert response.status_code == 404
     assert response.json()["detail"] == "Appointment not found."
@@ -270,23 +261,19 @@ def test_get_appointment_returns_404_when_not_found(api_context):
 def test_get_appointment_rejects_invalid_uuid(api_context):
     client, repository, unit_of_work, availability_service = api_context
 
-    response = client.get(
-        "/api/v1/appointments/not-a-valid-uuid"
-    )
+    response = client.get("/api/v1/appointments/not-a-valid-uuid")
 
     assert response.status_code == 422
 
 
 def test_cancel_appointment_returns_cancelled_appointment(api_context):
     client, repository, unit_of_work, availability_service = api_context
-
     create_response = client.post(
         "/api/v1/appointments",
         json=create_request_body(),
     )
 
     assert create_response.status_code == 201
-
     appointment_id = create_response.json()["id"]
 
     response = client.post(
@@ -295,17 +282,13 @@ def test_cancel_appointment_returns_cancelled_appointment(api_context):
     )
 
     assert response.status_code == 200
-
     body = response.json()
 
     assert body["id"] == appointment_id
     assert body["status"] == "CANCELLED"
-    assert body["cancellation_reason"] == (
-        "Patient requested cancellation"
-    )
-    assert body["cancelled_by"] is not None
+    assert body["cancellation_reason"] == "Patient requested cancellation"
+    assert body["cancelled_by"] == str(TEST_PATIENT_ID)
     assert body["version"] == 2
-
     assert unit_of_work.committed is True
     assert unit_of_work.rolled_back is False
 
@@ -324,7 +307,6 @@ def test_cancel_appointment_returns_404_when_not_found(api_context):
 
 def test_cancel_appointment_rejects_empty_reason(api_context):
     client, repository, unit_of_work, availability_service = api_context
-
     request_body = cancel_request_body()
     request_body["cancellation_reason"] = "   "
 
@@ -336,13 +318,10 @@ def test_cancel_appointment_rejects_empty_reason(api_context):
     assert response.status_code == 422
 
 
-def test_cancel_appointment_rejects_invalid_cancelled_by_uuid(
-    api_context,
-):
+def test_cancel_appointment_rejects_client_supplied_cancelled_by(api_context):
     client, repository, unit_of_work, availability_service = api_context
-
     request_body = cancel_request_body()
-    request_body["cancelled_by"] = "not-a-valid-uuid"
+    request_body["cancelled_by"] = str(uuid4())
 
     response = client.post(
         f"/api/v1/appointments/{uuid4()}/cancel",
@@ -352,11 +331,8 @@ def test_cancel_appointment_rejects_invalid_cancelled_by_uuid(
     assert response.status_code == 422
 
 
-def test_cancel_appointment_rejects_non_reserved_appointment(
-    api_context,
-):
+def test_cancel_appointment_rejects_non_reserved_appointment(api_context):
     client, repository, unit_of_work, availability_service = api_context
-
     availability_service.result = AvailabilityResult(
         is_available=False,
         consultation_price=None,
@@ -369,7 +345,6 @@ def test_cancel_appointment_rejects_non_reserved_appointment(
 
     assert create_response.status_code == 201
     assert create_response.json()["status"] == "REJECTED"
-
     appointment_id = create_response.json()["id"]
 
     response = client.post(
@@ -381,18 +356,14 @@ def test_cancel_appointment_rejects_non_reserved_appointment(
     assert unit_of_work.rolled_back is True
 
 
-def test_reschedule_appointment_returns_rescheduled_appointment(
-    api_context,
-):
+def test_reschedule_appointment_returns_rescheduled_appointment(api_context):
     client, repository, unit_of_work, availability_service = api_context
-
     create_response = client.post(
         "/api/v1/appointments",
         json=create_request_body(),
     )
 
     assert create_response.status_code == 201
-
     appointment_id = create_response.json()["id"]
     original_price = create_response.json()["price"]
 
@@ -402,7 +373,6 @@ def test_reschedule_appointment_returns_rescheduled_appointment(
     )
 
     assert response.status_code == 200
-
     body = response.json()
 
     assert body["id"] == appointment_id
@@ -411,7 +381,6 @@ def test_reschedule_appointment_returns_rescheduled_appointment(
     assert body["end_at"].startswith("2027-03-16T14:30:00")
     assert body["price"] == original_price
     assert body["version"] == 2
-
     assert unit_of_work.committed is True
     assert unit_of_work.rolled_back is False
 
@@ -432,14 +401,12 @@ def test_reschedule_appointment_returns_409_when_doctor_unavailable(
     api_context,
 ):
     client, repository, unit_of_work, availability_service = api_context
-
     create_response = client.post(
         "/api/v1/appointments",
         json=create_request_body(),
     )
 
     assert create_response.status_code == 201
-
     appointment_id = create_response.json()["id"]
     original_start = create_response.json()["start_at"]
     original_end = create_response.json()["end_at"]
@@ -458,23 +425,17 @@ def test_reschedule_appointment_returns_409_when_doctor_unavailable(
     assert response.json()["detail"] == "The doctor is unavailable."
 
     appointment = repository.saved_appointment
-
     assert appointment.start_at.isoformat() == original_start.replace(
-        "Z",
-        "+00:00",
-    ).replace("+01:00", "+01:00")
+        "Z", "+00:00"
+    )
     assert appointment.end_at.isoformat() == original_end.replace(
-        "Z",
-        "+00:00",
-    ).replace("+01:00", "+01:00")
+        "Z", "+00:00"
+    )
     assert unit_of_work.rolled_back is True
 
 
-def test_reschedule_appointment_rejects_timezone_naive_datetimes(
-    api_context,
-):
+def test_reschedule_appointment_rejects_timezone_naive_datetimes(api_context):
     client, repository, unit_of_work, availability_service = api_context
-
     request_body = reschedule_request_body()
     request_body["new_start_at"] = "2027-03-16T14:00:00"
 
@@ -499,14 +460,12 @@ def test_reschedule_appointment_rejects_invalid_uuid(api_context):
 
 def test_complete_appointment_returns_completed_appointment(api_context):
     client, repository, unit_of_work, availability_service = api_context
-
     create_response = client.post(
         "/api/v1/appointments",
         json=create_request_body(),
     )
 
     assert create_response.status_code == 201
-
     appointment_id = create_response.json()["id"]
 
     response = client.post(
@@ -514,13 +473,11 @@ def test_complete_appointment_returns_completed_appointment(api_context):
     )
 
     assert response.status_code == 200
-
     body = response.json()
 
     assert body["id"] == appointment_id
     assert body["status"] == "COMPLETED"
     assert body["version"] == 2
-
     assert unit_of_work.committed is True
     assert unit_of_work.rolled_back is False
 
@@ -539,14 +496,12 @@ def test_complete_appointment_returns_404_when_not_found(api_context):
 
 def test_complete_appointment_rejects_cancelled_appointment(api_context):
     client, repository, unit_of_work, availability_service = api_context
-
     create_response = client.post(
         "/api/v1/appointments",
         json=create_request_body(),
     )
 
     assert create_response.status_code == 201
-
     appointment_id = create_response.json()["id"]
 
     cancel_response = client.post(

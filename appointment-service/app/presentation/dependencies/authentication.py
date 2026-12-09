@@ -1,23 +1,17 @@
-
 import os
 from functools import lru_cache
 from pathlib import Path
 
 from dotenv import load_dotenv
 from fastapi import Depends, HTTPException, status
-from fastapi.security import (
-    HTTPAuthorizationCredentials,
-    HTTPBearer,
-)
+from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
 
 from app.infrastructure.security.jwt_verifier import (
     AuthenticationServiceUnavailableError,
     InvalidAccessTokenError,
     JWTVerifier,
 )
-from app.presentation.security.authenticated_user import (
-    AuthenticatedUser,
-)
+from app.presentation.security.authenticated_user import AuthenticatedUser
 
 
 ENV_FILE = Path(__file__).resolve().parents[3] / ".env"
@@ -41,9 +35,7 @@ def get_jwt_verifier() -> JWTVerifier:
         )
 
     try:
-        leeway_seconds = int(
-            os.getenv("JWT_LEEWAY_SECONDS", "30")
-        )
+        leeway_seconds = int(os.getenv("JWT_LEEWAY_SECONDS", "30"))
     except ValueError as exc:
         raise HTTPException(
             status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
