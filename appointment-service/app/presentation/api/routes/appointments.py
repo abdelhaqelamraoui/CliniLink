@@ -1,9 +1,13 @@
+
 from uuid import UUID
 
 from fastapi import APIRouter, Depends, status
 
 from app.application.dto.get_appointment_request import (
     GetAppointmentRequest,
+)
+from app.application.use_cases.cancel_appointment import (
+    CancelAppointmentUseCase,
 )
 from app.application.use_cases.create_appointment import (
     CreateAppointmentUseCase,
@@ -12,9 +16,11 @@ from app.application.use_cases.get_appointment import (
     GetAppointmentUseCase,
 )
 from app.presentation.api.mappers.appointment_mapper import (
+    to_cancel_appointment_request,
     to_create_appointment_request,
 )
 from app.presentation.api.schemas.appointment_request import (
+    CancelAppointmentAPIRequest,
     CreateAppointmentAPIRequest,
 )
 from app.presentation.api.schemas.appointment_response import (
@@ -22,6 +28,7 @@ from app.presentation.api.schemas.appointment_response import (
 )
 from app.presentation.dependencies.use_cases import (
     get_appointment_use_case,
+    get_cancel_appointment_use_case,
     get_create_appointment_use_case,
 )
 
@@ -66,6 +73,29 @@ def get_appointment(
 
     application_request = GetAppointmentRequest(
         appointment_id=appointment_id
+    )
+    appointment = use_case.execute(application_request)
+
+    return AppointmentResponse.model_validate(appointment)
+
+
+@router.post(
+    "/{appointment_id}/cancel",
+    response_model=AppointmentResponse,
+    status_code=status.HTTP_200_OK,
+)
+def cancel_appointment(
+    appointment_id: UUID,
+    request: CancelAppointmentAPIRequest,
+    use_case: CancelAppointmentUseCase = Depends(
+        get_cancel_appointment_use_case
+    ),
+) -> AppointmentResponse:
+    """Cancel an existing reserved appointment."""
+
+    application_request = to_cancel_appointment_request(
+        appointment_id,
+        request,
     )
     appointment = use_case.execute(application_request)
 

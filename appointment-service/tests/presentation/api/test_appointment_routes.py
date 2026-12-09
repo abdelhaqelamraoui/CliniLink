@@ -1,4 +1,4 @@
-from datetime import datetime
+
 from decimal import Decimal
 from uuid import uuid4
 
@@ -103,6 +103,13 @@ def create_request_body():
         "facility_id": str(uuid4()),
         "start_at": "2027-03-15T10:00:00+01:00",
         "end_at": "2027-03-15T10:30:00+01:00",
+    }
+
+
+def cancel_request_body():
+    return {
+        "cancellation_reason": "Patient requested cancellation",
+        "cancelled_by": str(uuid4()),
     }
 
 
@@ -216,3 +223,107 @@ def test_get_appointment_rejects_invalid_uuid(api_context):
     )
 
     assert response.status_code == 422
+
+
+def test_cancel_appointment_returns_cancelled_appointment(api_context):
+    client, repository, unit_of_work, availability_service = api_context
+
+    create_response = client.post(
+        "/api/v1/appointments",
+        json=create_request_body(),
+    )
+
+    assert create_response.status_code == 201
+
+    appointment_id = create_response.json()["id"]
+
+    response = client.post(
+        f"/api/v1/appointments/{appointment_id}/cancel",
+        json=cancel_request_body(),
+    )
+
+    assert response.status_code == 200
+
+    body = response.json()
+
+    assert body["id"] == appointment_id
+    assert body["status"] == "CANCELLED"
+    assert body["cancellation_reason"] == (
+        "Patient requested cancellation"
+    )
+    assert body["cancelled_by"] is not None
+    assert body["version"] == 2
+
+    assert unit_of_work.committed is True
+    assert unit_of_work.rolled_back is False
+
+
+def test_cancel_appointment_returns_404_when_not_found(api_context):
+    client, repository, unit_of_work, availability_service = api_context
+
+    response = client.post(
+        f"/api/v1/appointments/{uuid4()}/cancel",
+        json=cancel_request_body(),
+    )
+
+    assert response.status_code == 404
+    assert response.json()["detail"] == "Appointment not found."
+
+
+def test_cancel_appointment_rejects_empty_reason(api_context):
+    client, repository, unit_of_work, availability_service = api_context
+
+    request_body = cancel_request_body()
+    request_body["cancellation_reason"] = "   "
+
+    response = client.post(
+        f"/api/v1/appointments/{uuid4()}/cancel",
+        json=request_body,
+    )
+
+    assert response.status_code == 422
+
+
+def test_cancel_appointment_rejects_invalid_cancelled_by_uuid(
+    api_context,
+):
+    client, repository, unit_of_work, availability_service = api_context
+
+    request_body = cancel_request_body()
+    request_body["cancelled_by"] = "not-a-valid-uuid"
+
+    response = client.post(
+        f"/api/v1/appointments/{uuid4()}/cancel",
+        json=request_body,
+    )
+
+    assert response.status_code == 422
+
+
+def test_cancel_appointment_rejects_non_reserved_appointment(
+    api_context,
+):
+    client, repository, unit_of_work, availability_service = api_context
+
+    availability_service.result = AvailabilityResult(
+        is_available=False,
+        consultation_price=None,
+    )
+
+    create_response = client.post(
+        "/api/v1/appointments",
+        json=create_request_body(),
+    )
+
+    assert create_response.status_code == 201
+    assert create_response.json()["status"] == "REJECTED"
+
+    appointment_id = create_response.json()["id"]
+
+    response = client.post(
+        f"/api/v1/appointments/{appointment_id}/cancel",
+        json=cancel_request_body(),
+    )
+
+    assert response.status_code == 409
+    assert unit_of_work.rolled_back is True
