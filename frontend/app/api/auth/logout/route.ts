@@ -1,7 +1,8 @@
 /**
- * POST /api/auth/logout  (form in the app shell)
+ * POST /api/auth/logout  (forms in the app shell and the profile window)
  * Ends the Keycloak session through the gateway (user-auth-service), clears the token cookies
- * and goes back to the sign-in page.
+ * and goes back to the sign-in page. With the form field all_sessions=true it ends every session
+ * of the user (all their browsers and devices), not just this one.
  */
 import { NextResponse, type NextRequest } from "next/server";
 import { apiFetch } from "@/lib/api/client";
@@ -15,9 +16,12 @@ export async function POST(request: NextRequest) {
 
   const access = request.cookies.get(ACCESS_COOKIE)?.value;
   const refresh = request.cookies.get(REFRESH_COOKIE)?.value;
-  if (access && refresh) {
+  const form = await request.formData().catch(() => null);
+  const everywhere = form?.get("all_sessions") === "true";
+  if (access && (refresh || everywhere)) {
     // Best effort: the cookies are cleared even if the gateway cannot be reached.
-    await apiFetch("/auth/logout", { method: "POST", token: access, body: { refresh_token: refresh } }).catch(() => undefined);
+    const body = everywhere ? { all_sessions: true } : { refresh_token: refresh };
+    await apiFetch("/auth/logout", { method: "POST", token: access, body }).catch(() => undefined);
   }
 
   const saved = request.cookies.get(LOCALE_COOKIE)?.value ?? "";

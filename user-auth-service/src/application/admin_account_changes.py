@@ -1,4 +1,5 @@
 """Administrative changes that must stay in sync with Keycloak: role, deactivate, reactivate.
+(The own-profile name change in profile.py follows the same pattern.)
 
 Pattern: stage the MS1 change in the unit of work (flushed, NOT committed) -> call Keycloak ->
 commit. If Keycloak fails nothing is committed; if Keycloak had already changed, it is restored
@@ -71,7 +72,7 @@ async def _best_effort(action: Action, what: str) -> None:
         logger.error("compensation failed (%s): the identity provider needs reconciliation", what)
 
 
-async def _sync_and_commit(
+async def sync_and_commit(
     uow: UnitOfWork, *, sync: Action, restore: Action | None, restore_label: str
 ) -> None:
     """Apply the Keycloak change, then commit. ``restore`` runs if either of them fails."""
@@ -155,7 +156,7 @@ async def change_account_role(
                 )
             )
 
-        await _sync_and_commit(
+        await sync_and_commit(
             uow,
             sync=lambda: identity.set_single_role(account.id, new_role),
             restore=(lambda: identity.set_single_role(account.id, previous_role))
@@ -206,7 +207,7 @@ async def apply_deactivation(
             await identity.set_enabled(account.id, False)
             await identity.logout_all_sessions(account.id)
 
-        await _sync_and_commit(
+        await sync_and_commit(
             uow,
             sync=sync,
             restore=(lambda: identity.set_enabled(account.id, True)) if changed else None,
@@ -243,7 +244,7 @@ async def apply_reactivation(
                 )
             )
 
-        await _sync_and_commit(
+        await sync_and_commit(
             uow,
             sync=lambda: identity.set_enabled(account.id, True),
             restore=(lambda: identity.set_enabled(account.id, False)) if changed else None,

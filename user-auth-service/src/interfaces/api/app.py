@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+import asyncio
+import contextlib
 import os
 from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager
@@ -23,6 +25,7 @@ from src.interfaces.api.routers import (
     users,
 )
 from src.interfaces.api.routers.metrics import HttpMetricsMiddleware
+from src.interfaces.api.startup import reconcile_on_startup
 
 _DESCRIPTION = (
     "MS1 of CliniLink: user profiles, roles and staff assignments. "
@@ -44,9 +47,14 @@ def create_app(container: Container | None = None) -> FastAPI:
             return
         built = build_container(load_settings())
         app.state.container = built
+        # In the background: the API answers at once, even while Keycloak is still starting.
+        reconciliation = asyncio.create_task(reconcile_on_startup(built))
         try:
             yield
         finally:
+            reconciliation.cancel()
+            with contextlib.suppress(asyncio.CancelledError):
+                await reconciliation
             await built.close()
 
     app = FastAPI(

@@ -34,13 +34,25 @@ async def test_accounts_in_sync_are_untouched(new_uow: NewUow) -> None:
     doctor = new_account(email="d@clinilink.test", role=RoleName.DOCTOR)
     await store(new_uow, doctor)
     fake = FakeIdentityProvider()
-    fake.add_user(doctor.id, "d@clinilink.test", roles={RoleName.DOCTOR})
+    fake.add_user(
+        doctor.id,
+        "d@clinilink.test",
+        roles={RoleName.DOCTOR},
+        first_name="Alice",
+        last_name="Martin",
+    )
 
     report = await reconcile(new_uow, fake)
 
-    assert (report.checked, report.enabled_fixed, report.roles_fixed) == (1, 0, 0)
+    assert (report.checked, report.enabled_fixed, report.roles_fixed, report.names_fixed) == (
+        1,
+        0,
+        0,
+        0,
+    )
     assert "set_enabled" not in fake.calls
     assert "set_single_role" not in fake.calls
+    assert "set_name" not in fake.calls
 
 
 async def test_self_registered_patient_with_default_role_is_in_sync(new_uow: NewUow) -> None:
@@ -94,6 +106,24 @@ async def test_wrong_role_is_replaced_by_the_ms1_role(new_uow: NewUow) -> None:
 
     assert report.roles_fixed == 1
     assert fake.users[staff.id].roles == {RoleName.STAFF}
+
+
+async def test_a_different_name_is_replaced_by_the_ms1_name(new_uow: NewUow) -> None:
+    doctor = new_account(email="d@clinilink.test", role=RoleName.DOCTOR)
+    await store(new_uow, doctor)
+    fake = FakeIdentityProvider()
+    fake.add_user(
+        doctor.id, "d@clinilink.test", roles={RoleName.DOCTOR}, first_name="Old", last_name="Name"
+    )
+
+    report = await reconcile(new_uow, fake)
+
+    assert report.names_fixed == 1
+    keycloak = fake.users[doctor.id]
+    assert (keycloak.first_name, keycloak.last_name) == (
+        doctor.full_name.first_name,
+        doctor.full_name.last_name,
+    )
 
 
 async def test_account_missing_in_keycloak_is_reported(new_uow: NewUow) -> None:

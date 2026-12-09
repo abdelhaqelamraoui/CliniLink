@@ -4,7 +4,9 @@ from collections.abc import Callable
 from dataclasses import dataclass
 from datetime import date, datetime
 
+from src.application.admin_account_changes import sync_and_commit
 from src.application.auth import Principal
+from src.application.identity import IdentityProvider
 from src.application.ports import UnitOfWork
 from src.domain.errors import (
     AccountDeactivatedError,
@@ -108,6 +110,7 @@ async def get_own_profile(uow_factory: UowFactory, principal: Principal) -> User
 
 async def update_own_profile(
     uow_factory: UowFactory,
+    identity: IdentityProvider,
     principal: Principal,
     *,
     first_name: str,
@@ -118,7 +121,12 @@ async def update_own_profile(
     now: datetime,
     correlation_id: str | None,
 ) -> UserAccount:
-    """Replace the editable fields. The email is never editable."""
+    """Replace the editable fields. The email is never editable.
+
+    The name is also Keycloak's (admin console, the tokens' given_name/family_name): it is set
+    there before the commit, and put back if the commit fails. Saving an unchanged profile sets
+    it again, which repairs a Keycloak name that drifted.
+    """
     full_name = FullName(first_name, last_name)
     phone_value = _optional_phone(phone)
     birth_value = _optional_birth_date(date_of_birth, now)
@@ -130,11 +138,18 @@ async def update_own_profile(
         _require_active(account)
         if expected_version is not None and expected_version != account.version:
             raise VersionConflictError("the profile was modified; reload it and retry")
+        previous_name = account.full_name
         changed = account.update_profile(
             full_name=full_name, phone=phone_value, date_of_birth=birth_value, now=now
         )
         if changed:
             await uow.users.save(account)
             await uow.outbox.add(account.pull_events(), correlation_id=correlation_id)
-            await uow.commit()
+        renamed = previous_name != full_name
+        await sync_and_commit(
+            uow,
+            sync=lambda: identity.set_name(account.id, full_name),
+            restore=(lambda: identity.set_name(account.id, previous_name)) if renamed else None,
+            restore_label="name",
+        )
         return account

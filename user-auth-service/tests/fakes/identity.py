@@ -19,6 +19,8 @@ class FakeIdentity:
     roles: set[RoleName] = field(default_factory=set)
     has_default_role: bool = True  # Keycloak gives every new user default-roles (-> PATIENT)
     sessions: int = 0
+    first_name: str = ""
+    last_name: str = ""
 
 
 class FakeIdentityProvider:
@@ -36,12 +38,16 @@ class FakeIdentityProvider:
         enabled: bool = True,
         roles: set[RoleName] | None = None,
         has_default_role: bool = False,
+        first_name: str = "",
+        last_name: str = "",
     ) -> None:
         self.users[user_id] = FakeIdentity(
             email=email,
             enabled=enabled,
             roles=roles or set(),
             has_default_role=has_default_role,
+            first_name=first_name,
+            last_name=last_name,
         )
 
     async def _enter(self, name: str) -> None:
@@ -59,14 +65,18 @@ class FakeIdentityProvider:
 
     @staticmethod
     def _to_user(user_id: UUID, user: FakeIdentity) -> IdentityUser:
-        return IdentityUser(user_id, user.email, user.enabled, user.email_verified)
+        return IdentityUser(
+            user_id, user.email, user.enabled, user.email_verified, user.first_name, user.last_name
+        )
 
     async def create_user(self, *, email: Email, full_name: FullName) -> UUID:
         await self._enter("create_user")
         if any(user.email == email.value for user in self.users.values()):
             raise EmailAlreadyRegisteredError("an identity with this email already exists")
         user_id = uuid4()
-        self.users[user_id] = FakeIdentity(email=email.value)
+        self.users[user_id] = FakeIdentity(
+            email=email.value, first_name=full_name.first_name, last_name=full_name.last_name
+        )
         return user_id
 
     async def find_user_by_email(self, email: Email) -> IdentityUser | None:
@@ -98,6 +108,11 @@ class FakeIdentityProvider:
     async def set_enabled(self, user_id: UUID, enabled: bool) -> None:
         await self._enter("set_enabled")
         self._get(user_id).enabled = enabled
+
+    async def set_name(self, user_id: UUID, full_name: FullName) -> None:
+        await self._enter("set_name")
+        user = self._get(user_id)
+        user.first_name, user.last_name = full_name.first_name, full_name.last_name
 
     async def logout_all_sessions(self, user_id: UUID) -> None:
         await self._enter("logout_all_sessions")

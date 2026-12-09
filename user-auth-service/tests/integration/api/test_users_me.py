@@ -9,8 +9,10 @@ import sqlalchemy as sa
 from sqlalchemy.ext.asyncio import AsyncEngine
 
 from src.application.ports import UnitOfWork
+from src.domain.errors import IdentityProviderUnavailableError
 from src.domain.value_objects import RoleName
 from tests.fakes.auth import FakeTokenValidator, principal
+from tests.fakes.identity import FakeIdentityProvider
 from tests.integration.persistence.helpers import LATER, SUPER_ADMIN, new_account
 
 pytestmark = pytest.mark.integration
@@ -239,9 +241,13 @@ async def test_deactivated_accounts_are_blocked_on_every_endpoint(
 
 
 async def test_update_changes_the_profile_and_bumps_the_version(
-    client: httpx.AsyncClient, validator: FakeTokenValidator, engine: AsyncEngine
+    client: httpx.AsyncClient,
+    validator: FakeTokenValidator,
+    engine: AsyncEngine,
+    identity: FakeIdentityProvider,
 ) -> None:
     register(validator, "tok-a", USER_A)
+    identity.add_user(USER_A, "pauline@clinilink.test", first_name="Pauline", last_name="Martin")
     await provision(client, "tok-a")
 
     response = await client.put(
@@ -263,12 +269,18 @@ async def test_update_changes_the_profile_and_bumps_the_version(
     assert events[0][0] == "UserAccountCreated"
     assert events[0][1] is not None
     assert events[1] == ("UserProfileUpdated", "trace-2")
+    keycloak = identity.users[USER_A]
+    assert (keycloak.first_name, keycloak.last_name) == ("Paulette", "Martin")
 
 
-async def test_identical_update_is_a_noop(
-    client: httpx.AsyncClient, validator: FakeTokenValidator, engine: AsyncEngine
+async def test_identical_update_is_a_noop_but_repairs_the_keycloak_name(
+    client: httpx.AsyncClient,
+    validator: FakeTokenValidator,
+    engine: AsyncEngine,
+    identity: FakeIdentityProvider,
 ) -> None:
     register(validator, "tok-a", USER_A)
+    identity.add_user(USER_A, "pauline@clinilink.test", first_name="Old", last_name="Name")
     await provision(client, "tok-a")
     same = {"first_name": "Pauline", "last_name": "Martin"}
 
@@ -276,6 +288,29 @@ async def test_identical_update_is_a_noop(
 
     assert response.status_code == 200
     assert response.json()["version"] == 1
+    assert len(await outbox_events(engine)) == 1
+    keycloak = identity.users[USER_A]
+    assert (keycloak.first_name, keycloak.last_name) == ("Pauline", "Martin")
+
+
+async def test_keycloak_failure_saves_nothing(
+    client: httpx.AsyncClient,
+    validator: FakeTokenValidator,
+    engine: AsyncEngine,
+    identity: FakeIdentityProvider,
+) -> None:
+    register(validator, "tok-a", USER_A)
+    identity.add_user(USER_A, "pauline@clinilink.test", first_name="Pauline", last_name="Martin")
+    await provision(client, "tok-a")
+    identity.failures["set_name"] = IdentityProviderUnavailableError("down")
+
+    response = await client.put(
+        URL, headers=auth("tok-a"), json={"first_name": "Paulette", "last_name": "Martin"}
+    )
+
+    assert response.status_code == 503
+    profile = (await client.get(URL, headers=auth("tok-a"))).json()
+    assert (profile["first_name"], profile["version"]) == ("Pauline", 1)
     assert len(await outbox_events(engine)) == 1
 
 

@@ -1,4 +1,4 @@
-import { QueueSummary } from "@/components/admin/queue-summary";
+import { QueueSummary, queueKey } from "@/components/admin/queue-summary";
 import { Card, EmptyState, PageHeader } from "@/components/ui";
 import { getDictionary, getLocale } from "@/i18n/get-dictionary";
 import { listQueues } from "@/lib/api/queues";
@@ -24,7 +24,7 @@ export default async function QueuesBoard() {
         <section key={g.title} className="space-y-4">
           <h2 className="text-lg font-semibold text-slate-900">{g.title}</h2>
           <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-3">
-            {g.items.map((x) => <QueueSummary key={x.queue_id} queue={x} name={queueOwnerName(x)} locale={locale} t={q} />)}
+            {g.items.map((x) => <QueueSummary key={queueKey(x)} queue={x} name={queueOwnerName(x)} locale={locale} t={q} />)}
           </div>
         </section>
       ))}

@@ -8,10 +8,12 @@ from fastapi import APIRouter, Body, Depends, Response
 
 from src.application import profile as profile_use_cases
 from src.application.auth import Principal
+from src.application.identity import IdentityProvider
 from src.interfaces.api.dependencies import (
     Container,
     get_container,
     get_correlation_id,
+    get_identity,
     get_principal,
 )
 from src.interfaces.api.schemas import (
@@ -35,6 +37,7 @@ router = APIRouter(
 PrincipalDep = Annotated[Principal, Depends(get_principal)]
 ContainerDep = Annotated[Container, Depends(get_container)]
 CorrelationDep = Annotated[str, Depends(get_correlation_id)]
+IdentityDep = Annotated[IdentityProvider, Depends(get_identity)]
 
 
 @router.post(
@@ -97,16 +100,22 @@ async def read_my_profile(principal: PrincipalDep, container: ContainerDep) -> U
         403: {**_PROBLEM, "description": "Account deactivated"},
         404: {**_PROBLEM, "description": "No profile yet: call POST /api/v1/users/me"},
         409: {**_PROBLEM, "description": "Stale `version`"},
+        503: {
+            **_PROBLEM,
+            "description": "The name could not be changed in Keycloak; nothing saved",
+        },
     },
 )
 async def update_my_profile(
     body: UpdateProfileRequest,
     principal: PrincipalDep,
+    identity: IdentityDep,
     container: ContainerDep,
     correlation_id: CorrelationDep,
 ) -> UserProfileResponse:
     account = await profile_use_cases.update_own_profile(
         container.uow_factory,
+        identity,
         principal,
         first_name=body.first_name,
         last_name=body.last_name,

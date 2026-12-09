@@ -1,4 +1,4 @@
-import { QueueSummary } from "@/components/admin/queue-summary";
+import { QueueSummary, queueKey } from "@/components/admin/queue-summary";
 import { CalendarIcon, ClockIcon, QueueIcon, StethoscopeIcon, XIcon } from "@/components/icons";
 import { ButtonLink, PageHeader, Stat } from "@/components/ui";
 import { getDictionary, getLocale } from "@/i18n/get-dictionary";
@@ -30,7 +30,7 @@ export default async function AdminOverview() {
           <ButtonLink href={`/${locale}/admin/queues`} variant="secondary" size="sm">{o.openBoard}</ButtonLink>
         </div>
         <div className="grid gap-4 md:grid-cols-3">
-          {busiest.map((q) => <QueueSummary key={q.queue_id} queue={q} name={queueOwnerName(q)} locale={locale} t={t.admin.queues} />)}
+          {busiest.map((q) => <QueueSummary key={queueKey(q)} queue={q} name={queueOwnerName(q)} locale={locale} t={t.admin.queues} />)}
         </div>
       </section>
     </>
