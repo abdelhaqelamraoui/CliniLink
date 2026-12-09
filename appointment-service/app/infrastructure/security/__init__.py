@@ -1,0 +1,1 @@
+"""Infrastructure components for external identity verification."""
