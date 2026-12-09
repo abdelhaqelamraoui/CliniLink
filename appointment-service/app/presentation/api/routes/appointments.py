@@ -1,8 +1,12 @@
 
+from datetime import datetime, timezone
 from uuid import UUID
 
 from fastapi import APIRouter, Depends, status
 
+from app.application.dto.check_in_appointment_request import (
+    CheckInAppointmentRequest,
+)
 from app.application.dto.complete_appointment_request import (
     CompleteAppointmentRequest,
 )
@@ -11,6 +15,9 @@ from app.application.dto.get_appointment_request import (
 )
 from app.application.use_cases.cancel_appointment import (
     CancelAppointmentUseCase,
+)
+from app.application.use_cases.check_in_appointment import (
+    CheckInAppointmentUseCase,
 )
 from app.application.use_cases.complete_appointment import (
     CompleteAppointmentUseCase,
@@ -40,6 +47,7 @@ from app.presentation.api.schemas.appointment_response import (
 from app.presentation.dependencies.use_cases import (
     get_appointment_use_case,
     get_cancel_appointment_use_case,
+    get_check_in_appointment_use_case,
     get_complete_appointment_use_case,
     get_create_appointment_use_case,
     get_reschedule_appointment_use_case,
@@ -115,7 +123,7 @@ def cancel_appointment(
     return AppointmentResponse.model_validate(appointment)
 
 
-@router.put(
+@router.post(
     "/{appointment_id}/reschedule",
     response_model=AppointmentResponse,
     status_code=status.HTTP_200_OK,
@@ -153,6 +161,28 @@ def complete_appointment(
 
     application_request = CompleteAppointmentRequest(
         appointment_id=appointment_id
+    )
+    appointment = use_case.execute(application_request)
+
+    return AppointmentResponse.model_validate(appointment)
+
+
+@router.post(
+    "/{appointment_id}/check-in",
+    response_model=AppointmentResponse,
+    status_code=status.HTTP_200_OK,
+)
+def check_in_appointment(
+    appointment_id: UUID,
+    use_case: CheckInAppointmentUseCase = Depends(
+        get_check_in_appointment_use_case
+    ),
+) -> AppointmentResponse:
+    """Record the check-in time for an existing appointment."""
+
+    application_request = CheckInAppointmentRequest(
+        appointment_id=appointment_id,
+        checked_in_at=datetime.now(timezone.utc),
     )
     appointment = use_case.execute(application_request)
 

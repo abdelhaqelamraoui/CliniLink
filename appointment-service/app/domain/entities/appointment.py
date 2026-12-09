@@ -148,6 +148,7 @@ class Appointment:
     @property
     def status(self) -> AppointmentStatus:
         """Expose the current status without allowing direct assignment."""
+
         return self.__status
 
     def transition_to(self, new_status: AppointmentStatus) -> None:
@@ -161,6 +162,35 @@ class Appointment:
 
         self._validate_price_for_status(new_status)
         self.__status = new_status
+
+    def check_in(self, checked_in_at: datetime) -> None:
+        """Record check-in for a reserved appointment."""
+
+        if self.__status != AppointmentStatus.RESERVED:
+            raise InvalidAppointmentTransitionError(
+                "Only reserved appointments can be checked in"
+            )
+
+        if self.checked_in_at is not None:
+            raise InvalidAppointmentTransitionError(
+                "Appointment has already been checked in"
+            )
+
+        if not isinstance(checked_in_at, datetime):
+            raise InvalidAppointmentTimeError(
+                "Check-in time must be a datetime object"
+            )
+
+        if (
+            checked_in_at.tzinfo is None
+            or checked_in_at.utcoffset() is None
+        ):
+            raise InvalidAppointmentTimeError(
+                "Check-in time must be timezone-aware"
+            )
+
+        self.checked_in_at = checked_in_at
+        self.version += 1
 
     def complete(self) -> None:
         """Complete a reserved appointment and increment its version."""

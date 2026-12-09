@@ -351,7 +351,7 @@ def test_reschedule_appointment_returns_rescheduled_appointment(
     appointment_id = create_response.json()["id"]
     original_price = create_response.json()["price"]
 
-    response = client.put(
+    response = client.post(
         f"/api/v1/appointments/{appointment_id}/reschedule",
         json=reschedule_request_body(),
     )
@@ -374,7 +374,7 @@ def test_reschedule_appointment_returns_rescheduled_appointment(
 def test_reschedule_appointment_returns_404_when_not_found(api_context):
     client, repository, unit_of_work, availability_service = api_context
 
-    response = client.put(
+    response = client.post(
         f"/api/v1/appointments/{uuid4()}/reschedule",
         json=reschedule_request_body(),
     )
@@ -404,7 +404,7 @@ def test_reschedule_appointment_returns_409_when_doctor_unavailable(
         consultation_price=None,
     )
 
-    response = client.put(
+    response = client.post(
         f"/api/v1/appointments/{appointment_id}/reschedule",
         json=reschedule_request_body(),
     )
@@ -433,7 +433,7 @@ def test_reschedule_appointment_rejects_timezone_naive_datetimes(
     request_body = reschedule_request_body()
     request_body["new_start_at"] = "2027-03-16T14:00:00"
 
-    response = client.put(
+    response = client.post(
         f"/api/v1/appointments/{uuid4()}/reschedule",
         json=request_body,
     )
@@ -444,7 +444,7 @@ def test_reschedule_appointment_rejects_timezone_naive_datetimes(
 def test_reschedule_appointment_rejects_invalid_uuid(api_context):
     client, repository, unit_of_work, availability_service = api_context
 
-    response = client.put(
+    response = client.post(
         "/api/v1/appointments/not-a-valid-uuid/reschedule",
         json=reschedule_request_body(),
     )
@@ -531,3 +531,13 @@ def test_complete_appointment_rejects_invalid_uuid(api_context):
     )
 
     assert response.status_code == 422
+
+def test_reschedule_appointment_does_not_accept_put(api_context):
+    client, repository, unit_of_work, availability_service = api_context
+
+    response = client.put(
+        f"/api/v1/appointments/{uuid4()}/reschedule",
+        json=reschedule_request_body(),
+    )
+
+    assert response.status_code == 405

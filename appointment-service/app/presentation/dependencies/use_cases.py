@@ -7,6 +7,9 @@ from app.application.interfaces.unit_of_work import UnitOfWork
 from app.application.use_cases.cancel_appointment import (
     CancelAppointmentUseCase,
 )
+from app.application.use_cases.check_in_appointment import (
+    CheckInAppointmentUseCase,
+)
 from app.application.use_cases.complete_appointment import (
     CompleteAppointmentUseCase,
 )
@@ -18,6 +21,9 @@ from app.application.use_cases.expire_appointments import (
 )
 from app.application.use_cases.get_appointment import (
     GetAppointmentUseCase,
+)
+from app.application.use_cases.get_doctor_appointment_conflicts import (
+    GetDoctorAppointmentConflictsUseCase,
 )
 from app.application.use_cases.get_doctor_daily_appointments import (
     GetDoctorDailyAppointmentsUseCase,
@@ -86,6 +92,14 @@ def get_complete_appointment_use_case(
     return CompleteAppointmentUseCase(unit_of_work)
 
 
+def get_check_in_appointment_use_case(
+    unit_of_work: UnitOfWork = Depends(get_unit_of_work),
+) -> CheckInAppointmentUseCase:
+    """Provide the appointment check-in use case."""
+
+    return CheckInAppointmentUseCase(unit_of_work)
+
+
 def get_expire_appointments_use_case(
     unit_of_work: UnitOfWork = Depends(get_unit_of_work),
 ) -> ExpireAppointmentsUseCase:
@@ -122,3 +136,13 @@ def get_doctor_daily_appointments_use_case(
     """Provide the doctor daily appointments retrieval use case."""
 
     return GetDoctorDailyAppointmentsUseCase(repository)
+
+
+def get_doctor_appointment_conflicts_use_case(
+    repository: AppointmentRepository = Depends(
+        get_appointment_repository
+    ),
+) -> GetDoctorAppointmentConflictsUseCase:
+    """Provide the doctor appointment conflict-checking use case."""
+
+    return GetDoctorAppointmentConflictsUseCase(repository)
