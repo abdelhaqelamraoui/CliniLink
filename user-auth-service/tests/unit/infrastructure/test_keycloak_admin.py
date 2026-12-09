@@ -299,6 +299,35 @@ async def test_set_enabled_for_an_unknown_user() -> None:
         await provider.set_enabled(USER_ID, True)
 
 
+async def test_set_name_puts_the_whole_user_and_skips_when_unchanged() -> None:
+    def responder(request: httpx.Request) -> httpx.Response:
+        if request.method == "GET":
+            return httpx.Response(200, json=user_body())
+        return httpx.Response(204)
+
+    provider, server = make(responder)
+    await provider.set_name(USER_ID, FullName("Bahij", "Ghazal"))
+    put = server.api_requests[-1]
+    assert (put.method, put.url.path) == ("PUT", USERS)
+    assert json.loads(put.content) == {**user_body(), "firstName": "Bahij", "lastName": "Ghazal"}
+
+    await provider.set_name(USER_ID, FullName("Doc", "Tor"))
+    assert [method for method, _ in server.sequence()] == ["GET", "PUT", "GET"]
+
+
+async def test_set_name_for_an_unknown_user() -> None:
+    provider, _ = make(lambda _: httpx.Response(404))
+    with pytest.raises(UserNotFoundError):
+        await provider.set_name(USER_ID, FullName("A", "B"))
+
+
+async def test_get_user_reads_the_name() -> None:
+    provider, _ = make(ok_user)
+    user = await provider.get_user(USER_ID)
+    assert user is not None
+    assert (user.first_name, user.last_name) == ("Doc", "Tor")
+
+
 async def test_get_roles_keeps_only_clinilink_roles() -> None:
     names = ["offline_access", "DOCTOR", "default-roles-clinilink", "uma_authorization"]
     provider, _ = make(lambda _: httpx.Response(200, json=[{"name": name} for name in names]))

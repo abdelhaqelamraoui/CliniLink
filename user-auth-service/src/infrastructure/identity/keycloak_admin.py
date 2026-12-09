@@ -164,12 +164,24 @@ class KeycloakAdminIdentityProvider:
             self._require_no_content(removed, "remove realm role mappings")
 
     async def set_enabled(self, user_id: UUID, enabled: bool) -> None:
+        await self._update_user(user_id, {"enabled": enabled})
+
+    async def set_name(self, user_id: UUID, full_name: FullName) -> None:
+        await self._update_user(
+            user_id, {"firstName": full_name.first_name, "lastName": full_name.last_name}
+        )
+
+    async def _update_user(self, user_id: UUID, changes: dict[str, Any]) -> None:
+        """Read the user, then PUT it back with ``changes`` (skipped when nothing differs).
+
+        Keycloak's PUT replaces the representation, so the whole user is sent back.
+        """
         response = await self._call("GET", f"/users/{user_id}")
         self._require_user(response, "read a user")
         representation: dict[str, Any] = response.json()
-        if representation.get("enabled") is enabled:
+        if all(representation.get(key) == value for key, value in changes.items()):
             return
-        representation["enabled"] = enabled
+        representation.update(changes)
         updated = await self._call("PUT", f"/users/{user_id}", json=representation)
         if updated.status_code == 400:
             raise InvalidValueError("identity", "the identity provider rejected the user update")
@@ -361,6 +373,8 @@ class KeycloakAdminIdentityProvider:
             email=str(body.get("email", "")).lower(),
             enabled=bool(body.get("enabled", False)),
             email_verified=bool(body.get("emailVerified", False)),
+            first_name=str(body.get("firstName") or ""),
+            last_name=str(body.get("lastName") or ""),
         )
 
     def _require_user(self, response: httpx.Response, action: str) -> None:

@@ -15,6 +15,8 @@ class IdentityUser:
     email: str
     enabled: bool
     email_verified: bool
+    first_name: str = ""
+    last_name: str = ""
 
 
 class IdentityProvider(Protocol):
@@ -41,6 +43,10 @@ class IdentityProvider(Protocol):
         ...
 
     async def set_enabled(self, user_id: UUID, enabled: bool) -> None: ...
+
+    async def set_name(self, user_id: UUID, full_name: FullName) -> None:
+        """Make the identity's first and last name equal to ``full_name``."""
+        ...
 
     async def logout_all_sessions(self, user_id: UUID) -> None: ...
 
