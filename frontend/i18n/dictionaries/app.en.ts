@@ -75,6 +75,24 @@ const appEn = {
   resourceStatus: { AVAILABLE: "Available", IN_USE: "In use", MAINTENANCE: "Maintenance" },
   facilityType: { CLINIC: "Clinic", HOSPITAL: "Hospital", LAB: "Laboratory" },
   roles: { PATIENT: "Patient", DOCTOR: "Doctor", STAFF: "Staff", ADMIN: "Administrator", SUPER_ADMIN: "Super administrator" },
+  accountStatus: { ACTIVE: "Active", PENDING: "Pending", DEACTIVATED: "Deactivated" },
+
+  profile: {
+    open: "My profile",
+    title: "My profile",
+    subtitle: "Your details in CliniLink. Doctors and staff see the name you set here.",
+    email: "Email",
+    emailHint: "The email is your sign-in and cannot be changed.",
+    firstName: "First name",
+    lastName: "Last name",
+    phone: "Phone",
+    dateOfBirth: "Date of birth",
+    optional: "Optional",
+    memberSince: "Member since",
+    saved: "Your profile is saved.",
+    signOutEverywhere: "Sign out everywhere",
+    signOutEverywhereHint: "Ends your sessions on every browser and device, this one included.",
+  },
   weekdays: ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday"],
 
   shell: {

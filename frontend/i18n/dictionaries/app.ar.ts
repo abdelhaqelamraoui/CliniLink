@@ -75,6 +75,24 @@ const appAr: AppDictionary = {
   resourceStatus: { AVAILABLE: "متاح", IN_USE: "قيد الاستخدام", MAINTENANCE: "صيانة" },
   facilityType: { CLINIC: "عيادة", HOSPITAL: "مستشفى", LAB: "مختبر" },
   roles: { PATIENT: "مريض", DOCTOR: "طبيب", STAFF: "موظف", ADMIN: "مسؤول", SUPER_ADMIN: "مسؤول أعلى" },
+  accountStatus: { ACTIVE: "نشط", PENDING: "قيد الانتظار", DEACTIVATED: "معطّل" },
+
+  profile: {
+    open: "ملفي الشخصي",
+    title: "ملفي الشخصي",
+    subtitle: "بياناتك في كلينيلينك. يرى الأطباء والموظفون الاسم الذي تحدده هنا.",
+    email: "البريد الإلكتروني",
+    emailHint: "البريد الإلكتروني هو معرّف تسجيل الدخول ولا يمكن تغييره.",
+    firstName: "الاسم الأول",
+    lastName: "اسم العائلة",
+    phone: "الهاتف",
+    dateOfBirth: "تاريخ الميلاد",
+    optional: "اختياري",
+    memberSince: "عضو منذ",
+    saved: "تم حفظ ملفك الشخصي.",
+    signOutEverywhere: "تسجيل الخروج من كل الأجهزة",
+    signOutEverywhereHint: "ينهي جلساتك على كل المتصفحات والأجهزة، بما فيها هذا الجهاز.",
+  },
   weekdays: ["الاثنين", "الثلاثاء", "الأربعاء", "الخميس", "الجمعة", "السبت", "الأحد"],
 
   shell: {
