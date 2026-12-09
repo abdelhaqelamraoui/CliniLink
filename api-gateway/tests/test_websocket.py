@@ -63,11 +63,12 @@ def gateway(network: FakeNetwork, queue_url: str) -> TestClient:
 def test_live_queue_is_relayed_both_ways(
     network: FakeNetwork, queue_server: QueueServer, make_token: TokenFactory
 ) -> None:
-    token = make_token()
+    user_id = "0b9c2f4e-1d7a-4c3b-9e8f-5a6b7c8d9e0f"
+    token = make_token(sub=user_id, realm_access={"roles": ["DOCTOR"]})
     client = gateway(network, f"http://127.0.0.1:{queue_server.port}/api/v1")
     with client.websocket_connect(
         f"/api/v1/ws/queues/doctors/42?date=2026-12-01&access_token={token}",
-        headers={"X-Correlation-ID": "ws-123"},
+        headers={"X-Correlation-ID": "ws-123", "X-User-Id": "forged"},
     ) as websocket:
         assert websocket.receive_text() == '{"queue": "snapshot"}'
         websocket.send_text("ping")
@@ -77,13 +78,18 @@ def test_live_queue_is_relayed_both_ways(
     assert request.path == "/api/v1/ws/queues/doctors/42?date=2026-12-01"  # token not in the URL
     assert request.headers["Authorization"] == f"Bearer {token}"
     assert request.headers["X-Correlation-ID"] == "ws-123"
+    assert request.headers["X-User-Id"] == user_id
+    assert request.headers["X-User-Roles"] == "DOCTOR"
 
 
 def test_public_live_queue_needs_no_token(network: FakeNetwork, queue_server: QueueServer) -> None:
     client = gateway(network, f"http://127.0.0.1:{queue_server.port}/api/v1")
-    with client.websocket_connect("/api/v1/ws/queues/resources/7") as websocket:
+    with client.websocket_connect(
+        "/api/v1/ws/queues/resources/7", headers={"X-User-Id": "forged"}
+    ) as websocket:
         assert websocket.receive_text() == '{"queue": "snapshot"}'
     assert "Authorization" not in queue_server.requests[0].headers
+    assert "X-User-Id" not in queue_server.requests[0].headers
 
 
 def test_unknown_websocket_route_is_refused_with_404(network: FakeNetwork) -> None:

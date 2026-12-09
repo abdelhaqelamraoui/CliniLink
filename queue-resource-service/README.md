@@ -29,8 +29,12 @@ docker compose down -v          # stop and delete the data
 | PostgreSQL | `localhost:5434`, database `queue_db`, user/password `queue` |
 
 The broker loads the whole CliniLink topology from `../message-broker/definitions.json`, the
-single source of truth (this service's private copy of the broker was removed). Auth runs in dev mode
-(`AUTH_ALLOW_UNVERIFIED=true`): any JWT whose `sub` is a UUID is accepted, unsigned.
+single source of truth (this service's private copy of the broker was removed). Tokens are checked
+against Keycloak (signature via JWKS, issuer `http://localhost:8080/realms/clinilink`, audience
+`clinilink-api`), the same checks the API gateway makes. Run from the root `compose.yaml`, which
+starts Keycloak too. To run this folder alone, without Keycloak, put `QUEUE_AUTH_JWKS_URL=` and
+`QUEUE_AUTH_ALLOW_UNVERIFIED=true` in `.env` (dev only: any JWT whose `sub` is a UUID is accepted,
+unsigned).
 
 To feed it an event, publish on `clinilink.events` from the RabbitMQ UI (Exchanges → `clinilink.events`
 → Publish message) with routing key `appointment.booked` and a body like:

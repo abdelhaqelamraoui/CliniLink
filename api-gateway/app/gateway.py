@@ -13,6 +13,7 @@ from __future__ import annotations
 import logging
 import time
 from dataclasses import dataclass
+from typing import Any
 
 from fastapi import APIRouter, Request
 from starlette.requests import HTTPConnection
@@ -39,6 +40,8 @@ class Admission:
     service: Service
     # True when a public route got a token that failed validation: it is not forwarded.
     drop_authorization: bool
+    # The validated token's claims; None for an anonymous caller.
+    claims: dict[str, Any] | None
 
 
 async def admit(
@@ -70,7 +73,11 @@ async def admit(
                 headers={"Retry-After": str(decision.retry_after_seconds)},
             )
 
-    return Admission(service=service, drop_authorization=authorization is not None and not claims)
+    return Admission(
+        service=service,
+        drop_authorization=authorization is not None and not claims,
+        claims=claims or None,
+    )
 
 
 def log_request(
@@ -116,6 +123,7 @@ async def proxy(request: Request, path: str) -> Response:
             body=body,
             correlation_id=correlation_id_of(request),
             drop_authorization=admission.drop_authorization,
+            claims=admission.claims,
         )
         status = response.status_code
         return response
