@@ -1,6 +1,7 @@
-import pytest
-from decimal import Decimal
 from dataclasses import FrozenInstanceError
+from decimal import Decimal
+
+import pytest
 
 from app.domain.value_objects.money import Money
 

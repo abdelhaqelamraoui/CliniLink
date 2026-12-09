@@ -1,59 +1,41 @@
+"""Every error is a Problem Details answer (RFC 9457) with a ``code``, like the other
+services."""
+
 from fastapi import FastAPI, Request
+from fastapi.exceptions import RequestValidationError
 from fastapi.responses import JSONResponse
 
-from app.application.exceptions.appointment_exceptions import (
-    AppointmentNotFoundError,
-)
-from app.application.exceptions.doctor_unavailable_error import (
-    DoctorUnavailableError,
-)
-from app.domain.exceptions.appointment_exceptions import (
-    AppointmentDomainError,
-    InvalidAppointmentPriceError,
-    InvalidAppointmentTimeError,
-)
+from app.application.exceptions.appointment_exceptions import ApplicationError
+from app.domain.exceptions.appointment_exceptions import AppointmentDomainError
 
 
-def create_exception_handler(
-    status_code: int,
-    detail: str,
-):
-    """Create a handler that returns a safe, consistent API error."""
-
-    async def handler(
-        request: Request,
-        exc: Exception,
-    ) -> JSONResponse:
-        return JSONResponse(
-            status_code=status_code,
-            content={"detail": detail},
-        )
-
-    return handler
+def problem(status: int, code: str, detail: str, **extra: object) -> JSONResponse:
+    return JSONResponse(
+        {
+            "type": "about:blank",
+            "title": code.replace("_", " ").capitalize(),
+            "status": status,
+            "code": code,
+            "detail": detail,
+            **extra,
+        },
+        status_code=status,
+        media_type="application/problem+json",
+    )
 
 
 def register_exception_handlers(app: FastAPI) -> None:
-    """Register application and domain exception handlers."""
+    @app.exception_handler(ApplicationError)
+    async def application_error(_: Request, e: ApplicationError) -> JSONResponse:
+        return problem(e.status_code, e.code, str(e), **e.extra)
 
-    exception_handlers = {
-        AppointmentNotFoundError: (404, "Appointment not found."),
-        DoctorUnavailableError: (409, "The doctor is unavailable."),
-        InvalidAppointmentTimeError: (
-            422,
-            "The appointment time is invalid.",
-        ),
-        InvalidAppointmentPriceError: (
-            500,
-            "An internal appointment error occurred.",
-        ),
-        AppointmentDomainError: (
-            409,
-            "The requested appointment operation cannot be completed.",
-        ),
-    }
+    @app.exception_handler(AppointmentDomainError)
+    async def domain_error(_: Request, e: AppointmentDomainError) -> JSONResponse:
+        return problem(e.status_code, e.code, str(e))
 
-    for exception_type, (status_code, detail) in exception_handlers.items():
-        app.add_exception_handler(
-            exception_type,
-            create_exception_handler(status_code, detail),
+    @app.exception_handler(RequestValidationError)
+    async def validation_error(_: Request, e: RequestValidationError) -> JSONResponse:
+        details = [{"loc": list(err["loc"]), "msg": err["msg"]} for err in e.errors()]
+        return problem(
+            422, "VALIDATION_FAILED", "The request is invalid.", errors=details
         )

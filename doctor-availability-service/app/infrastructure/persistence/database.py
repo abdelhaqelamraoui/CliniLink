@@ -1,36 +1,28 @@
-from collections.abc import Generator
+from collections.abc import Iterator
 
-from sqlalchemy import URL, create_engine
+from sqlalchemy import create_engine
+from sqlalchemy.engine import Engine
 from sqlalchemy.orm import Session, sessionmaker
 
-from app.infrastructure.persistence.settings import get_settings
-
-settings = get_settings()
-
-DATABASE_URL = URL.create(
-    drivername="postgresql+psycopg",
-    username=settings.db_user,
-    password=settings.db_password,
-    host=settings.db_host,
-    port=settings.db_port,
-    database=settings.db_name,
-)
-
-engine = create_engine(
-    DATABASE_URL,
-    pool_pre_ping=True,
-    connect_args={"connect_timeout": 5},
-)
-
-SessionLocal = sessionmaker(
-    bind=engine,
-    autoflush=False,
-    autocommit=False,
-)
+from app.config import get_settings
 
 
-def get_db() -> Generator[Session]:
-    """Provide a database session and close it after use."""
+def make_engine(url: str) -> Engine:
+    if url.startswith("sqlite"):
+        from sqlalchemy.pool import StaticPool
+
+        return create_engine(
+            url, connect_args={"check_same_thread": False}, poolclass=StaticPool
+        )
+    return create_engine(url, pool_pre_ping=True, connect_args={"connect_timeout": 5})
+
+
+engine = make_engine(get_settings().sqlalchemy_url)
+SessionLocal = sessionmaker(bind=engine, autoflush=False, expire_on_commit=False)
+
+
+def get_db() -> Iterator[Session]:
+    """A database session per request, closed after use."""
     db = SessionLocal()
     try:
         yield db

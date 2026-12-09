@@ -39,8 +39,7 @@ Every event uses the common envelope of report section 6.5
 | Status | Meaning |
 |---|---|
 | **Topology ready** | The queue and binding exist in `message-broker/definitions.json`. |
-| **Consumer implemented** | A consumer exists in service code. Today only queue-resource-service (`app/consumer.py`, on its branch and in `develop`). |
-| **Publisher pending** | No service publishes the event yet. appointment-service is in progress (`feature/appointment-service`). |
+| **Implemented** | The publisher writes the event to its transactional outbox, and every consumer listed has code. |
 | **Proposed, no topology** | Justified by a business operation, but no consumer requirement yet; no queue or binding. |
 
 ## Naming rules
@@ -54,18 +53,18 @@ Every event uses the common envelope of report section 6.5
 
 | Event | Routing key | Publisher | Subscribers | Business trigger | Status |
 |---|---|---|---|---|---|
-| `appointment.booked` | `appointment.booked` (`AppointmentBooked`) | appointment-service | notification-service, queue-resource-service | The booking transaction commits (slot validated, appointment stored). | Topology ready. queue-resource-service consumer implemented; publisher pending. |
-| `appointment.rescheduled` | `appointment.rescheduled` (`AppointmentRescheduled`) | appointment-service | notification-service, queue-resource-service | The reschedule transaction commits. | Topology ready. queue-resource-service consumer implemented; publisher pending. |
-| `appointment.cancelled` | `appointment.cancelled` (`AppointmentCancelled`) | appointment-service | notification-service, queue-resource-service | A patient or staff member cancels. | Topology ready. queue-resource-service consumer implemented; publisher pending. |
-| `appointment.checked_in` | `appointment.checked_in` (`AppointmentCheckedIn`) | appointment-service | queue-resource-service | The patient is marked as arrived. | Topology ready. queue-resource-service consumer implemented; publisher pending. |
-| `appointment.completed` | `appointment.completed` (`AppointmentCompleted`) | appointment-service | queue-resource-service, medical-records-service, doctor-availability-service | The consultation is marked completed. | Topology ready. queue-resource-service consumer implemented; publisher pending. medical-records and doctor-availability consumers pending. |
-| `appointment.auto_cancelled_late` | `appointment.auto_cancelled_late` (`AppointmentAutoCancelledLate`) | appointment-service | notification-service, queue-resource-service | The scheduled job cancels an appointment past its grace period. | Topology ready. queue-resource-service consumer implemented; publisher pending. |
-| `appointment.cancelled_doctor_absent` | `appointment.cancelled_doctor_absent` (`AppointmentCancelledDoctorAbsent`) | appointment-service | notification-service, queue-resource-service | appointment-service consumes `doctor.absence_recorded` and cancels each appointment in the range. | Topology ready. queue-resource-service consumer implemented; publisher pending. |
-| `appointment.no_show` | `appointment.no_show` (`AppointmentNoShow`) | appointment-service | queue-resource-service | Staff mark that the patient did not come. | Topology ready. queue-resource-service consumer implemented; publisher pending. |
-| `appointment.expired` | `appointment.expired` (`AppointmentExpired`) | appointment-service | queue-resource-service | The appointment reaches status `EXPIRED`. | Topology ready. queue-resource-service consumer implemented; publisher pending. |
-| `doctor.absence_recorded` | `doctor.absence_recorded` (`DoctorAbsenceRecorded`) | doctor-availability-service | appointment-service, notification-service | A doctor's absence is recorded. | Topology ready; publisher and consumers pending. |
-| `doctor.rated` | `doctor.rated` (`DoctorRated`) | feedback-service | doctor-availability-service | A patient rates a completed appointment (feedback-service has checked it is completed and not already rated). | Topology ready; publisher and consumers pending. |
-| `report.created` | `report.created` (`ReportCreated`) | medical-records-service | notification-service | A doctor saves the report of a consultation. | Topology ready; publisher and consumers pending. |
+| `appointment.booked` | `appointment.booked` (`AppointmentBooked`) | appointment-service | notification-service, queue-resource-service, doctor-availability-service | The booking transaction commits (slot validated, appointment stored). | Implemented: appointment-service publishes it through its outbox; the consumers listed are implemented. |
+| `appointment.rescheduled` | `appointment.rescheduled` (`AppointmentRescheduled`) | appointment-service | notification-service, queue-resource-service, doctor-availability-service | The reschedule transaction commits. | Implemented: appointment-service publishes it through its outbox; the consumers listed are implemented. |
+| `appointment.cancelled` | `appointment.cancelled` (`AppointmentCancelled`) | appointment-service | notification-service, queue-resource-service, doctor-availability-service | A patient or staff member cancels. | Implemented: appointment-service publishes it through its outbox; the consumers listed are implemented. |
+| `appointment.checked_in` | `appointment.checked_in` (`AppointmentCheckedIn`) | appointment-service | queue-resource-service | The patient is marked as arrived. | Implemented: appointment-service publishes it through its outbox; the consumers listed are implemented. |
+| `appointment.completed` | `appointment.completed` (`AppointmentCompleted`) | appointment-service | queue-resource-service, medical-records-service, doctor-availability-service | The consultation is marked completed. | Implemented: appointment-service publishes it; queue-resource-service, medical-records-service and doctor-availability-service consume it. |
+| `appointment.auto_cancelled_late` | `appointment.auto_cancelled_late` (`AppointmentAutoCancelledLate`) | appointment-service | notification-service, queue-resource-service, doctor-availability-service | The scheduled job cancels an appointment past its grace period. | Implemented: appointment-service publishes it through its outbox; the consumers listed are implemented. |
+| `appointment.cancelled_doctor_absent` | `appointment.cancelled_doctor_absent` (`AppointmentCancelledDoctorAbsent`) | appointment-service | notification-service, queue-resource-service, doctor-availability-service | appointment-service consumes `doctor.absence_recorded` and cancels each appointment in the range. | Implemented: appointment-service publishes it through its outbox; the consumers listed are implemented. |
+| `appointment.no_show` | `appointment.no_show` (`AppointmentNoShow`) | appointment-service | queue-resource-service | Staff mark that the patient did not come. | Implemented: appointment-service publishes it through its outbox; the consumers listed are implemented. |
+| `appointment.expired` | `appointment.expired` (`AppointmentExpired`) | appointment-service | queue-resource-service | The appointment reaches status `EXPIRED`. | Implemented: appointment-service publishes it through its outbox; the consumers listed are implemented. |
+| `doctor.absence_recorded` | `doctor.absence_recorded` (`DoctorAbsenceRecorded`) | doctor-availability-service | appointment-service, notification-service | A doctor's absence is recorded. | Implemented (publisher and consumers). |
+| `doctor.rated` | `doctor.rated` (`DoctorRated`) | feedback-service | doctor-availability-service | A patient rates a completed appointment (feedback-service has checked it is completed and not already rated). | Implemented (publisher and consumer). |
+| `report.created` | `report.created` (`ReportCreated`) | medical-records-service | notification-service | A doctor saves the report of a consultation. | Implemented (publisher and consumer). |
 | `user.registered` | `user.registered` (`UserRegistered`) | user-auth-service | None | An account is created. | Proposed, no topology. |
 
 ## Event details
@@ -74,10 +73,10 @@ Every event uses the common envelope of report section 6.5
 
 - **Description:** Published by appointment-service after an appointment has been created and committed. notification-service sends the confirmation; queue-resource-service adds the patient to the doctor's queue, and to the resource's queue when resource_id is set.
 - **`event_type`:** `AppointmentBooked`. **Publisher:** appointment-service. **`aggregate_id`:** identifier of the appointment.
-- **Consumers:** notification-service (send the booking confirmation); queue-resource-service (add the patient to the doctor's queue, and to the resource's queue when `resource_id` is set).
+- **Consumers:** notification-service (send the booking confirmation); queue-resource-service (add the patient to the doctor's queue, and to the resource's queue when `resource_id` is set); doctor-availability-service (mark the slot as taken in its free-slot list).
 - **Business trigger:** The booking transaction commits (slot validated, appointment stored).
 - **Schema:** [`schemas/appointment/appointment-booked.schema.json`](schemas/appointment/appointment-booked.schema.json)
-- **Status:** Topology ready. queue-resource-service consumer implemented; publisher pending.
+- **Status:** Implemented: appointment-service publishes it through its outbox; the consumers listed are implemented.
 
 | Field | Type | Required | Description |
 |---|---|---|---|
@@ -95,10 +94,10 @@ Every event uses the common envelope of report section 6.5
 
 - **Description:** Published by appointment-service after an appointment has been moved. The payload holds the new values (day, time, doctor, resource) and the previous slot, so notification-service can explain the change and queue-resource-service can move the entry.
 - **`event_type`:** `AppointmentRescheduled`. **Publisher:** appointment-service. **`aggregate_id`:** identifier of the appointment.
-- **Consumers:** notification-service (send a change alert with the old and new slot); queue-resource-service (move the entry to the new day, doctor or resource, or update its time).
+- **Consumers:** notification-service (send a change alert with the old and new slot); queue-resource-service (move the entry to the new day, doctor or resource, or update its time); doctor-availability-service (free the previous slot, take the new one).
 - **Business trigger:** The reschedule transaction commits.
 - **Schema:** [`schemas/appointment/appointment-rescheduled.schema.json`](schemas/appointment/appointment-rescheduled.schema.json)
-- **Status:** Topology ready. queue-resource-service consumer implemented; publisher pending.
+- **Status:** Implemented: appointment-service publishes it through its outbox; the consumers listed are implemented.
 
 | Field | Type | Required | Description |
 |---|---|---|---|
@@ -119,10 +118,10 @@ Every event uses the common envelope of report section 6.5
 
 - **Description:** Published by appointment-service when a patient or staff member cancels. Not published for cancellations caused by a doctor absence or the late auto-cancel job: those have their own events.
 - **`event_type`:** `AppointmentCancelled`. **Publisher:** appointment-service. **`aggregate_id`:** identifier of the appointment.
-- **Consumers:** notification-service (tell the patient); queue-resource-service (remove the entry).
+- **Consumers:** notification-service (tell the patient); queue-resource-service (remove the entry); doctor-availability-service (free the slot).
 - **Business trigger:** A patient or staff member cancels.
 - **Schema:** [`schemas/appointment/appointment-cancelled.schema.json`](schemas/appointment/appointment-cancelled.schema.json)
-- **Status:** Topology ready. queue-resource-service consumer implemented; publisher pending.
+- **Status:** Implemented: appointment-service publishes it through its outbox; the consumers listed are implemented.
 
 | Field | Type | Required | Description |
 |---|---|---|---|
@@ -144,7 +143,7 @@ Every event uses the common envelope of report section 6.5
 - **Consumers:** queue-resource-service (mark the entry as checked in).
 - **Business trigger:** The patient is marked as arrived.
 - **Schema:** [`schemas/appointment/appointment-checked-in.schema.json`](schemas/appointment/appointment-checked-in.schema.json)
-- **Status:** Topology ready. queue-resource-service consumer implemented; publisher pending.
+- **Status:** Implemented: appointment-service publishes it through its outbox; the consumers listed are implemented.
 
 | Field | Type | Required | Description |
 |---|---|---|---|
@@ -165,7 +164,7 @@ Every event uses the common envelope of report section 6.5
 - **Consumers:** queue-resource-service (close the entry (DONE)); medical-records-service (allow a report for this consultation); doctor-availability-service (record the completed visit (rating eligibility)).
 - **Business trigger:** The consultation is marked completed.
 - **Schema:** [`schemas/appointment/appointment-completed.schema.json`](schemas/appointment/appointment-completed.schema.json)
-- **Status:** Topology ready. queue-resource-service consumer implemented; publisher pending. medical-records and doctor-availability consumers pending.
+- **Status:** Implemented: appointment-service publishes it; queue-resource-service, medical-records-service and doctor-availability-service consume it.
 
 | Field | Type | Required | Description |
 |---|---|---|---|
@@ -183,10 +182,10 @@ Every event uses the common envelope of report section 6.5
 
 - **Description:** Published by appointment-service's scheduled job when it cancels a late appointment. Not published together with appointment.cancelled.
 - **`event_type`:** `AppointmentAutoCancelledLate`. **Publisher:** appointment-service. **`aggregate_id`:** identifier of the appointment.
-- **Consumers:** notification-service (tell the patient); queue-resource-service (remove the entry).
+- **Consumers:** notification-service (tell the patient); queue-resource-service (remove the entry); doctor-availability-service (free the slot).
 - **Business trigger:** The scheduled job cancels an appointment past its grace period.
 - **Schema:** [`schemas/appointment/appointment-auto-cancelled-late.schema.json`](schemas/appointment/appointment-auto-cancelled-late.schema.json)
-- **Status:** Topology ready. queue-resource-service consumer implemented; publisher pending.
+- **Status:** Implemented: appointment-service publishes it through its outbox; the consumers listed are implemented.
 
 | Field | Type | Required | Description |
 |---|---|---|---|
@@ -204,10 +203,10 @@ Every event uses the common envelope of report section 6.5
 
 - **Description:** Published by appointment-service for each appointment it cancels after consuming doctor.absence_recorded. Reuse the correlation_id of that absence event. Not published together with appointment.cancelled.
 - **`event_type`:** `AppointmentCancelledDoctorAbsent`. **Publisher:** appointment-service. **`aggregate_id`:** identifier of the appointment.
-- **Consumers:** notification-service (tell the patient the doctor is absent); queue-resource-service (remove the entry).
+- **Consumers:** notification-service (tell the patient the doctor is absent); queue-resource-service (remove the entry); doctor-availability-service (free the slot).
 - **Business trigger:** appointment-service consumes `doctor.absence_recorded` and cancels each appointment in the range.
 - **Schema:** [`schemas/appointment/appointment-cancelled-doctor-absent.schema.json`](schemas/appointment/appointment-cancelled-doctor-absent.schema.json)
-- **Status:** Topology ready. queue-resource-service consumer implemented; publisher pending.
+- **Status:** Implemented: appointment-service publishes it through its outbox; the consumers listed are implemented.
 
 | Field | Type | Required | Description |
 |---|---|---|---|
@@ -229,7 +228,7 @@ Every event uses the common envelope of report section 6.5
 - **Consumers:** queue-resource-service (remove the entry).
 - **Business trigger:** Staff mark that the patient did not come.
 - **Schema:** [`schemas/appointment/appointment-no-show.schema.json`](schemas/appointment/appointment-no-show.schema.json)
-- **Status:** Topology ready. queue-resource-service consumer implemented; publisher pending.
+- **Status:** Implemented: appointment-service publishes it through its outbox; the consumers listed are implemented.
 
 | Field | Type | Required | Description |
 |---|---|---|---|
@@ -250,7 +249,7 @@ Every event uses the common envelope of report section 6.5
 - **Consumers:** queue-resource-service (remove the entry).
 - **Business trigger:** The appointment reaches status `EXPIRED`.
 - **Schema:** [`schemas/appointment/appointment-expired.schema.json`](schemas/appointment/appointment-expired.schema.json)
-- **Status:** Topology ready. queue-resource-service consumer implemented; publisher pending.
+- **Status:** Implemented: appointment-service publishes it through its outbox; the consumers listed are implemented.
 
 | Field | Type | Required | Description |
 |---|---|---|---|
@@ -271,7 +270,7 @@ Every event uses the common envelope of report section 6.5
 - **Consumers:** appointment-service (cancel the appointments in the range); notification-service (inform the affected patients).
 - **Business trigger:** A doctor's absence is recorded.
 - **Schema:** [`schemas/doctor/doctor-absence-recorded.schema.json`](schemas/doctor/doctor-absence-recorded.schema.json)
-- **Status:** Topology ready; publisher and consumers pending.
+- **Status:** Implemented: doctor-availability-service publishes it through its outbox; appointment-service and notification-service consume it.
 
 | Field | Type | Required | Description |
 |---|---|---|---|
@@ -290,7 +289,7 @@ Every event uses the common envelope of report section 6.5
 - **Consumers:** doctor-availability-service (update the average rating and rating count).
 - **Business trigger:** A patient rates a completed appointment (feedback-service has checked it is completed and not already rated).
 - **Schema:** [`schemas/doctor/doctor-rated.schema.json`](schemas/doctor/doctor-rated.schema.json)
-- **Status:** Topology ready; publisher and consumers pending.
+- **Status:** Implemented: feedback-service publishes it through its outbox; doctor-availability-service consumes it.
 
 | Field | Type | Required | Description |
 |---|---|---|---|
@@ -308,7 +307,7 @@ Every event uses the common envelope of report section 6.5
 - **Consumers:** notification-service (tell the patient a report is available).
 - **Business trigger:** A doctor saves the report of a consultation.
 - **Schema:** [`schemas/report/report-created.schema.json`](schemas/report/report-created.schema.json)
-- **Status:** Topology ready; publisher and consumers pending.
+- **Status:** Implemented: medical-records-service publishes it through its outbox; notification-service consumes it.
 
 | Field | Type | Required | Description |
 |---|---|---|---|
@@ -354,7 +353,7 @@ Recorded so they are not silently invented later.
 - **Commands.** Events describe what happened. A service never publishes `appointment.cancel` to ask another service to act.
 - **PII-rich events.** Names, emails, phone numbers, free-text medical data and full database entities are excluded. Consumers use identifiers and their own data or synchronous APIs.
 
-## Open questions
+## Decisions on earlier open questions
 
-1. **Appointment status names.** These events follow appointment-service's README (`CONFIRMED`, `CHECKED_IN`, `COMPLETED`, `CANCELLED`, `AUTO_CANCELLED_LATE`, `CANCELLED_DOCTOR_ABSENT`) and report section 6.5. Its current code (`AppointmentStatus`, branch `feature/appointment-service`) has `REQUESTED`, `RESERVED`, `REJECTED`, `CANCELLED`, `COMPLETED` and `EXPIRED`: no check-in status, no no-show and no cause-specific cancellations. appointment-service and these contracts must be aligned before it publishes.
-2. **Notification contact data.** Events carry identifiers only. notification-service gets contact details from user-auth-service or keeps its own contact projection.
+1. **Appointment status names (decided 2026-12-09).** appointment-service adopts the statuses these events describe: `CONFIRMED`, `CHECKED_IN`, `COMPLETED`, `CANCELLED`, `AUTO_CANCELLED_LATE`, `CANCELLED_DOCTOR_ABSENT`, `NO_SHOW` and `EXPIRED`. The earlier statuses of branch `feature/appointment-service` (`REQUESTED`, `RESERVED`, `REJECTED`, ...) were replaced when that branch was merged into develop; the contracts did not change.
+2. **Notification contact data (decided 2026-12-09).** notification-service asks user-auth-service (`GET /internal/v1/users/{id}/contact`, with its Keycloak service account) and caches the answer for a few minutes. It keeps no copy, so events never need to carry personal data.

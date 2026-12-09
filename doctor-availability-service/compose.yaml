@@ -1,15 +1,13 @@
 # Doctor & Availability Service (MS2) with its own PostgreSQL, plus the shared CliniLink broker (../message-broker).
 #   cp .env.example .env        # once: dev-only values
-#   docker compose --profile planned up -d --build   # database, broker and service
-# TEMPLATE: app/main.py (the FastAPI app) does not exist yet, so the service and its database are in
-# the "planned" profile and a plain `up` (here or in the root compose.yaml) does not build it.
+#   docker compose up -d --build   # database, broker and service
+# Access tokens come from Keycloak (../user-auth-service/keycloak), started by the root compose.yaml.
 
 include:
   - ../message-broker/compose.yaml
 
 services:
   doctor-availability-db:
-    profiles: ["planned"]
     image: postgres:17.2-bookworm
     restart: unless-stopped
     environment:
@@ -29,7 +27,6 @@ services:
       start_period: 10s
 
   doctor-availability-service:
-    profiles: ["planned"]
     build: .
     image: clinilink/doctor-availability-service:dev
     restart: unless-stopped
@@ -40,6 +37,12 @@ services:
       DOCTOR_DB_HOST: doctor-availability-db
       DOCTOR_DB_PORT: "5432"
       RABBITMQ_URL: amqp://clinilink:clinilink@rabbitmq:5672/clinilink
+      # Keys from inside the network; the issuer is the URL browsers sign in with.
+      AUTH_JWKS_URL: http://keycloak:8080/realms/clinilink/protocol/openid-connect/certs
+      AUTH_ISSUER: http://localhost:${KEYCLOAK_HTTP_PORT:-8080}/realms/clinilink
+      INTERNAL_CLIENT_IDS: ${DOCTOR_INTERNAL_CLIENT_IDS:-appointment-service}
+      # Dev only: demo facilities and doctors (the first one is doctor@clinilink.test).
+      SEED_DEV_DATA: ${DOCTOR_SEED_DEV_DATA:-true}
     ports:
       - "127.0.0.1:${DOCTOR_HOST_PORT:-8002}:8000"
     depends_on:

@@ -1,15 +1,13 @@
 # Appointment Service (MS3) with its own PostgreSQL, plus the shared CliniLink broker (../message-broker).
 #   cp .env.example .env        # once: dev-only values
-#   docker compose --profile planned up -d --build   # database, broker and service
-# TEMPLATE: this folder has no code on this branch yet (see the feature/appointment-service branch), so the service and its database are in
-# the "planned" profile and a plain `up` (here or in the root compose.yaml) does not build it.
+#   docker compose up -d --build   # database, broker and service
+# Keycloak and doctor-availability-service come from the root compose.yaml (../run.sh).
 
 include:
   - ../message-broker/compose.yaml
 
 services:
   appointment-db:
-    profiles: ["planned"]
     image: postgres:17.2-bookworm
     restart: unless-stopped
     environment:
@@ -29,7 +27,6 @@ services:
       start_period: 10s
 
   appointment-service:
-    profiles: ["planned"]
     build: .
     image: clinilink/appointment-service:dev
     restart: unless-stopped
@@ -39,7 +36,16 @@ services:
     environment:
       APPOINTMENT_DB_HOST: appointment-db
       APPOINTMENT_DB_PORT: "5432"
+      DATABASE_URL: postgresql+psycopg://${APPOINTMENT_DB_USER:-appointment_user}:${APPOINTMENT_DB_PASSWORD:-local_dev_password}@appointment-db:5432/${APPOINTMENT_DB_NAME:-appointment_db}
       RABBITMQ_URL: amqp://clinilink:clinilink@rabbitmq:5672/clinilink
+      # Keys from inside the network; the issuer is the URL browsers sign in with.
+      AUTH_JWKS_URL: http://keycloak:8080/realms/clinilink/protocol/openid-connect/certs
+      AUTH_ISSUER: http://localhost:${KEYCLOAK_HTTP_PORT:-8080}/realms/clinilink
+      INTERNAL_CLIENT_IDS: ${APPOINTMENT_INTERNAL_CLIENT_IDS:-feedback-service,medical-records-service}
+      # Slot checks: directly to doctor-availability-service, with this service's own account.
+      DOCTOR_AVAILABILITY_URL: http://doctor-availability-service:8000
+      KEYCLOAK_TOKEN_URL: http://keycloak:8080/realms/clinilink/protocol/openid-connect/token
+      APPOINTMENT_KC_CLIENT_SECRET: ${APPOINTMENT_KC_CLIENT_SECRET:?set APPOINTMENT_KC_CLIENT_SECRET in appointment-service/.env}
     ports:
       - "127.0.0.1:${APPOINTMENT_HOST_PORT:-8003}:8000"
     depends_on:

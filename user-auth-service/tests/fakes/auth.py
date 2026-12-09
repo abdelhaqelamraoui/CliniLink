@@ -34,6 +34,7 @@ def principal(
     first_name: str | None = "Pauline",
     last_name: str | None = "Martin",
     roles: frozenset[RoleName] = frozenset({RoleName.PATIENT}),
+    client_id: str | None = "clinilink-web",
 ) -> Principal:
     return Principal(
         user_id=user_id,
@@ -42,4 +43,5 @@ def principal(
         first_name=first_name,
         last_name=last_name,
         roles=roles,
+        client_id=client_id,
     )

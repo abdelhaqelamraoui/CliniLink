@@ -15,7 +15,7 @@ export default async function DoctorReportsPage({ searchParams }: PageProps<"/[l
     listDoctorAppointments(session, session.user.id, todayIso()),
     listDoctorReports(session, session.user.id),
   ]);
-  const pending = agenda.filter((a) => (a.status === "COMPLETED" || a.status === "CHECKED_IN") && !a.hasReport);
+  const pending = agenda.filter((a) => a.status === "COMPLETED" && !a.hasReport);
   const preselected = typeof query.appointment === "string" ? query.appointment : undefined;
   const r = t.doctor.reports;
 

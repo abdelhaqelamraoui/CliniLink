@@ -19,6 +19,9 @@ class Principal:
     first_name: str | None
     last_name: str | None
     roles: frozenset[RoleName]  # CliniLink roles only; other realm roles are dropped
+    # The Keycloak client the token was issued to (``azp``). For a service account
+    # (client-credentials grant) this names the calling service.
+    client_id: str | None = None
 
 
 class TokenValidator(Protocol):

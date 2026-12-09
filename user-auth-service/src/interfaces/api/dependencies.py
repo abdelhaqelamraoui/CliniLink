@@ -38,6 +38,8 @@ class Container:
     # Empty policy = nobody is allowed anything (deny by default).
     policy: Mapping[RoleName, Role] = field(default_factory=dict)
     internal_api_key: str | None = None
+    # Keycloak clients whose service-account tokens may call /internal/v1.
+    internal_client_ids: frozenset[str] = frozenset()
     session_revoker: SessionRevoker | None = None
     auth_redirects: AuthRedirectService | None = None
     logout_client_ids: frozenset[str] = frozenset({"clinilink-web"})

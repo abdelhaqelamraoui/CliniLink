@@ -108,6 +108,48 @@
         "title": "ChangeRoleRequest",
         "type": "object"
       },
+      "ContactResponse": {
+        "properties": {
+          "email": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Null unless the account is ACTIVE.",
+            "title": "Email"
+          },
+          "first_name": {
+            "title": "First Name",
+            "type": "string"
+          },
+          "last_name": {
+            "title": "Last Name",
+            "type": "string"
+          },
+          "status": {
+            "title": "Status",
+            "type": "string"
+          },
+          "user_id": {
+            "format": "uuid",
+            "title": "User Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "user_id",
+          "status",
+          "email",
+          "first_name",
+          "last_name"
+        ],
+        "title": "ContactResponse",
+        "type": "object"
+      },
       "CreateUserRequest": {
         "additionalProperties": false,
         "description": "An administrator creates an account for a doctor, staff member or administrator.",
@@ -837,7 +879,7 @@
     },
     "securitySchemes": {
       "InternalApiKey": {
-        "description": "Shared secret between CliniLink services (env MS1_INTERNAL_API_KEY). Internal endpoints must never be reachable from the public network.",
+        "description": "Shared secret between CliniLink services (env MS1_INTERNAL_API_KEY), for manual use. Services send a service-account token instead. Internal endpoints must never be reachable from the public network.",
         "in": "header",
         "name": "X-Internal-Api-Key",
         "type": "apiKey"
@@ -2664,7 +2706,7 @@
                 }
               }
             },
-            "description": "Missing or invalid internal key",
+            "description": "No allowed service-account token and no valid internal key",
             "media_type": "application/problem+json"
           },
           "422": {
@@ -2681,6 +2723,9 @@
         "security": [
           {
             "InternalApiKey": []
+          },
+          {
+            "KeycloakBearer": []
           }
         ],
         "summary": "Bootstrap snapshot of every staff assignment",
@@ -2724,7 +2769,7 @@
                 }
               }
             },
-            "description": "Missing or invalid internal key",
+            "description": "No allowed service-account token and no valid internal key",
             "media_type": "application/problem+json"
           },
           "404": {
@@ -2752,9 +2797,86 @@
         "security": [
           {
             "InternalApiKey": []
+          },
+          {
+            "KeycloakBearer": []
           }
         ],
         "summary": "Status, role, permissions and staff assignments of a user",
+        "tags": [
+          "internal (service to service)"
+        ]
+      }
+    },
+    "/internal/v1/users/{user_id}/contact": {
+      "get": {
+        "description": "For notification-service, which receives events that carry identifiers only. Deny by default: `email` is null unless the account is ACTIVE. Callers may cache the answer for a few minutes but must not keep a copy.",
+        "operationId": "contact_internal_v1_users__user_id__contact_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "user_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "User Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ContactResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "No allowed service-account token and no valid internal key",
+            "media_type": "application/problem+json"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "No such account",
+            "media_type": "application/problem+json"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "InternalApiKey": []
+          },
+          {
+            "KeycloakBearer": []
+          }
+        ],
+        "summary": "How to reach a user: email and name",
         "tags": [
           "internal (service to service)"
         ]

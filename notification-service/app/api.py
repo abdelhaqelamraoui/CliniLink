@@ -1,18 +1,19 @@
 """REST API (reached only through the API Gateway).
 
-The gateway validates the JWT and forwards the caller's identity in the
-X-User-Id and X-User-Roles headers (it must strip any client-supplied values).
+Every request carries the caller's Keycloak access token, which this service validates itself
+(app/auth.py). A user only ever sees their own notifications; the admin view is for staff.
 """
 
 import uuid
 from datetime import datetime, timezone
 from typing import Annotated
 
-from fastapi import APIRouter, Depends, Header, HTTPException, Query
+from fastapi import APIRouter, Depends, HTTPException, Query
 from pydantic import BaseModel, ConfigDict
 from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from app.auth import Principal, current_principal, staff_principal
 from app.db import get_session
 from app.models import Channel, Notification, NotificationStatus, NotificationType
 
@@ -22,16 +23,8 @@ admin = APIRouter(prefix="/admin/notifications", tags=["admin"])
 Session = Annotated[AsyncSession, Depends(get_session)]
 
 
-def current_user(x_user_id: Annotated[uuid.UUID | None, Header()] = None) -> uuid.UUID:
-    if x_user_id is None:
-        raise HTTPException(401, "missing X-User-Id (request must come through the API Gateway)")
-    return x_user_id
-
-
-def staff(x_user_roles: Annotated[str, Header()] = "") -> None:
-    roles = {r.strip().upper() for r in x_user_roles.split(",")}
-    if not roles & {"STAFF", "ADMIN", "SUPER_ADMIN"}:
-        raise HTTPException(403, "staff only")
+def current_user(principal: Annotated[Principal, Depends(current_principal)]) -> uuid.UUID:
+    return principal.user_id
 
 
 UserId = Annotated[uuid.UUID, Depends(current_user)]
@@ -103,7 +96,7 @@ async def mark_all_read(s: Session, user: UserId) -> dict:
     return {"updated": len(rows)}
 
 
-@admin.get("", response_model=list[NotificationOut], dependencies=[Depends(staff)])
+@admin.get("", response_model=list[NotificationOut], dependencies=[Depends(staff_principal)])
 async def list_all(s: Session, status: NotificationStatus | None = None,
                    recipient_id: uuid.UUID | None = None, limit: int = Query(100, le=500), offset: int = 0):
     """Back-office view, e.g. ?status=FAILED to see notifications that exhausted their retries."""

@@ -66,7 +66,7 @@ The complete event contract is in [`shared/events/event-catalog.md`](../shared/e
 | `notification-service.doctor-absence` | notification-service | `doctor.absence_recorded` |
 | `queue-resource-service.appointment-events` | queue-resource-service | `appointment.*` |
 | `doctor-availability-service.doctor-rated` | doctor-availability-service | `doctor.rated` |
-| `doctor-availability-service.appointment-completed` | doctor-availability-service | `appointment.completed` |
+| `doctor-availability-service.appointment-events` | doctor-availability-service | `appointment.*` |
 | `medical-records-service.appointment-completed` | medical-records-service | `appointment.completed` |
 | `notification-service.report-events` | notification-service | `report.created` |
 

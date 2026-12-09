@@ -79,6 +79,7 @@ def build_container(settings: Settings) -> Container:
         identity=identity,
         policy=policy,
         internal_api_key=settings.internal_api_key.get_secret_value(),
+        internal_client_ids=frozenset(split_csv(settings.internal_client_ids)),
         session_revoker=revoker,
         auth_redirects=redirects,
         logout_client_ids=frozenset(split_csv(settings.auth_logout_client_ids)),

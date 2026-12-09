@@ -115,7 +115,7 @@
          }
       },
       {
-         "name": "doctor-availability-service.appointment-completed",
+         "name": "doctor-availability-service.appointment-events",
          "vhost": "clinilink",
          "durable": true,
          "auto_delete": false,
@@ -123,7 +123,7 @@
             "x-queue-type": "quorum",
             "x-delivery-limit": 3,
             "x-dead-letter-exchange": "clinilink.dlx",
-            "x-dead-letter-routing-key": "doctor-availability-service.appointment-completed"
+            "x-dead-letter-routing-key": "doctor-availability-service.appointment-events"
          }
       },
       {
@@ -193,7 +193,7 @@
          }
       },
       {
-         "name": "doctor-availability-service.appointment-completed.dlq",
+         "name": "doctor-availability-service.appointment-events.dlq",
          "vhost": "clinilink",
          "durable": true,
          "auto_delete": false,
@@ -263,9 +263,9 @@
       {
          "source": "clinilink.events",
          "vhost": "clinilink",
-         "destination": "doctor-availability-service.appointment-completed",
+         "destination": "doctor-availability-service.appointment-events",
          "destination_type": "queue",
-         "routing_key": "appointment.completed",
+         "routing_key": "appointment.*",
          "arguments": {}
       },
       {
@@ -327,9 +327,9 @@
       {
          "source": "clinilink.dlx",
          "vhost": "clinilink",
-         "destination": "doctor-availability-service.appointment-completed.dlq",
+         "destination": "doctor-availability-service.appointment-events.dlq",
          "destination_type": "queue",
-         "routing_key": "doctor-availability-service.appointment-completed",
+         "routing_key": "doctor-availability-service.appointment-events",
          "arguments": {}
       },
       {

@@ -10,6 +10,8 @@ export const statusTone: Record<AppointmentStatus, Tone> = {
   CHECKED_IN: "sky",
   COMPLETED: "emerald",
   CANCELLED: "rose",
+  AUTO_CANCELLED_LATE: "rose",
+  CANCELLED_DOCTOR_ABSENT: "rose",
   NO_SHOW: "amber",
   EXPIRED: "slate",
 };

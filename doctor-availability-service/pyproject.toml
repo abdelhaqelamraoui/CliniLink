@@ -9,7 +9,8 @@ line-length = 88
 exclude = [
     ".venv",
     "app_backup",
-    "alembic/versions"
+    "alembic/versions",
+    "migrations/versions"
 ]
 
 [tool.ruff.lint]

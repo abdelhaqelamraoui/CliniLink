@@ -1,26 +1,18 @@
+from uuid import UUID
 
-from app.application.dto.get_patient_appointments_request import (
-    GetPatientAppointmentsRequest,
-)
+from app.application.dto.viewer import Viewer
+from app.application.exceptions.appointment_exceptions import AccessDeniedError
+from app.application.interfaces.unit_of_work import UnitOfWork
 from app.domain.entities.appointment import Appointment
-from app.domain.repositories.appointment_repository import AppointmentRepository
 
 
 class GetPatientAppointmentsUseCase:
-    """Retrieve all appointments belonging to a patient."""
+    """A patient's history (newest first): the patient themself, or staff."""
 
-    def __init__(
-        self,
-        appointment_repository: AppointmentRepository,
-    ) -> None:
-        self.appointment_repository = appointment_repository
+    def __init__(self, unit_of_work: UnitOfWork) -> None:
+        self.unit_of_work = unit_of_work
 
-    def execute(
-        self,
-        request: GetPatientAppointmentsRequest,
-    ) -> list[Appointment]:
-        """Retrieve and return the patient's appointment history."""
-
-        return self.appointment_repository.find_by_patient_id(
-            request.patient_id
-        )
+    def execute(self, patient_id: UUID, viewer: Viewer) -> list[Appointment]:
+        if viewer.user_id != patient_id and not viewer.is_staff:
+            raise AccessDeniedError("You can only see your own appointments.")
+        return self.unit_of_work.appointment_repository.find_by_patient_id(patient_id)

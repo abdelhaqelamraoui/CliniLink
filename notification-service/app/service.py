@@ -10,14 +10,29 @@ from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
 from app import messages
 from app.config import Settings
-from app.events import AppointmentEvent, AppointmentEventType as T, DoctorAbsenceRecorded
-from app.models import Channel, Notification, NotificationStatus, NotificationType, ProcessedEvent
+from app.contacts import Contact, ContactDirectory
+from app.events import (
+    AppointmentPayload,
+    DoctorAbsencePayload,
+    EventEnvelope,
+    Kind,
+    ReportCreatedPayload,
+)
+from app.models import (
+    AggregateVersion,
+    Channel,
+    Notification,
+    NotificationStatus,
+    NotificationType,
+    ProcessedEvent,
+)
 from app.senders import Sender
 
 log = logging.getLogger(__name__)
 
-_CANCELLED = {T.CANCELLED, T.AUTO_CANCELLED_LATE, T.CANCELLED_DOCTOR_ABSENT}
-_ENDS_REMINDERS = _CANCELLED | {T.RESCHEDULED, T.CHECKED_IN, T.COMPLETED}
+# Every appointment event after the booking ends the reminders already scheduled.
+_ENDS_REMINDERS = {k for k in Kind if k.is_appointment} - {Kind.BOOKED}
+_SCHEDULES_REMINDERS = {Kind.BOOKED, Kind.RESCHEDULED}
 
 
 def _now() -> datetime:
@@ -26,49 +41,88 @@ def _now() -> datetime:
 
 class NotificationService:
     def __init__(self, session_factory: async_sessionmaker[AsyncSession], settings: Settings,
-                 senders: dict[Channel, Sender]):
+                 senders: dict[Channel, Sender], contacts: ContactDirectory):
         self.sessions = session_factory
         self.settings = settings
         self.senders = senders
+        self.contacts = contacts
 
     # ------------------------------------------------------------------ events
-    async def on_appointment_event(self, ev: AppointmentEvent) -> bool:
-        """Returns False if the event was already processed (duplicate delivery)."""
+    async def handle(self, kind: Kind, env: EventEnvelope) -> bool:
+        """Apply one event. Returns False if it was a duplicate or arrived out of order.
+
+        Raises pydantic.ValidationError for a malformed payload (permanent) and
+        ContactUnavailable when user-auth-service cannot answer (transient)."""
+        if kind.is_appointment:
+            return await self._on_appointment(kind, env, AppointmentPayload.model_validate(env.payload))
+        if kind is Kind.DOCTOR_ABSENCE_RECORDED:
+            return await self._on_doctor_absence(env, DoctorAbsencePayload.model_validate(env.payload))
+        return await self._on_report_created(env, ReportCreatedPayload.model_validate(env.payload))
+
+    async def _on_appointment(self, kind: Kind, env: EventEnvelope, p: AppointmentPayload) -> bool:
+        appointment_id = env.aggregate_id
+        start = self._local(p.appointment_date, p.start_time)
+        notice = None
+        if kind in (Kind.BOOKED, Kind.RESCHEDULED, Kind.CANCELLED, Kind.AUTO_CANCELLED_LATE,
+                    Kind.CANCELLED_DOCTOR_ABSENT):
+            # Look the people up before opening the transaction: these are network calls.
+            patient, doctor = await self.contacts.get(p.patient_id), await self.contacts.get(p.doctor_id)
+            notice = self._appointment_notice(kind, p, start, patient, doctor)
+        else:
+            patient = doctor = None
+
         async with self.sessions() as s, s.begin():
-            if not await self._claim(s, ev.event_id):
+            if not await self._claim(s, env):
                 return False
-
-            if ev.event_type in _ENDS_REMINDERS:
-                await self._cancel_reminders(s, ev.appointment_id)
-
-            if ev.event_type == T.BOOKED:
-                self._notify(s, ev, NotificationType.BOOKING_CONFIRMATION, *messages.booking_confirmation(ev))
-            elif ev.event_type == T.CANCELLED_DOCTOR_ABSENT:
-                self._notify(s, ev, NotificationType.ABSENCE_ALERT, *messages.absence_alert_patient(ev))
-            elif ev.event_type in _CANCELLED or ev.event_type == T.RESCHEDULED:
-                self._notify(s, ev, NotificationType.CHANGE_ALERT, *messages.change_alert(ev))
-
-            if ev.event_type in (T.BOOKED, T.RESCHEDULED):
+            if kind in _ENDS_REMINDERS:
+                await self._cancel_reminders(s, appointment_id)
+            if notice:
+                type_, subject, body = notice
+                self._add(s, p.patient_id, patient, appointment_id, type_, subject, body)
+            if kind in _SCHEDULES_REMINDERS:
                 for hours in self.settings.reminder_offsets:
-                    at = ev.start_time - timedelta(hours=hours)
+                    at = start - timedelta(hours=hours)
                     if at > _now():
-                        self.schedule_reminder(s, ev, at, hours)
+                        subject, body = messages.reminder(patient, doctor, start, hours)
+                        self._add(s, p.patient_id, patient, appointment_id,
+                                  NotificationType.APPOINTMENT_REMINDER, subject, body, at)
         return True
 
-    async def on_doctor_absence(self, ev: DoctorAbsenceRecorded) -> bool:
-        # Patients are alerted through the AppointmentEvent(CANCELLED_DOCTOR_ABSENT) that the
-        # Appointment Service publishes for each affected appointment; here we confirm to the doctor.
+    def _appointment_notice(self, kind: Kind, p: AppointmentPayload, start: datetime,
+                            patient: Contact | None, doctor: Contact | None
+                            ) -> tuple[NotificationType, str, str]:
+        if kind is Kind.BOOKED:
+            return NotificationType.BOOKING_CONFIRMATION, *messages.booking_confirmation(patient, doctor, start)
+        if kind is Kind.RESCHEDULED:
+            previous = (self._local(p.previous_appointment_date, p.previous_start_time)
+                        if p.previous_appointment_date and p.previous_start_time else None)
+            return NotificationType.CHANGE_ALERT, *messages.rescheduled(patient, doctor, start, previous)
+        if kind is Kind.AUTO_CANCELLED_LATE:
+            return NotificationType.CHANGE_ALERT, *messages.auto_cancelled_late(patient, doctor, start)
+        if kind is Kind.CANCELLED_DOCTOR_ABSENT:
+            return NotificationType.ABSENCE_ALERT, *messages.absence_alert_patient(patient, doctor, start)
+        return NotificationType.CHANGE_ALERT, *messages.cancelled(patient, doctor, start)
+
+    async def _on_doctor_absence(self, env: EventEnvelope, p: DoctorAbsencePayload) -> bool:
+        # Patients are alerted through the appointment.cancelled_doctor_absent event that
+        # appointment-service publishes for each affected appointment; here we confirm to the doctor.
+        doctor = await self.contacts.get(p.doctor_id)
+        subject, body = messages.absence_alert_doctor(doctor, p.from_date, p.to_date)
         async with self.sessions() as s, s.begin():
-            if not await self._claim(s, ev.event_id):
+            if not await self._claim(s, env):
                 return False
-            subject, body = messages.absence_alert_doctor(ev)
-            self._add(s, ev.doctor_id, ev.doctor_email, None, NotificationType.ABSENCE_ALERT, subject, body)
+            self._add(s, p.doctor_id, doctor, None, NotificationType.ABSENCE_ALERT, subject, body)
         return True
 
-    def schedule_reminder(self, s: AsyncSession, ev: AppointmentEvent, at: datetime, hours_before: int) -> None:
-        subject, body = messages.reminder(ev, hours_before)
-        self._add(s, ev.patient_id, ev.patient_email, ev.appointment_id,
-                  NotificationType.APPOINTMENT_REMINDER, subject, body, at)
+    async def _on_report_created(self, env: EventEnvelope, p: ReportCreatedPayload) -> bool:
+        patient, doctor = await self.contacts.get(p.patient_id), await self.contacts.get(p.doctor_id)
+        subject, body = messages.report_available(patient, doctor)
+        async with self.sessions() as s, s.begin():
+            if not await self._claim(s, env):
+                return False
+            self._add(s, p.patient_id, patient, p.appointment_id,
+                      NotificationType.REPORT_AVAILABLE, subject, body)
+        return True
 
     # ---------------------------------------------------------------- dispatch
     async def dispatch_pending(self) -> int:
@@ -111,11 +165,24 @@ class NotificationService:
             n.last_error = None
 
     # ----------------------------------------------------------------- helpers
-    async def _claim(self, s: AsyncSession, event_id: uuid.UUID) -> bool:
-        if await s.get(ProcessedEvent, event_id):
-            log.info("duplicate event %s ignored", event_id)
+    def _local(self, d, t) -> datetime:
+        return datetime.combine(d, t, tzinfo=self.settings.clinic_tz)
+
+    async def _claim(self, s: AsyncSession, env: EventEnvelope) -> bool:
+        """Idempotency (event_id) and ordering (aggregate_version) checks, in the caller's transaction."""
+        if await s.get(ProcessedEvent, env.event_id):
+            log.info("duplicate event %s ignored", env.event_id)
             return False
-        s.add(ProcessedEvent(event_id=event_id))
+        s.add(ProcessedEvent(event_id=env.event_id))
+        last = await s.get(AggregateVersion, env.aggregate_id)
+        if last is not None and last.version >= env.aggregate_version:
+            log.info("event %s (version %s) is older than version %s of %s: ignored",
+                     env.event_id, env.aggregate_version, last.version, env.aggregate_id)
+            return False
+        if last is None:
+            s.add(AggregateVersion(aggregate_id=env.aggregate_id, version=env.aggregate_version))
+        else:
+            last.version = env.aggregate_version
         return True
 
     async def _cancel_reminders(self, s: AsyncSession, appointment_id: uuid.UUID) -> None:
@@ -126,18 +193,16 @@ class NotificationService:
                 Notification.status == NotificationStatus.FAILED),
         ))
 
-    def _notify(self, s: AsyncSession, ev: AppointmentEvent, type_: NotificationType,
-                subject: str, body: str) -> None:
-        self._add(s, ev.patient_id, ev.patient_email, ev.appointment_id, type_, subject, body)
-
-    def _add(self, s: AsyncSession, recipient_id: uuid.UUID, email: str | None,
+    def _add(self, s: AsyncSession, recipient_id: uuid.UUID, contact: Contact | None,
              appointment_id: uuid.UUID | None, type_: NotificationType, subject: str, body: str,
              at: datetime | None = None) -> None:
         """One notification per channel: always in-app, plus email when an address is known."""
+        email = contact.email if contact else None
         channels = [Channel.IN_APP] + ([Channel.EMAIL] if email else [])
         for ch in channels:
             s.add(Notification(
                 recipient_id=recipient_id, recipient_email=email if ch == Channel.EMAIL else None,
                 appointment_id=appointment_id, type=type_, channel=ch, subject=subject,
-                content=body, scheduled_at=at or _now(), status=NotificationStatus.PENDING, retry_count=0,
+                content=body, scheduled_at=(at or _now()).astimezone(timezone.utc),
+                status=NotificationStatus.PENDING, retry_count=0,
             ))

@@ -4,7 +4,6 @@
 #
 #   ./run.sh                 build and start everything, wait until healthy, print the URLs
 #   ./run.sh up --no-build   start without rebuilding images
-#   ./run.sh up --planned    also start the services without code yet (fails until they have code)
 #   ./run.sh ports           check that no two services share a host port and that all are free
 #   ./run.sh status          containers and their health
 #   ./run.sh logs [service]  follow logs (all services, or one)
@@ -57,7 +56,7 @@ published_ports() {
 # 1) No two services may publish the same host port, in ANY profile: the second could not start.
 # 2) Every port must be free, or already held by this project's own containers.
 check_ports() {
-  local all_profiles=(--profile app --profile planned --profile tools --profile dev
+  local all_profiles=(--profile app --profile tools --profile dev
                       --profile prodlike --profile monitoring)
   local dups
   dups=$(docker compose "${all_profiles[@]}" config 2>/dev/null \
@@ -93,7 +92,11 @@ ${G}CliniLink is up.${N}
   Frontend              http://localhost:3000
   API gateway           http://localhost:8090      (health: /health/ready)
   user-auth-service     http://localhost:8000/docs
+  doctor-availability   http://localhost:8002/api/v1/doctors/docs
+  appointment-service   http://localhost:8003/api/v1/appointments/docs
   queue-resource        http://localhost:8004/api/v1/queues/docs
+  feedback-service      http://localhost:8005/api/v1/ratings/docs
+  medical-records       http://localhost:8006/api/v1/reports/docs
   notification-service  http://localhost:8007/docs
   Keycloak              http://localhost:8080      (realm clinilink)
   RabbitMQ UI           http://localhost:15672     (clinilink / clinilink)
@@ -108,7 +111,6 @@ cmd_up() {
   for arg in "$@"; do
     case "$arg" in
       --no-build) build=() ;;
-      --planned)  PROFILES+=(--profile planned) ;;
       *) die "unknown option for up: $arg" ;;
     esac
   done
@@ -145,7 +147,7 @@ cmd_up() {
 cmd_reset() {
   read -r -p "Delete every CliniLink container AND its data (databases, broker, Keycloak)? [y/N] " ok
   [ "$ok" = y ] || [ "$ok" = Y ] || { info "nothing deleted"; exit 0; }
-  compose --profile planned --profile tools down -v --remove-orphans
+  compose --profile tools down -v --remove-orphans
 }
 
 case "${1:-up}" in
@@ -153,8 +155,8 @@ case "${1:-up}" in
   ports)   check_docker; ensure_env_files; check_ports; info "ports OK: every host port is unique and free" ;;
   status)  check_docker; compose ps -a ;;
   logs)    check_docker; shift; compose logs -f --tail 100 "$@" ;;
-  stop)    check_docker; compose --profile planned stop ;;
-  down)    check_docker; compose --profile planned --profile tools down --remove-orphans ;;
+  stop)    check_docker; compose stop ;;
+  down)    check_docker; compose --profile tools down --remove-orphans ;;
   reset)   check_docker; cmd_reset ;;
   -h|--help|help) sed -n '2,14p' "$0" | sed 's/^# \{0,1\}//' ;;
   *) die "unknown command: $1 (try ./run.sh help)" ;;

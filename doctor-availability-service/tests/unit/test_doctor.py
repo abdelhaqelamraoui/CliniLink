@@ -1,49 +1,41 @@
 from decimal import Decimal
 from uuid import uuid4
 
-from app.domain.entities.doctor import Doctor
+import pytest
+
+from app.domain.entities.doctor import Doctor, Specialty
 from app.domain.value_objects.money import Money
 
 
-def test_create_doctor_with_uml_attributes():
-    doctor_id = uuid4()
-    user_id = uuid4()
-    facility_id = uuid4()
-    price = Money(amount=Decimal("60.00"))
-
-    doctor = Doctor(
-        id=doctor_id,
-        user_id=user_id,
-        facility_id=facility_id,
-        name="Alex Martin",
-        specialty="Cardiology",
-        consultation_price=price,
-        average_rating=4.5,
-        rating_count=20,
-    )
-
-    assert doctor.id == doctor_id
-    assert doctor.user_id == user_id
-    assert doctor.facility_id == facility_id
-    assert doctor.name == "Alex Martin"
-    assert doctor.specialty == "Cardiology"
-    assert doctor.consultation_price == price
-    assert doctor.average_rating == 4.5
-    assert doctor.rating_count == 20
-
-
-def test_doctor_consultation_price_is_money():
-    doctor = Doctor(
+def doctor(**overrides) -> Doctor:
+    values = dict(
         id=uuid4(),
-        user_id=uuid4(),
+        first_name="Karim",
+        last_name="Benali",
+        specialty=Specialty.GENERAL,
         facility_id=uuid4(),
-        name="Alex Martin",
-        specialty="Cardiology",
-        consultation_price=Money(amount=Decimal("60.00")),
-        average_rating=0.0,
-        rating_count=0,
+        consultation_price=Money(Decimal("25")),
+    )
+    return Doctor(**(values | overrides))
+
+
+def test_a_doctor_has_defaults_for_rating_and_profile():
+    d = doctor()
+    assert (d.average_rating, d.rating_count, d.languages, d.bio, d.active) == (
+        Decimal("0"),
+        0,
+        [],
+        "",
+        True,
     )
 
-    assert isinstance(doctor.consultation_price, Money)
-    assert doctor.consultation_price.amount == Decimal("60.00")
-    assert doctor.consultation_price.currency == "EUR"
+
+@pytest.mark.parametrize("field", ["first_name", "last_name"])
+def test_names_are_required(field):
+    with pytest.raises(ValueError):
+        doctor(**{field: "  "})
+
+
+def test_price_has_an_upper_bound():
+    with pytest.raises(ValueError):
+        doctor(consultation_price=Money(Decimal("10000.01")))

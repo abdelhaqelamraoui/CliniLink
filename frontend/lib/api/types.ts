@@ -100,7 +100,9 @@ export interface Absence {
 
 // ---------- Appointment Management Service ----------
 
-export type AppointmentStatus = "CONFIRMED" | "CHECKED_IN" | "COMPLETED" | "CANCELLED" | "NO_SHOW" | "EXPIRED";
+export type AppointmentStatus =
+  | "CONFIRMED" | "CHECKED_IN" | "COMPLETED" | "CANCELLED"
+  | "AUTO_CANCELLED_LATE" | "CANCELLED_DOCTOR_ABSENT" | "NO_SHOW" | "EXPIRED";
 
 export interface Appointment {
   id: string;
@@ -109,12 +111,16 @@ export interface Appointment {
   doctorId: string;
   doctorName: string;
   specialty: SpecialtyCode;
+  facilityId?: string;
   facilityName: string;
-  start: string; // ISO date-time
+  start: string; // ISO date-time, clinic-local with offset ("2026-12-14T09:30:00+01:00")
   end: string;
   status: AppointmentStatus;
   price: number;
-  reason?: string;
+  currency?: string;
+  reason?: string | null;
+  cancellationReason?: string | null;
+  version?: number;
   /** Patient already rated this (completed) visit. */
   rated?: boolean;
   /** Doctor already wrote the report. */
@@ -177,10 +183,14 @@ export interface MyQueueEntry {
 export interface MedicalReport {
   id: string;
   appointmentId: string;
+  patientId?: string;
   patientName: string;
+  doctorId?: string;
   doctorName: string;
   specialty: SpecialtyCode;
-  date: string;
+  facilityName?: string;
+  date: string; // visit date, YYYY-MM-DD
+  createdAt?: string;
   diagnosis: string;
   prescription: string;
   notes: string;
@@ -199,6 +209,16 @@ export interface RatingInput {
   appointmentId: string;
   stars: number; // 1..5
   comment?: string;
+}
+
+export interface Rating {
+  id: string;
+  appointmentId: string;
+  doctorId: string;
+  stars: number;
+  comment: string | null;
+  visitDate: string;
+  createdAt: string;
 }
 
 // ---------- Back-office ----------

@@ -1,395 +1,152 @@
-
-from datetime import datetime, timedelta, timezone
+from datetime import datetime, timedelta
 from decimal import Decimal
 from uuid import uuid4
 
 import pytest
 
 from app.domain.entities.appointment import Appointment
-from app.domain.enums.appointment_status import AppointmentStatus
+from app.domain.enums.appointment_status import AppointmentStatus as S
 from app.domain.exceptions.appointment_exceptions import (
     AppointmentCancellationError,
+    AppointmentCheckInError,
     AppointmentReschedulingError,
     InvalidAppointmentPriceError,
     InvalidAppointmentTimeError,
     InvalidAppointmentTransitionError,
+    NoShowError,
 )
 from app.domain.value_objects.money import Money
+from tests.conftest import at
 
 
-@pytest.fixture
-def appointment():
-    start_at = datetime(2027, 3, 15, 10, 0, tzinfo=timezone.utc)
-
+def appointment(start: datetime | None = None, minutes: int = 30) -> Appointment:
+    start = start or at(10)
     return Appointment(
         id=uuid4(),
         patient_id=uuid4(),
         doctor_id=uuid4(),
         facility_id=uuid4(),
-        start_at=start_at,
-        end_at=start_at + timedelta(minutes=30),
-        price=Money(Decimal("50.00"), "EUR"),
+        start_at=start,
+        end_at=start + timedelta(minutes=minutes),
+        price=Money(Decimal("50"), "EUR"),
     )
 
 
-def test_appointment_starts_as_requested(appointment):
-    assert appointment.status == AppointmentStatus.REQUESTED
-    assert appointment.version == 1
-    assert appointment.checked_in_at is None
+def test_a_new_appointment_is_confirmed_at_version_1():
+    a = appointment()
+    assert (a.status, a.version, a.is_active) == (S.CONFIRMED, 1, True)
 
 
-def test_requested_can_become_reserved(appointment):
-    appointment.transition_to(AppointmentStatus.RESERVED)
-    assert appointment.status == AppointmentStatus.RESERVED
+def test_times_must_be_aware_and_ordered():
+    with pytest.raises(InvalidAppointmentTimeError):
+        appointment(start=datetime(2030, 1, 7, 10))
+    with pytest.raises(InvalidAppointmentTimeError):
+        appointment(minutes=0)
 
 
-def test_requested_can_become_rejected(appointment):
-    appointment.transition_to(AppointmentStatus.REJECTED)
-    assert appointment.status == AppointmentStatus.REJECTED
+def test_a_price_is_required():
+    with pytest.raises(InvalidAppointmentPriceError):
+        Appointment(uuid4(), uuid4(), uuid4(), uuid4(), at(10), at(10, 30), None)  # type: ignore[arg-type]
 
 
-def test_reserved_can_become_completed(appointment):
-    appointment.transition_to(AppointmentStatus.RESERVED)
-    appointment.transition_to(AppointmentStatus.COMPLETED)
-    assert appointment.status == AppointmentStatus.COMPLETED
-
-
-def test_invalid_transition_is_rejected(appointment):
-    with pytest.raises(InvalidAppointmentTransitionError):
-        appointment.transition_to(AppointmentStatus.COMPLETED)
-
-
-@pytest.mark.parametrize(
-    "terminal_status",
-    [
-        AppointmentStatus.REJECTED,
-        AppointmentStatus.CANCELLED,
-        AppointmentStatus.COMPLETED,
-        AppointmentStatus.EXPIRED,
-    ],
-)
-def test_terminal_statuses_cannot_transition(appointment, terminal_status):
-    if terminal_status == AppointmentStatus.REJECTED:
-        appointment.transition_to(AppointmentStatus.REJECTED)
-    else:
-        appointment.transition_to(AppointmentStatus.RESERVED)
-        appointment.transition_to(terminal_status)
-
-    with pytest.raises(InvalidAppointmentTransitionError):
-        appointment.transition_to(AppointmentStatus.RESERVED)
-
-
-def test_status_cannot_be_assigned_directly(appointment):
+def test_status_cannot_be_assigned():
     with pytest.raises(AttributeError):
-        appointment.status = AppointmentStatus.RESERVED
+        appointment().status = S.COMPLETED  # type: ignore[misc]
 
 
-def test_reschedule_changes_time_and_increments_version(appointment):
-    appointment.transition_to(AppointmentStatus.RESERVED)
+def test_cancel_records_who_and_why_and_bumps_the_version():
+    a, by = appointment(), uuid4()
+    a.cancel("  Feeling better ", by)
+    assert (a.status, a.cancellation_reason, a.cancelled_by, a.version) == (
+        S.CANCELLED,
+        "Feeling better",
+        by,
+        2,
+    )
+    with pytest.raises(AppointmentCancellationError):
+        a.cancel(None, by)
 
-    new_start_at = datetime(2027, 3, 16, 11, 0, tzinfo=timezone.utc)
-    new_end_at = new_start_at + timedelta(minutes=45)
 
-    appointment.reschedule(new_start_at, new_end_at)
-
-    assert appointment.start_at == new_start_at
-    assert appointment.end_at == new_end_at
-    assert appointment.version == 2
-    assert appointment.status == AppointmentStatus.RESERVED
-
-
-def test_reschedule_rejects_non_reserved_appointment(appointment):
-    new_start_at = datetime(2027, 3, 16, 11, 0, tzinfo=timezone.utc)
-    new_end_at = new_start_at + timedelta(minutes=30)
-
+def test_visit_lifecycle():
+    a = appointment()
+    with pytest.raises(AppointmentCheckInError):
+        a.check_in(at(7, 59))  # check-in opens two hours before
+    a.check_in(at(9, 55))
+    assert (a.status, a.checked_in_at) == (S.CHECKED_IN, at(9, 55))
     with pytest.raises(AppointmentReschedulingError):
-        appointment.reschedule(new_start_at, new_end_at)
+        a.reschedule(at(11), at(11, 30))
+    a.complete()
+    assert (a.status, a.version) == (S.COMPLETED, 3)
+    with pytest.raises(InvalidAppointmentTransitionError):
+        a.complete()
 
 
-def test_reschedule_rejects_same_time(appointment):
-    appointment.transition_to(AppointmentStatus.RESERVED)
+def test_only_checked_in_visits_can_be_completed():
+    with pytest.raises(InvalidAppointmentTransitionError):
+        appointment().complete()
 
+
+def test_no_show_only_once_the_appointment_started():
+    a = appointment()
+    with pytest.raises(NoShowError):
+        a.mark_no_show(at(9, 59))
+    a.mark_no_show(at(10, 1))
+    assert a.status == S.NO_SHOW
+
+
+def test_reschedule_keeps_the_status_and_needs_a_new_time():
+    a = appointment()
     with pytest.raises(AppointmentReschedulingError):
-        appointment.reschedule(appointment.start_at, appointment.end_at)
+        a.reschedule(at(10), at(10, 30))
+    a.reschedule(at(14), at(14, 30))
+    assert (a.start_at, a.status, a.version) == (at(14), S.CONFIRMED, 2)
 
 
-def test_appointment_rejects_end_before_start():
-    start_at = datetime(2027, 3, 15, 10, 0, tzinfo=timezone.utc)
-    end_at = start_at - timedelta(minutes=30)
+def test_late_patients_lose_the_appointment_after_20_percent_of_the_slot():
+    a = appointment()  # 10:00-10:30: deadline 10:06
+    assert not a.cancel_if_late(at(10, 6))
+    assert a.cancel_if_late(at(10, 7))
+    assert (a.status, a.cancellation_reason) == (S.AUTO_CANCELLED_LATE, "Patient late")
+    assert not a.cancel_if_late(at(10, 8))  # nothing more to do
 
-    with pytest.raises(InvalidAppointmentTimeError):
-        Appointment(
-            id=uuid4(),
-            patient_id=uuid4(),
-            doctor_id=uuid4(),
-            facility_id=uuid4(),
-            start_at=start_at,
-            end_at=end_at,
-            price=Money(Decimal("50.00"), "EUR"),
+
+def test_checked_in_patients_are_never_late():
+    a = appointment()
+    a.check_in(at(9, 50))
+    assert not a.cancel_if_late(at(11))
+
+
+def test_unfinished_visits_expire_after_the_grace_period():
+    a = appointment()
+    a.check_in(at(9, 50))
+    grace = timedelta(hours=4)
+    assert not a.expire_if_unfinished(at(14, 30), grace)
+    assert a.expire_if_unfinished(at(14, 31), grace)
+    assert a.status == S.EXPIRED
+
+
+def test_absence_cancels_once():
+    a, absence = appointment(), uuid4()
+    assert a.cancel_for_absence(absence)
+    assert (a.status, a.absence_id) == (S.CANCELLED_DOCTOR_ABSENT, absence)
+    assert not a.cancel_for_absence(absence)
+
+
+def test_reconstitute_restores_status_and_version():
+    a = appointment()
+    fields = {
+        k: getattr(a, k)
+        for k in (
+            "id",
+            "patient_id",
+            "doctor_id",
+            "facility_id",
+            "start_at",
+            "end_at",
+            "price",
         )
-
-
-def test_appointment_rejects_equal_start_and_end():
-    appointment_time = datetime(2027, 3, 15, 10, 0, tzinfo=timezone.utc)
-
-    with pytest.raises(InvalidAppointmentTimeError):
-        Appointment(
-            id=uuid4(),
-            patient_id=uuid4(),
-            doctor_id=uuid4(),
-            facility_id=uuid4(),
-            start_at=appointment_time,
-            end_at=appointment_time,
-            price=Money(Decimal("50.00"), "EUR"),
-        )
-
-
-def test_appointment_rejects_naive_datetime():
-    start_at = datetime(2027, 3, 15, 10, 0)
-    end_at = datetime(2027, 3, 15, 10, 30)
-
-    with pytest.raises(InvalidAppointmentTimeError):
-        Appointment(
-            id=uuid4(),
-            patient_id=uuid4(),
-            doctor_id=uuid4(),
-            facility_id=uuid4(),
-            start_at=start_at,
-            end_at=end_at,
-            price=Money(Decimal("50.00"), "EUR"),
-        )
-
-
-def test_reserved_appointment_can_be_cancelled(appointment):
-    appointment.transition_to(AppointmentStatus.RESERVED)
-
-    cancelled_by = uuid4()
-    appointment.cancel(
-        reason="Patient request",
-        cancelled_by=cancelled_by,
-    )
-
-    assert appointment.status == AppointmentStatus.CANCELLED
-    assert appointment.cancellation_reason == "Patient request"
-    assert appointment.cancelled_by == cancelled_by
-    assert appointment.version == 2
-
-
-def test_requested_appointment_cannot_be_cancelled(appointment):
-    with pytest.raises(AppointmentCancellationError):
-        appointment.cancel(
-            reason="Patient request",
-            cancelled_by=uuid4(),
-        )
-
-    assert appointment.status == AppointmentStatus.REQUESTED
-    assert appointment.version == 1
-
-
-def test_cancelled_appointment_cannot_be_cancelled_again(appointment):
-    appointment.transition_to(AppointmentStatus.RESERVED)
-
-    appointment.cancel(
-        reason="Patient request",
-        cancelled_by=uuid4(),
-    )
-
-    with pytest.raises(AppointmentCancellationError):
-        appointment.cancel(
-            reason="Another cancellation",
-            cancelled_by=uuid4(),
-        )
-
-    assert appointment.status == AppointmentStatus.CANCELLED
-    assert appointment.version == 2
-
-
-@pytest.mark.parametrize("reason", ["", " ", "   "])
-def test_cancellation_rejects_empty_reason(appointment, reason):
-    appointment.transition_to(AppointmentStatus.RESERVED)
-
-    with pytest.raises(AppointmentCancellationError):
-        appointment.cancel(
-            reason=reason,
-            cancelled_by=uuid4(),
-        )
-
-    assert appointment.status == AppointmentStatus.RESERVED
-    assert appointment.cancellation_reason is None
-    assert appointment.cancelled_by is None
-    assert appointment.version == 1
-
-
-def test_cancellation_rejects_invalid_actor_id(appointment):
-    appointment.transition_to(AppointmentStatus.RESERVED)
-
-    with pytest.raises(AppointmentCancellationError):
-        appointment.cancel(
-            reason="Patient request",
-            cancelled_by="not-a-uuid",
-        )
-
-    assert appointment.status == AppointmentStatus.RESERVED
-    assert appointment.cancellation_reason is None
-    assert appointment.cancelled_by is None
-    assert appointment.version == 1
-
-
-# Automatic cancellation tests
-
-
-def test_reserved_appointment_can_be_cancelled_automatically(appointment):
-    appointment.transition_to(AppointmentStatus.RESERVED)
-
-    appointment.cancel_automatically(
-        reason="Doctor availability changed"
-    )
-
-    assert appointment.status == AppointmentStatus.CANCELLED
-    assert appointment.cancellation_reason == "Doctor availability changed"
-    assert appointment.cancelled_by is None
-    assert appointment.version == 2
-
-
-def test_automatic_cancellation_strips_reason_whitespace(appointment):
-    appointment.transition_to(AppointmentStatus.RESERVED)
-
-    appointment.cancel_automatically(
-        reason="  Doctor availability changed  "
-    )
-
-    assert appointment.cancellation_reason == "Doctor availability changed"
-
-
-def test_requested_appointment_cannot_be_cancelled_automatically(appointment):
-    with pytest.raises(AppointmentCancellationError):
-        appointment.cancel_automatically(
-            reason="Doctor availability changed"
-        )
-
-    assert appointment.status == AppointmentStatus.REQUESTED
-    assert appointment.cancellation_reason is None
-    assert appointment.cancelled_by is None
-    assert appointment.version == 1
-
-
-@pytest.mark.parametrize("reason", ["", " ", "   "])
-def test_automatic_cancellation_rejects_empty_reason(appointment, reason):
-    appointment.transition_to(AppointmentStatus.RESERVED)
-
-    with pytest.raises(AppointmentCancellationError):
-        appointment.cancel_automatically(reason=reason)
-
-    assert appointment.status == AppointmentStatus.RESERVED
-    assert appointment.cancellation_reason is None
-    assert appointment.cancelled_by is None
-    assert appointment.version == 1
-
-
-def test_cancelled_appointment_cannot_be_cancelled_automatically_again(
-    appointment,
-):
-    appointment.transition_to(AppointmentStatus.RESERVED)
-
-    appointment.cancel_automatically(
-        reason="Doctor availability changed"
-    )
-
-    with pytest.raises(AppointmentCancellationError):
-        appointment.cancel_automatically(
-            reason="Another availability change"
-        )
-
-    assert appointment.status == AppointmentStatus.CANCELLED
-    assert appointment.cancellation_reason == "Doctor availability changed"
-    assert appointment.cancelled_by is None
-    assert appointment.version == 2
-
-
-# Automatic expiration tests
-
-
-def test_appointment_does_not_expire_before_threshold(appointment):
-    appointment.transition_to(AppointmentStatus.RESERVED)
-
-    now = datetime(2027, 3, 15, 10, 5, 59, tzinfo=timezone.utc)
-
-    expired = appointment.expire_if_overdue(now)
-
-    assert expired is False
-    assert appointment.status == AppointmentStatus.RESERVED
-    assert appointment.version == 1
-
-
-def test_appointment_does_not_expire_exactly_at_threshold(appointment):
-    appointment.transition_to(AppointmentStatus.RESERVED)
-
-    # A 30-minute appointment has a 6-minute threshold.
-    now = datetime(2027, 3, 15, 10, 6, tzinfo=timezone.utc)
-
-    expired = appointment.expire_if_overdue(now)
-
-    assert expired is False
-    assert appointment.status == AppointmentStatus.RESERVED
-    assert appointment.version == 1
-
-
-def test_appointment_expires_after_threshold(appointment):
-    appointment.transition_to(AppointmentStatus.RESERVED)
-
-    now = datetime(2027, 3, 15, 10, 6, 1, tzinfo=timezone.utc)
-
-    expired = appointment.expire_if_overdue(now)
-
-    assert expired is True
-    assert appointment.status == AppointmentStatus.EXPIRED
-    assert appointment.version == 2
-
-
-def test_checked_in_appointment_does_not_expire(appointment):
-    appointment.transition_to(AppointmentStatus.RESERVED)
-
-    appointment.checked_in_at = datetime(
-        2027, 3, 15, 10, 5, tzinfo=timezone.utc
-    )
-
-    now = datetime(2027, 3, 15, 10, 20, tzinfo=timezone.utc)
-
-    expired = appointment.expire_if_overdue(now)
-
-    assert expired is False
-    assert appointment.status == AppointmentStatus.RESERVED
-    assert appointment.version == 1
-
-
-def test_non_reserved_appointment_does_not_expire(appointment):
-    now = datetime(2027, 3, 15, 10, 20, tzinfo=timezone.utc)
-
-    expired = appointment.expire_if_overdue(now)
-
-    assert expired is False
-    assert appointment.status == AppointmentStatus.REQUESTED
-    assert appointment.version == 1
-
-
-def test_expired_appointment_cannot_expire_again(appointment):
-    appointment.transition_to(AppointmentStatus.RESERVED)
-
-    now = datetime(2027, 3, 15, 10, 7, tzinfo=timezone.utc)
-
-    first_result = appointment.expire_if_overdue(now)
-    second_result = appointment.expire_if_overdue(now)
-
-    assert first_result is True
-    assert second_result is False
-    assert appointment.status == AppointmentStatus.EXPIRED
-    assert appointment.version == 2
-
-
-def test_expiration_rejects_naive_current_time(appointment):
-    appointment.transition_to(AppointmentStatus.RESERVED)
-
-    now = datetime(2027, 3, 15, 10, 10)
-
-    with pytest.raises(InvalidAppointmentTimeError):
-        appointment.expire_if_overdue(now)
+    }
+    b = Appointment.reconstitute(status=S.CHECKED_IN, version=4, **fields)
+    assert (b.status, b.version) == (S.CHECKED_IN, 4)
+    with pytest.raises(ValueError):
+        Appointment.reconstitute(status="CHECKED_IN", version=4, **fields)  # type: ignore[arg-type]

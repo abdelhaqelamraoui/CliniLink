@@ -1,20 +1,56 @@
-"""RabbitMQ consumer: durable queue + dead-letter queue, at-least-once delivery,
-idempotent handling (duplicates are detected by eventId in NotificationService)."""
+"""Consumes the three notification-service queues declared in message-broker/definitions.json:
+appointment events, doctor absences and created reports.
+
+Delivery rules (docs/messaging/architecture.md section 6):
+- ack only after the database commit
+- duplicates are detected by event_id, out-of-order events by aggregate_version
+- invalid messages are rejected straight to the dead-letter queue
+- transient failures (database, user-auth-service) are requeued; RabbitMQ dead-letters the
+  message after 3 deliveries (x-delivery-limit on the quorum queue)"""
 
 import asyncio
-import json
+import enum
 import logging
 
 import aio_pika
 from aio_pika.abc import AbstractIncomingMessage, AbstractRobustConnection
 from pydantic import ValidationError
-from sqlalchemy.exc import IntegrityError
 
 from app.config import Settings
-from app.events import AppointmentEvent, DoctorAbsenceRecorded
+from app.events import EventEnvelope, event_kind
 from app.service import NotificationService
 
 log = logging.getLogger(__name__)
+
+
+class Outcome(str, enum.Enum):
+    ACK = "ack"
+    IGNORED = "ignored"  # an event this service has no use for, or a duplicate
+    REJECT = "reject"  # permanent: malformed message -> DLQ
+    RETRY = "retry"  # transient: requeue
+
+
+async def process_message(service: NotificationService, body: bytes, routing_key: str | None) -> Outcome:
+    try:
+        env = EventEnvelope.model_validate_json(body)
+    except ValidationError as e:
+        log.error("rejecting invalid envelope (routing key %s): %s", routing_key, e)
+        return Outcome.REJECT
+    kind = event_kind(routing_key, env.event_type)
+    if kind is None:
+        log.info("ignoring %s (%s): not used by this service", env.event_type, env.event_id)
+        return Outcome.IGNORED
+    try:
+        applied = await service.handle(kind, env)
+    except ValidationError as e:
+        log.error("rejecting %s (%s), invalid payload: %s", env.event_type, env.event_id, e)
+        return Outcome.REJECT
+    except Exception:
+        log.exception("failed to process %s (%s), will retry", env.event_type, env.event_id)
+        return Outcome.RETRY
+    if applied:
+        log.info("processed %s (%s) for %s", env.event_type, env.event_id, env.aggregate_id)
+    return Outcome.ACK if applied else Outcome.IGNORED
 
 
 class EventConsumer:
@@ -23,56 +59,43 @@ class EventConsumer:
         self.s = settings
         self.connection: AbstractRobustConnection | None = None
 
+    @property
+    def connected(self) -> bool:
+        return self.connection is not None and self.connection.connected.is_set()
+
+    async def handle(self, message: AbstractIncomingMessage) -> None:
+        outcome = await process_message(self.service, message.body, message.routing_key)
+        if outcome == Outcome.REJECT:
+            await message.reject(requeue=False)
+        elif outcome == Outcome.RETRY:
+            attempt = int((message.headers or {}).get("x-delivery-count", 0) or 0)
+            await asyncio.sleep(min(2 ** attempt, 10))  # back off before the next attempt
+            await message.nack(requeue=True)
+        else:
+            await message.ack()
+
     async def run(self) -> None:
-        """Connect (retrying until the broker is up) and start consuming."""
+        """Connect (retrying until the broker is up) and consume; the robust connection then
+        restores the consumers by itself after a broker restart."""
         while True:
             try:
                 self.connection = await aio_pika.connect_robust(self.s.rabbitmq_url)
-                break
-            except Exception as e:  # broker not reachable yet
-                log.warning("RabbitMQ not reachable (%s), retrying in 5s", e)
+                channel = await self.connection.channel()
+                await channel.set_qos(prefetch_count=self.s.rabbitmq_prefetch)
+                for name in self.s.queues:
+                    # passive: the queue must already exist (message-broker/definitions.json)
+                    queue = await channel.declare_queue(name, passive=True)
+                    await queue.consume(self.handle)
+                    log.info("consuming from %s", name)
+                await asyncio.Future()  # run until cancelled
+            except asyncio.CancelledError:
+                raise
+            except Exception as e:
+                log.warning("RabbitMQ consumer stopped (%s), reconnecting in 5s", e)
+                await self.close()
                 await asyncio.sleep(5)
-
-        channel = await self.connection.channel()
-        await channel.set_qos(prefetch_count=10)
-
-        events = await channel.declare_exchange(self.s.events_exchange, aio_pika.ExchangeType.TOPIC, durable=True)
-        dlx = await channel.declare_exchange(self.s.dead_letter_exchange, aio_pika.ExchangeType.DIRECT, durable=True)
-
-        dlq = await channel.declare_queue(f"{self.s.queue_name}.dlq", durable=True)
-        await dlq.bind(dlx, routing_key=self.s.queue_name)
-
-        queue = await channel.declare_queue(self.s.queue_name, durable=True, arguments={
-            "x-dead-letter-exchange": self.s.dead_letter_exchange,
-            "x-dead-letter-routing-key": self.s.queue_name,
-        })
-        await queue.bind(events, routing_key=self.s.appointment_routing_key)
-        await queue.bind(events, routing_key=self.s.doctor_absence_routing_key)
-
-        await queue.consume(self.handle)
-        log.info("consuming %s from exchange %s", self.s.queue_name, self.s.events_exchange)
-
-    async def handle(self, message: AbstractIncomingMessage) -> None:
-        try:
-            body = json.loads(message.body)
-            if message.routing_key == self.s.appointment_routing_key:
-                await self.service.on_appointment_event(AppointmentEvent.model_validate(body))
-            elif message.routing_key == self.s.doctor_absence_routing_key:
-                await self.service.on_doctor_absence(DoctorAbsenceRecorded.model_validate(body))
-            else:
-                log.warning("unexpected routing key %s", message.routing_key)
-            await message.ack()
-        except IntegrityError:
-            # Another replica processed the same eventId concurrently: it is a duplicate.
-            await message.ack()
-        except (json.JSONDecodeError, ValidationError) as e:
-            log.error("invalid event, sent to DLQ: %s", e)
-            await message.reject(requeue=False)
-        except Exception:
-            # Transient error (e.g. DB down): retry once, then dead-letter.
-            log.exception("error handling event")
-            await message.reject(requeue=not message.redelivered)
 
     async def close(self) -> None:
         if self.connection:
             await self.connection.close()
+            self.connection = None

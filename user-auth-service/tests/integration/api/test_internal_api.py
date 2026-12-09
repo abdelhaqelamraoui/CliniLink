@@ -7,6 +7,7 @@ import httpx
 import pytest
 import pytest_asyncio
 
+from src.application.auth import Principal
 from src.application.ports import UnitOfWork
 from src.domain.value_objects import AssignmentTarget, RoleName, TargetKind
 from src.infrastructure.seed_data import load_role_policy
@@ -112,6 +113,89 @@ async def test_a_user_token_is_not_an_internal_credential(
     validator.add("tok-admin", principal(ADMIN_ID, roles=frozenset({RoleName.ADMIN})))
     response = await client.get(SNAPSHOT, headers={"Authorization": "Bearer tok-admin"})
     assert response.status_code == 401
+
+
+SERVICE_ACCOUNT = UUID("5e000000-0000-4000-8000-000000000001")
+
+
+def service_token(client_id: str | None) -> Principal:
+    return principal(
+        SERVICE_ACCOUNT,
+        email=None,
+        first_name=None,
+        last_name=None,
+        roles=frozenset(),
+        client_id=client_id,
+    )
+
+
+@pytest.mark.usefixtures("world")
+async def test_an_allowed_service_account_token_gets_in(
+    client: httpx.AsyncClient, validator: FakeTokenValidator
+) -> None:
+    validator.add("tok-notification", service_token("notification-service"))
+    response = await client.get(SNAPSHOT, headers={"Authorization": "Bearer tok-notification"})
+    assert response.status_code == 200
+
+
+@pytest.mark.usefixtures("world")
+@pytest.mark.parametrize("client_id", ["some-other-service", None])
+async def test_a_service_account_that_is_not_allowed_is_refused(
+    client: httpx.AsyncClient, validator: FakeTokenValidator, client_id: str | None
+) -> None:
+    validator.add("tok-other", service_token(client_id))
+    response = await client.get(SNAPSHOT, headers={"Authorization": "Bearer tok-other"})
+    assert (response.status_code, response.json()["code"]) == (401, "UNAUTHENTICATED")
+
+
+@pytest.mark.usefixtures("world")
+async def test_an_invalid_token_is_refused_even_with_a_valid_key(
+    client: httpx.AsyncClient,
+) -> None:
+    headers = {**KEY, "Authorization": "Bearer not-a-known-token"}
+    response = await client.get(SNAPSHOT, headers=headers)
+    assert response.status_code == 401
+
+
+# ------------------------------------------------------------------------ contact
+
+
+@pytest.mark.usefixtures("world")
+async def test_contact_of_an_active_user(client: httpx.AsyncClient) -> None:
+    response = await client.get(f"/internal/v1/users/{DOCTOR_ID}/contact", headers=KEY)
+
+    body = response.json()
+    assert response.status_code == 200
+    assert body["user_id"] == str(DOCTOR_ID)
+    assert (body["status"], body["email"]) == ("ACTIVE", "doctor@clinilink.test")
+    assert body["first_name"] and body["last_name"]
+
+
+async def test_contact_of_a_deactivated_user_has_no_email(
+    client: httpx.AsyncClient, new_uow: Callable[[], UnitOfWork]
+) -> None:
+    async with new_uow() as uow:
+        patient = new_account(email="gone@clinilink.test", role=RoleName.PATIENT)
+        await uow.users.save(patient)
+        await uow.commit()
+    async with new_uow() as uow:
+        stored = await uow.users.get(patient.id)
+        assert stored is not None
+        stored.deactivate(actor=SUPER_ADMIN, now=LATER)
+        await uow.users.save(stored)
+        await uow.commit()
+
+    response = await client.get(f"/internal/v1/users/{patient.id}/contact", headers=KEY)
+
+    assert response.status_code == 200
+    assert (response.json()["status"], response.json()["email"]) == ("DEACTIVATED", None)
+
+
+@pytest.mark.usefixtures("world")
+async def test_contact_of_an_unknown_user_is_404(client: httpx.AsyncClient) -> None:
+    unknown = UUID("00000000-0000-4000-8000-0000000000ff")
+    response = await client.get(f"/internal/v1/users/{unknown}/contact", headers=KEY)
+    assert response.status_code == 404
 
 
 # ------------------------------------------------------------ authorization context

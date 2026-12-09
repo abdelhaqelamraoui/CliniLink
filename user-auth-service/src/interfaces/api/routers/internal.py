@@ -9,10 +9,11 @@ from fastapi import APIRouter, Depends, Query
 
 from src.application import internal_queries as queries
 from src.interfaces.api.dependencies import Container, get_container
-from src.interfaces.api.internal_auth import require_internal_key
+from src.interfaces.api.internal_auth import require_internal_caller
 from src.interfaces.api.schemas import ProblemDetails
 from src.interfaces.api.staff_schemas import (
     AuthorizationContextResponse,
+    ContactResponse,
     StaffSnapshotResponse,
 )
 
@@ -21,8 +22,13 @@ _PROBLEM: dict[str, Any] = {"model": ProblemDetails, "media_type": "application/
 router = APIRouter(
     prefix="/internal/v1",
     tags=["internal (service to service)"],
-    dependencies=[Depends(require_internal_key)],
-    responses={401: {**_PROBLEM, "description": "Missing or invalid internal key"}},
+    dependencies=[Depends(require_internal_caller)],
+    responses={
+        401: {
+            **_PROBLEM,
+            "description": "No allowed service-account token and no valid internal key",
+        }
+    },
 )
 
 ContainerDep = Annotated[Container, Depends(get_container)]
@@ -45,6 +51,21 @@ async def authorization_context(
         container.uow_factory, container.policy, user_id
     )
     return AuthorizationContextResponse.from_context(context)
+
+
+@router.get(
+    "/users/{user_id}/contact",
+    response_model=ContactResponse,
+    summary="How to reach a user: email and name",
+    description=(
+        "For notification-service, which receives events that carry identifiers only. "
+        "Deny by default: `email` is null unless the account is ACTIVE. Callers may cache the "
+        "answer for a few minutes but must not keep a copy."
+    ),
+    responses={404: {**_PROBLEM, "description": "No such account"}},
+)
+async def contact(user_id: UUID, container: ContainerDep) -> ContactResponse:
+    return ContactResponse.from_contact(await queries.get_contact(container.uow_factory, user_id))
 
 
 @router.get(

@@ -245,6 +245,166 @@
           }
         }
       ]
+    },
+    {
+      "clientId": "notification-service",
+      "name": "notification-service (service account)",
+      "description": "Service account of notification-service, to call user-auth-service /internal/v1 (client credentials). No roles scope, so its token has no realm roles. Secret: NOTIFICATION_KC_CLIENT_SECRET.",
+      "enabled": true,
+      "protocol": "openid-connect",
+      "publicClient": false,
+      "bearerOnly": false,
+      "clientAuthenticatorType": "client-secret",
+      "secret": "${NOTIFICATION_KC_CLIENT_SECRET}",
+      "standardFlowEnabled": false,
+      "implicitFlowEnabled": false,
+      "directAccessGrantsEnabled": false,
+      "serviceAccountsEnabled": true,
+      "consentRequired": false,
+      "fullScopeAllowed": false,
+      "frontchannelLogout": false,
+      "redirectUris": [],
+      "webOrigins": [],
+      "attributes": {
+        "access.token.signed.response.alg": "RS256",
+        "client_credentials.use_refresh_token": "false"
+      },
+      "defaultClientScopes": ["basic"],
+      "optionalClientScopes": [],
+      "protocolMappers": [
+        {
+          "name": "clinilink-api-audience",
+          "protocol": "openid-connect",
+          "protocolMapper": "oidc-audience-mapper",
+          "consentRequired": false,
+          "config": {
+            "included.custom.audience": "clinilink-api",
+            "id.token.claim": "false",
+            "access.token.claim": "true",
+            "introspection.token.claim": "true"
+          }
+        }
+      ]
+    },
+    {
+      "clientId": "appointment-service",
+      "name": "appointment-service (service account)",
+      "description": "Service account of appointment-service, to call doctor-availability-service /internal/v1 (client credentials). No roles scope, so its token has no realm roles. Secret: APPOINTMENT_KC_CLIENT_SECRET.",
+      "enabled": true,
+      "protocol": "openid-connect",
+      "publicClient": false,
+      "bearerOnly": false,
+      "clientAuthenticatorType": "client-secret",
+      "secret": "${APPOINTMENT_KC_CLIENT_SECRET}",
+      "standardFlowEnabled": false,
+      "implicitFlowEnabled": false,
+      "directAccessGrantsEnabled": false,
+      "serviceAccountsEnabled": true,
+      "consentRequired": false,
+      "fullScopeAllowed": false,
+      "frontchannelLogout": false,
+      "redirectUris": [],
+      "webOrigins": [],
+      "attributes": {
+        "access.token.signed.response.alg": "RS256",
+        "client_credentials.use_refresh_token": "false"
+      },
+      "defaultClientScopes": ["basic"],
+      "optionalClientScopes": [],
+      "protocolMappers": [
+        {
+          "name": "clinilink-api-audience",
+          "protocol": "openid-connect",
+          "protocolMapper": "oidc-audience-mapper",
+          "consentRequired": false,
+          "config": {
+            "included.custom.audience": "clinilink-api",
+            "id.token.claim": "false",
+            "access.token.claim": "true",
+            "introspection.token.claim": "true"
+          }
+        }
+      ]
+    },
+    {
+      "clientId": "feedback-service",
+      "name": "feedback-service (service account)",
+      "description": "Service account of feedback-service, to call appointment-service /internal/v1 (is this visit completed and the caller's?) (client credentials). No roles scope, so its token has no realm roles. Secret: FEEDBACK_KC_CLIENT_SECRET.",
+      "enabled": true,
+      "protocol": "openid-connect",
+      "publicClient": false,
+      "bearerOnly": false,
+      "clientAuthenticatorType": "client-secret",
+      "secret": "${FEEDBACK_KC_CLIENT_SECRET}",
+      "standardFlowEnabled": false,
+      "implicitFlowEnabled": false,
+      "directAccessGrantsEnabled": false,
+      "serviceAccountsEnabled": true,
+      "consentRequired": false,
+      "fullScopeAllowed": false,
+      "frontchannelLogout": false,
+      "redirectUris": [],
+      "webOrigins": [],
+      "attributes": {
+        "access.token.signed.response.alg": "RS256",
+        "client_credentials.use_refresh_token": "false"
+      },
+      "defaultClientScopes": ["basic"],
+      "optionalClientScopes": [],
+      "protocolMappers": [
+        {
+          "name": "clinilink-api-audience",
+          "protocol": "openid-connect",
+          "protocolMapper": "oidc-audience-mapper",
+          "consentRequired": false,
+          "config": {
+            "included.custom.audience": "clinilink-api",
+            "id.token.claim": "false",
+            "access.token.claim": "true",
+            "introspection.token.claim": "true"
+          }
+        }
+      ]
+    },
+    {
+      "clientId": "medical-records-service",
+      "name": "medical-records-service (service account)",
+      "description": "Service account of medical-records-service, to call appointment-service /internal/v1 (is this visit completed and the caller's?) (client credentials). No roles scope, so its token has no realm roles. Secret: RECORDS_KC_CLIENT_SECRET.",
+      "enabled": true,
+      "protocol": "openid-connect",
+      "publicClient": false,
+      "bearerOnly": false,
+      "clientAuthenticatorType": "client-secret",
+      "secret": "${RECORDS_KC_CLIENT_SECRET}",
+      "standardFlowEnabled": false,
+      "implicitFlowEnabled": false,
+      "directAccessGrantsEnabled": false,
+      "serviceAccountsEnabled": true,
+      "consentRequired": false,
+      "fullScopeAllowed": false,
+      "frontchannelLogout": false,
+      "redirectUris": [],
+      "webOrigins": [],
+      "attributes": {
+        "access.token.signed.response.alg": "RS256",
+        "client_credentials.use_refresh_token": "false"
+      },
+      "defaultClientScopes": ["basic"],
+      "optionalClientScopes": [],
+      "protocolMappers": [
+        {
+          "name": "clinilink-api-audience",
+          "protocol": "openid-connect",
+          "protocolMapper": "oidc-audience-mapper",
+          "consentRequired": false,
+          "config": {
+            "included.custom.audience": "clinilink-api",
+            "id.token.claim": "false",
+            "access.token.claim": "true",
+            "introspection.token.claim": "true"
+          }
+        }
+      ]
     }
   ],
 
@@ -256,6 +416,26 @@
       "clientRoles": {
         "realm-management": ["manage-users", "view-realm"]
       }
+    },
+    {
+      "username": "service-account-notification-service",
+      "enabled": true,
+      "serviceAccountClientId": "notification-service"
+    },
+    {
+      "username": "service-account-appointment-service",
+      "enabled": true,
+      "serviceAccountClientId": "appointment-service"
+    },
+    {
+      "username": "service-account-medical-records-service",
+      "enabled": true,
+      "serviceAccountClientId": "medical-records-service"
+    },
+    {
+      "username": "service-account-feedback-service",
+      "enabled": true,
+      "serviceAccountClientId": "feedback-service"
     },
     {
       "id": "00000000-0000-4000-8000-000000000001",

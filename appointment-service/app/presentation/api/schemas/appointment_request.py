@@ -1,72 +1,30 @@
-
 from datetime import datetime
 from uuid import UUID
 
-from pydantic import BaseModel, ConfigDict, field_validator
+from pydantic import BaseModel, ConfigDict, Field
+from pydantic.alias_generators import to_camel
 
 
-class AppointmentRequestBase(BaseModel):
-    """Common validation for appointment request schemas."""
-
-    model_config = ConfigDict(extra="forbid")
-
-    @field_validator("start_at", "end_at", check_fields=False)
-    @classmethod
-    def validate_timezone_aware(
-        cls,
-        value: datetime,
-    ) -> datetime:
-        if value.tzinfo is None or value.utcoffset() is None:
-            raise ValueError("Datetime values must include timezone information")
-
-        return value
-
-
-class CreateAppointmentAPIRequest(AppointmentRequestBase):
-    """HTTP request body for creating an appointment."""
-
-    patient_id: UUID
-    doctor_id: UUID
-    facility_id: UUID
-    start_at: datetime
-    end_at: datetime
-
-
-class CancelAppointmentAPIRequest(BaseModel):
-    """HTTP request body for cancelling an appointment."""
-
-    model_config = ConfigDict(extra="forbid")
-
-    cancellation_reason: str
-    cancelled_by: UUID
-
-    @field_validator("cancellation_reason")
-    @classmethod
-    def validate_cancellation_reason(cls, value: str) -> str:
-        value = value.strip()
-
-        if not value:
-            raise ValueError("A cancellation reason is required")
-
-        return value
-
-
-class RescheduleAppointmentAPIRequest(AppointmentRequestBase):
-    """HTTP request body for rescheduling an appointment."""
-
-    new_start_at: datetime
-    new_end_at: datetime
-
-    @field_validator(
-        "new_start_at",
-        "new_end_at",
+class Camel(BaseModel):
+    model_config = ConfigDict(
+        alias_generator=to_camel, populate_by_name=True, extra="forbid"
     )
-    @classmethod
-    def validate_timezone_aware(
-        cls,
-        value: datetime,
-    ) -> datetime:
-        if value.tzinfo is None or value.utcoffset() is None:
-            raise ValueError("Datetime values must include timezone information")
 
-        return value
+
+class CreateAppointmentAPIRequest(Camel):
+    """The patient is the caller (from the token)."""
+
+    doctor_id: UUID = Field(description="Doctor id (user-auth account id)")
+    start: datetime = Field(
+        description="Slot start. Without an offset it is clinic time (Europe/Paris).",
+        examples=["2026-12-14T09:30:00+01:00"],
+    )
+    reason: str | None = Field(default=None, max_length=500)
+
+
+class CancelAppointmentAPIRequest(Camel):
+    reason: str | None = Field(default=None, max_length=500)
+
+
+class RescheduleAppointmentAPIRequest(Camel):
+    start: datetime = Field(description="New slot start (same doctor)")

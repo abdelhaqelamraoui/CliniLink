@@ -5,8 +5,6 @@
 #   ./run.sh                              # easiest: creates missing .env files, builds, migrates, starts, waits
 #   docker compose --profile app up -d --build   # by hand ("app" adds user-auth-service itself)
 #
-# Services without code yet (appointment, doctor-availability, feedback, medical-records)
-# are in the "planned" profile: add `--profile planned` once they exist.
 # Dev-only credentials; use secrets in any real deployment.
 
 name: clinilink

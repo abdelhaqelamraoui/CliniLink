@@ -1,23 +1,38 @@
+"""Business rule violations. Each has the Problem Details ``code`` and HTTP status
+the API answers with.
+"""
+
 
 class AppointmentDomainError(Exception):
-    """Base exception for appointment domain errors."""
+    status_code = 409
+    code = "APPOINTMENT_RULE_VIOLATED"
 
 
 class InvalidAppointmentTransitionError(AppointmentDomainError):
-    """Raised when an appointment status transition is not allowed."""
+    code = "INVALID_STATUS"
 
 
 class InvalidAppointmentTimeError(AppointmentDomainError):
-    """Raised when an appointment time range is invalid."""
+    status_code = 422
+    code = "INVALID_TIME"
 
 
 class AppointmentReschedulingError(AppointmentDomainError):
-    """Raised when an appointment cannot be rescheduled."""
+    code = "INVALID_STATUS"
 
 
 class InvalidAppointmentPriceError(AppointmentDomainError):
-    """Raised when an appointment has an invalid price for its status."""
+    status_code = 422
+    code = "INVALID_PRICE"
 
 
 class AppointmentCancellationError(AppointmentDomainError):
-    """Raised when an appointment cannot be cancelled."""
+    code = "INVALID_STATUS"
+
+
+class AppointmentCheckInError(AppointmentDomainError):
+    code = "CHECK_IN_NOT_ALLOWED"
+
+
+class NoShowError(AppointmentDomainError):
+    code = "NO_SHOW_NOT_ALLOWED"

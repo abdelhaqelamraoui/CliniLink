@@ -1,35 +1,28 @@
-from app.application.dto.get_appointment_request import (
-    GetAppointmentRequest,
-)
-from app.application.exceptions.appointment_exceptions import (
-    AppointmentNotFoundError,
-)
+from uuid import UUID
+
+from app.application.dto.viewer import Viewer
+from app.application.interfaces.unit_of_work import UnitOfWork
+from app.application.use_cases._common import load
 from app.domain.entities.appointment import Appointment
-from app.domain.repositories.appointment_repository import (
-    AppointmentRepository,
-)
 
 
 class GetAppointmentUseCase:
-    """Retrieve a single appointment by its ID."""
+    """One appointment, for its patient, its doctor or staff."""
 
-    def __init__(
-        self,
-        appointment_repository: AppointmentRepository,
-    ) -> None:
-        self.appointment_repository = appointment_repository
+    def __init__(self, unit_of_work: UnitOfWork) -> None:
+        self.unit_of_work = unit_of_work
 
-    def execute(
-        self,
-        request: GetAppointmentRequest,
-    ) -> Appointment:
-        """Retrieve an appointment or raise an error if it does not exist."""
+    def execute(self, appointment_id: UUID, viewer: Viewer) -> Appointment:
+        return load(self.unit_of_work, appointment_id, viewer)
 
-        appointment = self.appointment_repository.get_by_id(
-            request.appointment_id
+
+class FindBookingUseCase:
+    """After a timeout: did the booking sent with this Idempotency-Key go through?"""
+
+    def __init__(self, unit_of_work: UnitOfWork) -> None:
+        self.unit_of_work = unit_of_work
+
+    def execute(self, idempotency_key: str, viewer: Viewer) -> Appointment | None:
+        return self.unit_of_work.appointment_repository.get_by_idempotency_key(
+            viewer.user_id, idempotency_key
         )
-
-        if appointment is None:
-            raise AppointmentNotFoundError("Appointment not found.")
-
-        return appointment

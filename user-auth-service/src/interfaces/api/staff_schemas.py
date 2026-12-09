@@ -8,7 +8,7 @@ from uuid import UUID
 
 from pydantic import BaseModel, ConfigDict, Field
 
-from src.application.internal_queries import AuthorizationContext, SnapshotPage
+from src.application.internal_queries import AuthorizationContext, Contact, SnapshotPage
 from src.application.staff_assignments import StaffAssignmentsView
 from src.domain.value_objects import AssignmentTarget, TargetKind
 from src.interfaces.api.admin_schemas import Pagination
@@ -116,4 +116,22 @@ class StaffSnapshotResponse(BaseModel):
                 total_records=result.total,
                 total_pages=ceil(result.total / limit),
             ),
+        )
+
+
+class ContactResponse(BaseModel):
+    user_id: UUID
+    status: str
+    email: str | None = Field(description="Null unless the account is ACTIVE.")
+    first_name: str
+    last_name: str
+
+    @classmethod
+    def from_contact(cls, contact: Contact) -> ContactResponse:
+        return cls(
+            user_id=contact.user_id,
+            status=contact.status.value,
+            email=contact.email,
+            first_name=contact.first_name,
+            last_name=contact.last_name,
         )

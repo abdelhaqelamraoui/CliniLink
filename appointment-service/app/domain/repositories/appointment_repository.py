@@ -1,6 +1,5 @@
-
 from abc import ABC, abstractmethod
-from datetime import date, datetime
+from datetime import datetime
 from uuid import UUID
 
 from app.domain.entities.appointment import Appointment
@@ -10,40 +9,51 @@ class AppointmentRepository(ABC):
     """Contract for appointment persistence operations."""
 
     @abstractmethod
-    def get_by_id(self, appointment_id: UUID) -> Appointment | None:
-        """Retrieve an appointment by its ID."""
+    def get_by_id(
+        self, appointment_id: UUID, *, for_update: bool = False
+    ) -> Appointment | None:
+        """Retrieve an appointment by its ID; ``for_update`` locks the row until
+        commit.
+        """
+
+    @abstractmethod
+    def get_by_idempotency_key(self, patient_id: UUID, key: str) -> Appointment | None:
+        """The appointment a patient booked with this Idempotency-Key, if any."""
+
+    @abstractmethod
+    def add(self, appointment: Appointment, idempotency_key: str | None = None) -> None:
+        """Insert a new appointment. Raises SlotTakenError when another active
+        appointment holds the same doctor and start time.
+        """
 
     @abstractmethod
     def save(self, appointment: Appointment) -> None:
-        """Save a new appointment or update an existing one."""
+        """Write the changes of an existing appointment. Raises SlotTakenError as
+        above.
+        """
 
     @abstractmethod
-    def find_by_patient_id(
-        self,
-        patient_id: UUID,
-    ) -> list[Appointment]:
-        """Retrieve all appointments belonging to a patient."""
+    def find_by_patient_id(self, patient_id: UUID) -> list[Appointment]:
+        """All appointments of a patient, newest first."""
 
     @abstractmethod
-    def find_by_doctor_and_date(
-        self,
-        doctor_id: UUID,
-        appointment_date: date,
+    def find_by_doctor_between(
+        self, doctor_id: UUID, start: datetime, end: datetime
     ) -> list[Appointment]:
-        """Retrieve a doctor's appointments on a specific date."""
+        """A doctor's appointments starting in [start, end), in start order."""
 
     @abstractmethod
-    def find_expiration_candidates(
-        self,
-        now: datetime,
-    ) -> list[Appointment]:
-        """Retrieve reserved, unchecked-in appointments whose start time has passed."""
+    def find_late_candidates(self, now: datetime) -> list[Appointment]:
+        """CONFIRMED appointments that have started (the late rule decides)."""
 
     @abstractmethod
-    def find_reserved_overlapping_period(
-        self,
-        doctor_id: UUID,
-        start_at: datetime,
-        end_at: datetime,
+    def find_unfinished_candidates(self, before: datetime) -> list[Appointment]:
+        """CHECKED_IN appointments that ended before ``before``."""
+
+    @abstractmethod
+    def find_active_for_doctor_between(
+        self, doctor_id: UUID, start: datetime, end: datetime
     ) -> list[Appointment]:
-        """Retrieve reserved appointments overlapping a given period."""
+        """CONFIRMED and CHECKED_IN appointments of a doctor starting in [start,
+        end).
+        """

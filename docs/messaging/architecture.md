@@ -51,7 +51,7 @@ The design is intentionally small:
                                           consumers
 ```
 
-Each service owns its database. The arrows between services are either REST calls through the gateway or events through RabbitMQ; there are no direct database links.
+Each service owns its database. Services talk to each other in only two ways: a REST call from one service straight to another on the internal network, or an event through RabbitMQ. The gateway only handles traffic from outside (the frontend). There are no direct database links.
 
 ## 3. Core principles
 
@@ -61,7 +61,7 @@ Each service owns its database. The arrows between services are either REST call
 4. **Consumers own their state.** A consumer may project event data into its own database, but it never writes the publisher's database.
 5. **Contracts are independent of implementation.** JSON Schema is the wire contract; services may be written in any language.
 6. **The topology is infrastructure.** Exchanges, queues and bindings are declared in `message-broker/definitions.json`, not created ad hoc by services at startup.
-7. **REST is not replaced.** Booking validation, rating eligibility and report creation need an immediate answer and remain synchronous.
+7. **REST is not replaced.** Booking validation, rating eligibility and report creation need an immediate answer and remain synchronous. Section 7 lists every REST call and every event between services.
 8. **No speculative subscriptions.** A queue exists because a named consumer has a documented business need.
 
 ## 4. RabbitMQ building blocks
@@ -124,6 +124,11 @@ queue-resource-service's consumer (`app/consumer.py`) implements all of the abov
 
 ## 7. Synchronous REST versus asynchronous events
 
+### 7.1 The rule
+
+- **REST** when the caller has to wait for the answer to continue: a check, a refusal (`409`), or reading current data.
+- **An event** when something has already happened and other services react in their own time. The publisher never waits for them, and their failure never undoes its change.
+
 | Need | Use REST | Use events |
 |---|---|---|
 | The caller needs an immediate result | Yes | No |
@@ -131,14 +136,75 @@ queue-resource-service's consumer (`app/consumer.py`) implements all of the abov
 | Verify an appointment is completed before rating or writing a report | Yes | No |
 | Read a doctor's profile, slots, price or working hours | Yes | No |
 | Read a queue snapshot | Yes | No |
+| Read a user's contact details to send a notification | Yes | No |
 | Push live queue changes | WebSocket (fed by events) | Yes, as the internal trigger |
 | Tell notification-service to send a message | No | Yes |
 | Cancel appointments after a doctor absence | No | Yes |
 | Update a doctor's average rating | No | Yes |
 | Keep the queue projection in sync | No | Yes |
+| Keep the booked slots in doctor-availability in sync | No | Yes |
 | Admin dashboard aggregation | Yes | No |
 
 REST calls are request/response and fail fast. Events are facts that may be processed later; the publisher does not wait for consumers.
+
+### 7.2 Frontend → API gateway → services (REST)
+
+Everything the frontend does goes through the gateway as REST, plus the queue WebSocket. The frontend's Next.js server calls the gateway with the user's token ([frontend README](../../frontend/README.md)); the gateway checks the token, routes by path ([`api-gateway/app/routing.py`](../../api-gateway/app/routing.py)) and forwards the token, and each service checks it again.
+
+| Path under `/api/v1` | Service |
+|---|---|
+| `/auth`, `/users`, `/admin/users`, `/admin/staff` | user-auth-service |
+| `/doctors`, `/facilities` (profiles, working hours, prices, free slots, absences) | doctor-availability-service |
+| `/appointments`, `/patients/{id}/appointments`, `/doctors/{id}/appointments` | appointment-service |
+| `/reports`, `/patients/{id}/reports` | medical-records-service |
+| `/queues`, `/resources`, WebSocket `/ws/queues` | queue-resource-service |
+| `/ratings`, `/feedback`, `/doctors/{id}/ratings` | feedback-service |
+| `/notifications`, `/admin/notifications` | notification-service |
+
+Keycloak's login pages are the one exception: the browser is redirected to them directly.
+
+### 7.3 Service → service (REST)
+
+Only checks that must be answered before the caller can commit. All of them are reads.
+
+| Caller | Owner | Call | Why it cannot be an event |
+|---|---|---|---|
+| appointment-service | doctor-availability-service | Is this slot inside the doctor's working hours, with no absence, and what is its price? | Booking must be refused at once (`409 SLOT_TAKEN`). |
+| feedback-service | appointment-service | Is this appointment completed, and does it belong to this patient? | A rating is allowed or refused before it is stored (`409 ALREADY_RATED`, invalid status). |
+| medical-records-service | appointment-service | Is this appointment completed, and is this its doctor? | A report must not exist for an appointment that was not completed. |
+| notification-service | user-auth-service | Contact details (email, name, language) of a user id | Events carry identifiers only, never personal data. |
+
+How these calls are made:
+
+- **Directly, not through the gateway.** The caller uses the owner's address on the internal network (for example `http://appointment-service:8000`). The gateway faces the outside only; routing internal traffic through it would add a hop and make it a single point of failure between services.
+- **Authenticated with a service account.** The caller gets a token from Keycloak with the client-credentials grant, using its own client, and the owner checks the token and the client's role like any other. When the call happens while serving a user's request, the caller may forward the user's token instead.
+- **Internal endpoints** that only service accounts may call live under `/internal/v1/...` (for example user-auth-service's `GET /internal/v1/users/{id}/contact`). The gateway does not route `/internal`. The owner keeps an allow-list of the Keycloak clients that may call it (user-auth-service: `INTERNAL_CLIENT_IDS`) and refuses user tokens. user-auth-service also accepts a shared key (`X-Internal-Api-Key`) for manual and operational use; services do not use it.
+- **Each calling service has its own Keycloak client** (confidential, service account only, audience `clinilink-api`, no `roles` scope so its token carries no user role). The clients are `notification-service`, `appointment-service`, `feedback-service` and `medical-records-service`, with secrets `NOTIFICATION_KC_CLIENT_SECRET`, `APPOINTMENT_KC_CLIENT_SECRET`, `FEEDBACK_KC_CLIENT_SECRET` and `RECORDS_KC_CLIENT_SECRET`.
+- **Short timeout, few retries, a circuit breaker**, and the `X-Correlation-ID` of the request being served. If the owner is down, the caller fails the user's request with `503`; it does not guess.
+- notification-service may cache contact details for a few minutes. It must not keep a permanent copy.
+
+### 7.4 Service → service (events through RabbitMQ)
+
+Everything else between services. The full contract is in [`event-catalog.md`](../../shared/events/event-catalog.md) and [`event-subscriptions.md`](../../shared/events/event-subscriptions.md); section 9 summarises it.
+
+| Event | Publisher | What the subscribers do |
+|---|---|---|
+| `appointment.booked`, `appointment.rescheduled`, `appointment.cancelled` | appointment-service | notification-service tells the patient; queue-resource-service adds, moves or removes the queue entry; doctor-availability-service marks the slot taken or free |
+| `appointment.checked_in`, `appointment.no_show`, `appointment.expired` | appointment-service | queue-resource-service updates the entry |
+| `appointment.completed` | appointment-service | queue-resource-service closes the entry; medical-records-service allows a report; doctor-availability-service records the completed visit |
+| `appointment.auto_cancelled_late` | appointment-service | notification-service tells the patient; queue-resource-service removes the entry; doctor-availability-service frees the slot |
+| `doctor.absence_recorded` | doctor-availability-service | appointment-service cancels the appointments in the range and publishes `appointment.cancelled_doctor_absent` for each (which notification-service, queue-resource-service and doctor-availability-service then receive); notification-service handles absence alerts |
+| `doctor.rated` | feedback-service | doctor-availability-service updates the average rating |
+| `report.created` | medical-records-service | notification-service tells the patient |
+| `user.registered` | user-auth-service | No subscriber yet, so no queue |
+
+Never sent through the broker: commands ("please cancel"), queries, personal data, and database changes that are not business facts. Live queue changes reach browsers over the WebSocket, not as events.
+
+### 7.5 Free slots and schedule changes
+
+doctor-availability-service owns working hours and absences, and serves the free-slot list (`GET /doctors/{id}/slots`). To know which slots are booked, it keeps its own copy of booked slots, fed by the appointment events, instead of calling appointment-service on every search. That copy can be a moment behind, so a slot shown as free may already be taken. Double booking is still impossible: appointment-service checks the slot with doctor-availability-service (section 7.3) and holds a unique constraint on (doctor, date, start time) in its own database, so the second booking gets `409 SLOT_TAKEN`.
+
+A doctor's working hours change only when no booked appointment falls outside the new hours: otherwise doctor-availability-service refuses the change with `409` and lists the conflicting appointments, which staff move or cancel first through appointment-service. doctor-availability-service never asks appointment-service to cancel anything; the only automatic cancellations come from a recorded absence (`doctor.absence_recorded`, section 7.4).
 
 ## 8. Data ownership
 
@@ -146,7 +212,7 @@ REST calls are request/response and fail fast. Events are facts that may be proc
 |---|---|---|
 | user-auth-service | users, roles, permissions | read appointment/medical data |
 | appointment-service | appointments, time slots, appointment status | read doctor availability tables directly |
-| doctor-availability-service | doctors, working hours, prices, absences, rating aggregate | write appointments or ratings |
+| doctor-availability-service | doctors, working hours, prices, absences, rating aggregate, its copy of booked slots | write appointments or ratings |
 | feedback-service | ratings, review text | update doctor profiles directly |
 | medical-records-service | medical reports, prescriptions | read appointment tables directly |
 | notification-service | notification records and delivery status | write any domain database |
@@ -157,16 +223,21 @@ REST calls are request/response and fail fast. Events are facts that may be proc
 
 | Event | Published by | Consumed by |
 |---|---|---|
-| `appointment.booked` | appointment-service | notification-service, queue-resource-service |
-| `appointment.rescheduled` | appointment-service | notification-service, queue-resource-service |
-| `appointment.cancelled` | appointment-service | notification-service, queue-resource-service |
+| `appointment.booked` | appointment-service | notification-service, queue-resource-service, doctor-availability-service |
+| `appointment.rescheduled` | appointment-service | notification-service, queue-resource-service, doctor-availability-service |
+| `appointment.cancelled` | appointment-service | notification-service, queue-resource-service, doctor-availability-service |
 | `appointment.checked_in` | appointment-service | queue-resource-service |
-| `appointment.completed` | appointment-service | queue-resource-service |
-| `appointment.auto_cancelled_late` | appointment-service | notification-service, queue-resource-service |
-| `appointment.cancelled_doctor_absent` | appointment-service | notification-service, queue-resource-service |
+| `appointment.completed` | appointment-service | queue-resource-service, medical-records-service, doctor-availability-service |
+| `appointment.auto_cancelled_late` | appointment-service | notification-service, queue-resource-service, doctor-availability-service |
+| `appointment.cancelled_doctor_absent` | appointment-service | notification-service, queue-resource-service, doctor-availability-service |
+| `appointment.no_show` | appointment-service | queue-resource-service |
+| `appointment.expired` | appointment-service | queue-resource-service |
 | `doctor.absence_recorded` | doctor-availability-service | appointment-service, notification-service |
 | `doctor.rated` | feedback-service | doctor-availability-service |
+| `report.created` | medical-records-service | notification-service |
 | `user.registered` | user-auth-service | none (proposed) |
+
+Services bound with `appointment.*` also receive the appointment events they have no use for; they acknowledge and ignore them.
 
 See [`event-flow.md`](event-flow.md) for concrete business sequences and [`rabbitmq-topology.md`](rabbitmq-topology.md) for the exact queues and bindings.
 
@@ -184,6 +255,7 @@ See [`event-flow.md`](event-flow.md) for concrete business sequences and [`rabbi
 - It does not introduce a message-bus abstraction layer or a central event service.
 - It does not make every service subscribe to every event.
 - It does not use events for queries or commands.
+- It does not route service-to-service REST calls through the API gateway.
 - It does not put business logic in RabbitMQ definitions.
 - It does not share internal database models through `shared/`.
 - It does not implement publishers or consumers itself; services implement the contracts (queue-resource-service already does on the consumer side).

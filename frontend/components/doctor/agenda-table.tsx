@@ -4,7 +4,7 @@ import Link from "next/link";
 import { useState } from "react";
 import type { Locale } from "@/i18n/config";
 import type { Dictionary } from "@/i18n/dictionaries/en";
-import { checkIn, markNoShow } from "@/lib/api/appointments";
+import { checkIn, completeAppointment, markNoShow } from "@/lib/api/appointments";
 import type { Appointment } from "@/lib/api/types";
 import { errorMessage } from "@/lib/errors";
 import { formatTime } from "@/lib/format";
@@ -55,7 +55,10 @@ export function AgendaTable({ initial, session, locale, t }: { initial: Appointm
                       <Button size="sm" variant="ghost" disabled={busy === a.id} onClick={() => act(a.id, markNoShow)}>{d.noShow}</Button>
                     </>
                   )}
-                  {(a.status === "COMPLETED" || a.status === "CHECKED_IN") && !a.hasReport && (
+                  {a.status === "CHECKED_IN" && (
+                    <Button size="sm" variant="secondary" disabled={busy === a.id} onClick={() => act(a.id, completeAppointment)}>{d.complete}</Button>
+                  )}
+                  {a.status === "COMPLETED" && !a.hasReport && (
                     <Link href={`/${locale}/doctor/reports?appointment=${a.id}`} className="rounded-full px-3 py-1.5 text-sm font-semibold text-teal-700 hover:bg-teal-50">{d.writeReport}</Link>
                   )}
                 </div>

@@ -26,6 +26,15 @@ class AuthorizationContext:
 
 
 @dataclass(frozen=True, slots=True)
+class Contact:
+    user_id: UUID
+    status: AccountStatus
+    email: str | None  # None unless the account is ACTIVE
+    first_name: str
+    last_name: str
+
+
+@dataclass(frozen=True, slots=True)
 class SnapshotRow:
     staff_user_id: UUID
     status: AccountStatus
@@ -70,6 +79,21 @@ async def get_authorization_context(
         version=account.version,
         staff_assignments=targets,
         staff_assignments_version=assignments_version,
+    )
+
+
+async def get_contact(uow_factory: UowFactory, user_id: UUID) -> Contact:
+    """Name and, for an ACTIVE account only, the email address."""
+    async with uow_factory() as uow:
+        account = await uow.users.get(user_id)
+        if account is None:
+            raise UserNotFoundError("no account exists with this id")
+    return Contact(
+        user_id=user_id,
+        status=account.status,
+        email=str(account.email) if account.status is AccountStatus.ACTIVE else None,
+        first_name=account.full_name.first_name,
+        last_name=account.full_name.last_name,
     )
 
 

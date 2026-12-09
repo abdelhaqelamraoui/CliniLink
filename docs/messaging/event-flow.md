@@ -26,17 +26,19 @@ API Gateway ─────▶ appointment-service
                                               routing key: appointment.booked
                                               envelope: event_id, aggregate_version, correlation_id, payload
                                                  │
-                        ┌────────────────────────┴────────────────────────┐
-                        ▼                                                 ▼
-        notification-service.appointment-events        queue-resource-service.appointment-events
-                        │                                                 │
-                        ▼                                                 ▼
-              send booking confirmation                     prepare/refresh queue projection
+                        ┌────────────────────────┼────────────────────────┐
+                        ▼                        ▼                        ▼
+        notification-service       queue-resource-service     doctor-availability-service
+        .appointment-events        .appointment-events        .appointment-events
+                        │                        │                        │
+                        ▼                        ▼                        ▼
+        send booking confirmation   prepare/refresh queue     mark the slot taken in
+                                    projection                its free-slot list
 ```
 
 - **Event:** `appointment.booked`.
-- **Why asynchronous:** the patient already has a confirmed appointment; email/in-app delivery and queue projection must not block or fail the booking.
-- **Why the slot check is synchronous:** the slot must be rejected atomically (`409 SLOT_TAKEN`); an event cannot provide an immediate answer.
+- **Why asynchronous:** the patient already has a confirmed appointment; email/in-app delivery, the queue projection and the free-slot list must not block or fail the booking.
+- **Why the slot check is synchronous:** the slot must be rejected atomically (`409 SLOT_TAKEN`); an event cannot provide an immediate answer. appointment-service calls doctor-availability-service directly on the internal network, not through the gateway, and its unique constraint on (doctor, date, start time) is the final guard (see [architecture section 7.5](architecture.md#75-free-slots-and-schedule-changes)).
 - **Idempotency:** the API's `Idempotency-Key` prevents a retried booking from creating a second appointment. The event's `event_id` prevents a redelivered message from creating a second notification.
 
 ## 2. Reschedule an appointment
@@ -114,7 +116,7 @@ API Gateway ─────▶ appointment-service
         ┌─────────────────────────────────┼──────────────────────────────────┐
         ▼                                 ▼                                  ▼
  queue-resource-service       medical-records-service             doctor-availability-service
- .appointment-events          .appointment-completed              .appointment-completed
+ .appointment-events          .appointment-completed              .appointment-events
         │                                 │                                  │
         └──▶ entry DONE ──▶ WebSocket     └──▶ report allowed               └──▶ completed visit recorded
 ```

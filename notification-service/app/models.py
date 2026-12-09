@@ -19,6 +19,7 @@ class NotificationType(str, enum.Enum):
     APPOINTMENT_REMINDER = "APPOINTMENT_REMINDER"
     ABSENCE_ALERT = "ABSENCE_ALERT"
     CHANGE_ALERT = "CHANGE_ALERT"
+    REPORT_AVAILABLE = "REPORT_AVAILABLE"
 
 
 class Channel(str, enum.Enum):
@@ -66,3 +67,15 @@ class ProcessedEvent(Base):
 
     event_id: Mapped[uuid.UUID] = mapped_column(Uuid, primary_key=True)
     processed_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
+
+
+class AggregateVersion(Base):
+    """Last applied aggregate_version per aggregate (appointment, absence, report).
+
+    An event whose version is not higher than this one is late or out of order and is ignored:
+    for example a booking confirmation that arrives after the cancellation."""
+
+    __tablename__ = "aggregate_versions"
+
+    aggregate_id: Mapped[uuid.UUID] = mapped_column(Uuid, primary_key=True)
+    version: Mapped[int] = mapped_column(Integer)

@@ -77,6 +77,42 @@ EXPECTED_CLIENTS: dict[str, dict[str, Any]] = {
         "consentRequired": False,
         "fullScopeAllowed": True,
     },
+    "notification-service": {
+        "publicClient": False,
+        "standardFlowEnabled": False,
+        "implicitFlowEnabled": False,
+        "directAccessGrantsEnabled": False,
+        "serviceAccountsEnabled": True,
+        "consentRequired": False,
+        "fullScopeAllowed": False,
+    },
+    "appointment-service": {
+        "publicClient": False,
+        "standardFlowEnabled": False,
+        "implicitFlowEnabled": False,
+        "directAccessGrantsEnabled": False,
+        "serviceAccountsEnabled": True,
+        "consentRequired": False,
+        "fullScopeAllowed": False,
+    },
+    "feedback-service": {
+        "publicClient": False,
+        "standardFlowEnabled": False,
+        "implicitFlowEnabled": False,
+        "directAccessGrantsEnabled": False,
+        "serviceAccountsEnabled": True,
+        "consentRequired": False,
+        "fullScopeAllowed": False,
+    },
+    "medical-records-service": {
+        "publicClient": False,
+        "standardFlowEnabled": False,
+        "implicitFlowEnabled": False,
+        "directAccessGrantsEnabled": False,
+        "serviceAccountsEnabled": True,
+        "consentRequired": False,
+        "fullScopeAllowed": False,
+    },
 }
 
 results: list[bool] = []

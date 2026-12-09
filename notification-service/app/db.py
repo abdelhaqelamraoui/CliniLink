@@ -1,5 +1,6 @@
 from collections.abc import AsyncIterator
 
+from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker, create_async_engine
 from sqlalchemy.orm import DeclarativeBase
 
@@ -20,6 +21,11 @@ async def init_db() -> None:
 
     async with engine.begin() as conn:
         await conn.run_sync(Base.metadata.create_all)
+        if conn.dialect.name == "postgresql":
+            # create_all does not add values to an existing enum type.
+            await conn.execute(text(
+                "ALTER TYPE notification_type ADD VALUE IF NOT EXISTS 'REPORT_AVAILABLE'"
+            ))
 
 
 async def get_session() -> AsyncIterator[AsyncSession]:

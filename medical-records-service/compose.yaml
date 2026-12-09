@@ -1,15 +1,12 @@
 # Medical Records Service with its own PostgreSQL, plus the shared CliniLink broker (../message-broker).
 #   cp .env.example .env        # once: dev-only values
-#   docker compose --profile planned up -d --build   # database, broker and service
-# TEMPLATE: this folder has no code yet, so the service and its database are in
-# the "planned" profile and a plain `up` (here or in the root compose.yaml) does not build it.
+#   docker compose up -d --build   # database, broker and service
 
 include:
   - ../message-broker/compose.yaml
 
 services:
   medical-records-db:
-    profiles: ["planned"]
     image: postgres:17.2-bookworm
     restart: unless-stopped
     environment:
@@ -29,7 +26,6 @@ services:
       start_period: 10s
 
   medical-records-service:
-    profiles: ["planned"]
     build: .
     image: clinilink/medical-records-service:dev
     restart: unless-stopped
@@ -40,6 +36,13 @@ services:
       RECORDS_DB_HOST: medical-records-db
       RECORDS_DB_PORT: "5432"
       RABBITMQ_URL: amqp://clinilink:clinilink@rabbitmq:5672/clinilink
+      # Keys from inside the network; the issuer is the URL browsers sign in with.
+      AUTH_JWKS_URL: http://keycloak:8080/realms/clinilink/protocol/openid-connect/certs
+      AUTH_ISSUER: http://localhost:${KEYCLOAK_HTTP_PORT:-8080}/realms/clinilink
+      # Appointment checks: directly to appointment-service, with this service's own account.
+      APPOINTMENT_URL: http://appointment-service:8000
+      KEYCLOAK_TOKEN_URL: http://keycloak:8080/realms/clinilink/protocol/openid-connect/token
+      RECORDS_KC_CLIENT_SECRET: ${RECORDS_KC_CLIENT_SECRET:?set RECORDS_KC_CLIENT_SECRET in medical-records-service/.env}
     ports:
       - "127.0.0.1:${RECORDS_HOST_PORT:-8006}:8000"
     depends_on:

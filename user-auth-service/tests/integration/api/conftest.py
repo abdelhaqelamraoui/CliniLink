@@ -57,6 +57,7 @@ async def client(
         identity=identity,
         policy={role.name: role for role in load_role_policy(POLICY_FILE).roles},
         internal_api_key=TEST_INTERNAL_KEY,
+        internal_client_ids=frozenset({"notification-service"}),
         session_revoker=revoker,
         auth_redirects=AuthRedirectService(
             AuthRedirectConfig(

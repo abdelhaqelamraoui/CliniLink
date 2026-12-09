@@ -13,37 +13,58 @@ Python 3.12 · FastAPI · SQLAlchemy (async) · PostgreSQL · RabbitMQ (aio-pika
 ## How it works
 
 ```
-RabbitMQ ──► EventConsumer ──► NotificationService.on_appointment_event / on_doctor_absence
-                                   │  creates Notification rows (PENDING, scheduledAt)
-                                   ▼
-                              Notification DB
-                                   ▲
+RabbitMQ (3 queues) ──► EventConsumer ──► NotificationService.handle(kind, envelope)
+                                              │  ◄── names and emails: user-auth-service
+                                              │      GET /internal/v1/users/{id}/contact
+                                              │  creates Notification rows (PENDING, scheduledAt)
+                                              ▼
+                                         Notification DB
+                                              ▲
 Dispatcher loop (every 5 s) ──► dispatch_pending() + retry_failed() ──► Sender
                                                                        ├─ EmailSender  → SMTP
                                                                        └─ InAppSender  → visible via GET /notifications
 ```
 
+Events use the common envelope of [shared/events/event-catalog.md](../shared/events/event-catalog.md) and carry
+identifiers only. Appointment dates and times are clinic-local (`CLINIC_TIMEZONE`, Europe/Paris).
+
 | Event received | Notifications created |
 |---|---|
-| `AppointmentEvent` BOOKED | BOOKING_CONFIRMATION now + APPOINTMENT_REMINDER at start −24 h and −2 h |
-| `AppointmentEvent` RESCHEDULED | CHANGE_ALERT now, old reminders removed, new reminders scheduled |
-| `AppointmentEvent` CANCELLED / AUTO_CANCELLED_LATE | CHANGE_ALERT now, reminders removed |
-| `AppointmentEvent` CANCELLED_DOCTOR_ABSENT | ABSENCE_ALERT to the patient, reminders removed |
-| `AppointmentEvent` CHECKED_IN / COMPLETED | pending reminders removed |
-| `DoctorAbsenceRecorded` | ABSENCE_ALERT (confirmation) to the doctor |
+| `appointment.booked` | BOOKING_CONFIRMATION now + APPOINTMENT_REMINDER at start −24 h and −2 h |
+| `appointment.rescheduled` | CHANGE_ALERT now, old reminders removed, new reminders scheduled |
+| `appointment.cancelled` / `appointment.auto_cancelled_late` | CHANGE_ALERT now, reminders removed |
+| `appointment.cancelled_doctor_absent` | ABSENCE_ALERT to the patient, reminders removed |
+| `appointment.checked_in` / `completed` / `no_show` / `expired` | pending reminders removed, no message |
+| `doctor.absence_recorded` | ABSENCE_ALERT (confirmation) to the doctor |
+| `report.created` | REPORT_AVAILABLE to the patient |
 
-Each notification is created once per channel: always IN_APP, plus EMAIL when the event carries an email address.
+Each notification is created once per channel: always IN_APP, plus EMAIL when user-auth-service returns an
+email address (only for an active account).
+
+**Contact details.** For each recipient the service calls user-auth-service's
+`GET /internal/v1/users/{id}/contact`, with a token of its own Keycloak service account (client
+`notification-service`, client-credentials grant, secret `NOTIFICATION_KC_CLIENT_SECRET`). Answers are cached for
+`CONTACT_CACHE_SECONDS` (300). If user-auth-service or Keycloak cannot answer, the event is retried.
 
 **Reliability (NFR3)**
-- Durable queue `notification-service`, bound to the topic exchange `clinilink.events` (`appointment.event`, `doctor.absence.recorded`).
-- Invalid messages, and messages that fail twice, go to the dead-letter queue `notification-service.dlq` (exchange `clinilink.dlx`).
-- Idempotent consumer: each `eventId` is stored in `processed_events` in the same transaction as the notifications, so a redelivered event is ignored.
+- Consumes the quorum queues declared in `message-broker/definitions.json`:
+  `notification-service.appointment-events` (`appointment.*`), `notification-service.doctor-absence`
+  (`doctor.absence_recorded`) and `notification-service.report-events` (`report.created`). The service declares
+  nothing itself.
+- Invalid messages are rejected to the queue's dead-letter queue (`<queue>.dlq`, exchange `clinilink.dlx`);
+  transient failures are requeued and dead-lettered after 3 deliveries (`x-delivery-limit`).
+- Idempotent consumer: each `event_id` is stored in `processed_events` in the same transaction as the
+  notifications, so a redelivered event is ignored.
+- Out-of-order events: the last applied `aggregate_version` per aggregate is stored in `aggregate_versions`; an
+  older event (for example a booking that arrives after its cancellation) is ignored.
 - A failed send becomes FAILED with `retryCount + 1` and is retried with exponential backoff (30 s, 60 s, 120 s…) up to `MAX_RETRIES` (5).
 - The dispatcher locks rows with `FOR UPDATE SKIP LOCKED`, so several replicas can run without sending twice.
 
 ## REST API (through the API Gateway)
 
-The gateway validates the JWT and forwards `X-User-Id` (and `X-User-Roles`) to the service.
+Every request carries the caller's Keycloak access token. The gateway validates it and forwards it; this service
+validates it again (signature from `AUTH_JWKS_URL`, issuer `AUTH_ISSUER`, audience `clinilink-api`) and reads the
+user and roles from it. Identity headers such as `X-User-Id` are ignored.
 
 | Method | Path | Description |
 |---|---|---|
@@ -52,7 +73,7 @@ The gateway validates the JWT and forwards `X-User-Id` (and `X-User-Roles`) to t
 | PATCH | `/notifications/{id}/read` | Mark one as read |
 | POST | `/notifications/read-all` | Mark all as read |
 | GET | `/admin/notifications?status=&recipient_id=` | Back-office (STAFF/ADMIN/SUPER_ADMIN) |
-| GET | `/health` | Health check |
+| GET | `/health` | Health check (`broker`: UP when the consumer is connected) |
 
 OpenAPI docs: http://localhost:8007/docs
 
@@ -61,31 +82,35 @@ OpenAPI docs: http://localhost:8007/docs
 `Notification(id, recipientId, type, channel, content, scheduledAt, status, retryCount)`, plus implementation fields:
 `subject`, `recipientEmail`, `appointmentId` (to cancel reminders), `sentAt`, `readAt`, `lastError`, `createdAt`.
 
-Enums: `NotificationType` BOOKING_CONFIRMATION, APPOINTMENT_REMINDER, ABSENCE_ALERT, CHANGE_ALERT ·
+Enums: `NotificationType` BOOKING_CONFIRMATION, APPOINTMENT_REMINDER, ABSENCE_ALERT, CHANGE_ALERT, REPORT_AVAILABLE ·
 `Channel` EMAIL, IN_APP · `NotificationStatus` PENDING, SENT, FAILED.
 
 ## Run
 
+The service needs Keycloak and user-auth-service for contact details, so run it with the whole platform:
+
 ```bash
-# whole stack (Postgres, service, and the shared RabbitMQ and Mailpit from ../message-broker and ../mailpit)
-docker compose up -d --build
-python scripts/publish_event.py booked --email patient@example.com   # needs: pip install aio-pika
-# emails:   http://localhost:8025   RabbitMQ UI: http://localhost:15672 (clinilink/clinilink)
+# from the repository root
+./run.sh up
+# publish a test event in the contract format (patient and doctor default to the dev accounts)
+docker run --rm --network clinilink_default -v "$PWD/notification-service/scripts":/s \
+  clinilink/notification-service:dev python /s/publish_event.py booked \
+  --url amqp://clinilink:clinilink@rabbitmq:5672/clinilink
+# emails: http://localhost:8025   RabbitMQ UI: http://localhost:15672 (clinilink/clinilink)
 
-# locally
-python -m venv .venv && .venv/Scripts/activate
+# tests (SQLite in memory, no broker, Keycloak or user-auth-service needed)
 pip install -r requirements.txt
-cp .env.example .env
-uvicorn app.main:app --reload --port 8007
-
-# tests (SQLite in memory, no broker needed)
 pytest
 ```
+
+`NOTIFICATION_KC_CLIENT_SECRET` must have the same value in `notification-service/.env` and
+`user-auth-service/.env` (Keycloak reads it there when it imports the realm).
 
 ## Events
 
 - Publishes: none
-- Consumes: AppointmentEvent, DoctorAbsenceRecorded (contracts in [/shared](../shared/README.md))
+- Consumes: `appointment.*`, `doctor.absence_recorded`, `report.created`
+  ([event catalog](../shared/events/event-catalog.md))
 
 ## Requirements
 

@@ -1,15 +1,46 @@
-from datetime import date, datetime, timezone
+from datetime import UTC, datetime
 from decimal import Decimal
 from uuid import UUID
 
-from sqlalchemy import select
+from sqlalchemy import Select, select
+from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
+from app.application.exceptions.appointment_exceptions import (
+    IdempotencyKeyReusedError,
+    SlotTakenError,
+)
 from app.domain.entities.appointment import Appointment
-from app.domain.enums.appointment_status import AppointmentStatus
+from app.domain.enums.appointment_status import ACTIVE_STATUSES, AppointmentStatus
 from app.domain.repositories.appointment_repository import AppointmentRepository
 from app.domain.value_objects.money import Money
 from app.infrastructure.persistence.appointment_model import AppointmentModel
+
+ACTIVE = [s.value for s in ACTIVE_STATUSES]
+
+# Fields copied as they are between the entity and the row.
+_PLAIN = (
+    "patient_id",
+    "doctor_id",
+    "facility_id",
+    "patient_name",
+    "doctor_name",
+    "specialty",
+    "facility_name",
+    "reason",
+    "cancellation_reason",
+    "cancelled_by",
+    "absence_id",
+)
+
+
+def _utc(value: datetime | None) -> datetime | None:
+    """Stored and compared in UTC (SQLite keeps no offset; PostgreSQL does not care)."""
+    if value is None:
+        return None
+    if value.tzinfo is None or value.utcoffset() is None:
+        return value.replace(tzinfo=UTC)
+    return value.astimezone(UTC)
 
 
 class SqlAlchemyAppointmentRepository(AppointmentRepository):
@@ -18,189 +49,140 @@ class SqlAlchemyAppointmentRepository(AppointmentRepository):
     def __init__(self, session: Session) -> None:
         self.session = session
 
-    @staticmethod
-    def _ensure_timezone(
-        value: datetime | None,
-    ) -> datetime | None:
-        if value is None:
-            return None
-
-        if value.tzinfo is None or value.utcoffset() is None:
-            return value.replace(tzinfo=timezone.utc)
-
-        return value
-
+    # ------------------------------------------------------------------ mapping
     @staticmethod
     def _to_domain(model: AppointmentModel) -> Appointment:
-        price = None
-
-        if model.price_amount is not None:
-            price = Money(
-                amount=Decimal(model.price_amount),
-                currency=model.price_currency,
-            )
-
         return Appointment.reconstitute(
             id=model.id,
-            patient_id=model.patient_id,
-            doctor_id=model.doctor_id,
-            facility_id=model.facility_id,
-            start_at=SqlAlchemyAppointmentRepository._ensure_timezone(
-                model.start_at
+            start_at=_utc(model.start_at),
+            end_at=_utc(model.end_at),
+            price=Money(
+                amount=Decimal(model.price_amount), currency=model.price_currency
             ),
-            end_at=SqlAlchemyAppointmentRepository._ensure_timezone(
-                model.end_at
-            ),
-            price=price,
             status=AppointmentStatus(model.status),
             version=model.version,
-            checked_in_at=SqlAlchemyAppointmentRepository._ensure_timezone(
-                model.checked_in_at
-            ),
-            cancellation_reason=model.cancellation_reason,
-            cancelled_by=model.cancelled_by,
+            checked_in_at=_utc(model.checked_in_at),
+            **{name: getattr(model, name) for name in _PLAIN},
         )
 
     @staticmethod
-    def _to_model(appointment: Appointment) -> AppointmentModel:
-        price_amount = None
-        price_currency = None
+    def _write(model: AppointmentModel, appointment: Appointment) -> None:
+        for name in _PLAIN:
+            setattr(model, name, getattr(appointment, name))
+        model.start_at = _utc(appointment.start_at)
+        model.end_at = _utc(appointment.end_at)
+        model.price_amount = appointment.price.amount
+        model.price_currency = appointment.price.currency
+        model.status = appointment.status.value
+        model.checked_in_at = _utc(appointment.checked_in_at)
+        model.version = appointment.version
 
-        if appointment.price is not None:
-            price_amount = appointment.price.amount
-            price_currency = appointment.price.currency
+    def _flush(self) -> None:
+        try:
+            self.session.flush()
+        except IntegrityError as e:
+            message = str(e.orig).lower()
+            if "idempotency" in message:
+                raise IdempotencyKeyReusedError(
+                    "This Idempotency-Key was already used."
+                ) from e
+            if "uq_appointments_active_slot" in message or "start_at" in message:
+                raise SlotTakenError(
+                    "Another patient booked this slot a moment ago."
+                ) from e
+            raise
 
-        return AppointmentModel(
-            id=appointment.id,
-            patient_id=appointment.patient_id,
-            doctor_id=appointment.doctor_id,
-            facility_id=appointment.facility_id,
-            start_at=appointment.start_at,
-            end_at=appointment.end_at,
-            price_amount=price_amount,
-            price_currency=price_currency,
-            status=appointment.status.value,
-            checked_in_at=appointment.checked_in_at,
-            cancellation_reason=appointment.cancellation_reason,
-            cancelled_by=appointment.cancelled_by,
-            version=appointment.version,
-        )
+    def _all(self, statement: Select) -> list[Appointment]:
+        return [self._to_domain(m) for m in self.session.scalars(statement).all()]
 
-    @staticmethod
-    def _validate_period(
-        start_at: datetime,
-        end_at: datetime,
-    ) -> None:
-        if (
-            start_at.tzinfo is None
-            or start_at.utcoffset() is None
-            or end_at.tzinfo is None
-            or end_at.utcoffset() is None
-        ):
-            raise ValueError("Period datetimes must be timezone-aware")
-
-        if start_at >= end_at:
-            raise ValueError("Period start must be earlier than period end")
-
-    def get_by_id(self, appointment_id: UUID) -> Appointment | None:
-        model = self.session.get(AppointmentModel, appointment_id)
-
-        if model is None:
-            return None
-
-        return self._to_domain(model)
+    # ------------------------------------------------------------------- writes
+    def add(self, appointment: Appointment, idempotency_key: str | None = None) -> None:
+        model = AppointmentModel(id=appointment.id, idempotency_key=idempotency_key)
+        self._write(model, appointment)
+        self.session.add(model)
+        self._flush()
 
     def save(self, appointment: Appointment) -> None:
         model = self.session.get(AppointmentModel, appointment.id)
-
         if model is None:
-            model = self._to_model(appointment)
-            self.session.add(model)
-        else:
-            model.patient_id = appointment.patient_id
-            model.doctor_id = appointment.doctor_id
-            model.facility_id = appointment.facility_id
-            model.start_at = appointment.start_at
-            model.end_at = appointment.end_at
+            self.add(appointment)
+            return
+        self._write(model, appointment)
+        self._flush()
 
-            if appointment.price is None:
-                model.price_amount = None
-                model.price_currency = None
-            else:
-                model.price_amount = appointment.price.amount
-                model.price_currency = appointment.price.currency
+    # -------------------------------------------------------------------- reads
+    def get_by_id(
+        self, appointment_id: UUID, *, for_update: bool = False
+    ) -> Appointment | None:
+        statement = select(AppointmentModel).where(
+            AppointmentModel.id == appointment_id
+        )
+        if for_update:
+            statement = statement.with_for_update().execution_options(
+                populate_existing=True
+            )
+        model = self.session.scalars(statement).first()
+        return None if model is None else self._to_domain(model)
 
-            model.status = appointment.status.value
-            model.checked_in_at = appointment.checked_in_at
-            model.cancellation_reason = appointment.cancellation_reason
-            model.cancelled_by = appointment.cancelled_by
-            model.version = appointment.version
+    def get_by_idempotency_key(self, patient_id: UUID, key: str) -> Appointment | None:
+        model = self.session.scalars(
+            select(AppointmentModel).where(
+                AppointmentModel.patient_id == patient_id,
+                AppointmentModel.idempotency_key == key,
+            )
+        ).first()
+        return None if model is None else self._to_domain(model)
 
-        self.session.flush()
-
-    def find_by_patient_id(
-        self,
-        patient_id: UUID,
-    ) -> list[Appointment]:
-        statement = (
+    def find_by_patient_id(self, patient_id: UUID) -> list[Appointment]:
+        return self._all(
             select(AppointmentModel)
             .where(AppointmentModel.patient_id == patient_id)
             .order_by(AppointmentModel.start_at.desc())
         )
 
-        models = self.session.scalars(statement).all()
-
-        return [self._to_domain(model) for model in models]
-
-    def find_by_doctor_and_date(
-        self,
-        doctor_id: UUID,
-        appointment_date: date,
+    def find_by_doctor_between(
+        self, doctor_id: UUID, start: datetime, end: datetime
     ) -> list[Appointment]:
-        raise NotImplementedError(
-            "Doctor timezone policy must be defined before implementing daily queries"
-        )
-
-    def find_expiration_candidates(
-        self,
-        now: datetime,
-    ) -> list[Appointment]:
-        if now.tzinfo is None or now.utcoffset() is None:
-            raise ValueError("Current time must be timezone-aware")
-
-        statement = (
-            select(AppointmentModel)
-            .where(
-                AppointmentModel.status == AppointmentStatus.RESERVED.value,
-                AppointmentModel.checked_in_at.is_(None),
-                AppointmentModel.start_at < now,
-            )
-            .order_by(AppointmentModel.start_at.asc())
-        )
-
-        models = self.session.scalars(statement).all()
-
-        return [self._to_domain(model) for model in models]
-
-    def find_reserved_overlapping_period(
-        self,
-        doctor_id: UUID,
-        start_at: datetime,
-        end_at: datetime,
-    ) -> list[Appointment]:
-        self._validate_period(start_at, end_at)
-
-        statement = (
+        return self._all(
             select(AppointmentModel)
             .where(
                 AppointmentModel.doctor_id == doctor_id,
-                AppointmentModel.status == AppointmentStatus.RESERVED.value,
-                AppointmentModel.start_at < end_at,
-                AppointmentModel.end_at > start_at,
+                AppointmentModel.start_at >= _utc(start),
+                AppointmentModel.start_at < _utc(end),
             )
-            .order_by(AppointmentModel.start_at.asc())
+            .order_by(AppointmentModel.start_at)
         )
 
-        models = self.session.scalars(statement).all()
+    def find_active_for_doctor_between(
+        self, doctor_id: UUID, start: datetime, end: datetime
+    ) -> list[Appointment]:
+        return self._all(
+            select(AppointmentModel)
+            .where(
+                AppointmentModel.doctor_id == doctor_id,
+                AppointmentModel.status.in_(ACTIVE),
+                AppointmentModel.start_at >= _utc(start),
+                AppointmentModel.start_at < _utc(end),
+            )
+            .order_by(AppointmentModel.start_at)
+        )
 
-        return [self._to_domain(model) for model in models]
+    def find_late_candidates(self, now: datetime) -> list[Appointment]:
+        return self._all(
+            select(AppointmentModel)
+            .where(
+                AppointmentModel.status == AppointmentStatus.CONFIRMED.value,
+                AppointmentModel.start_at < _utc(now),
+            )
+            .order_by(AppointmentModel.start_at)
+        )
+
+    def find_unfinished_candidates(self, before: datetime) -> list[Appointment]:
+        return self._all(
+            select(AppointmentModel)
+            .where(
+                AppointmentModel.status == AppointmentStatus.CHECKED_IN.value,
+                AppointmentModel.end_at < _utc(before),
+            )
+            .order_by(AppointmentModel.start_at)
+        )

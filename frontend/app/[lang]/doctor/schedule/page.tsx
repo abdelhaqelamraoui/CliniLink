@@ -8,7 +8,7 @@ import { getSession } from "@/lib/auth/session";
 export default async function SchedulePage() {
   const [locale, t, session] = await Promise.all([getLocale(), getDictionary(), getSession("doctor")]);
   const id = session.user.id;
-  const [hours, absences, doctor] = await Promise.all([getWorkingHours(id), listAbsences(id), getDoctor(id)]);
+  const [hours, absences, doctor] = await Promise.all([getWorkingHours(id, session), listAbsences(id, session), getDoctor(id, session)]);
   const text = { schedule: t.doctor.schedule, weekdays: t.weekdays, common: t.common };
   return (
     <>

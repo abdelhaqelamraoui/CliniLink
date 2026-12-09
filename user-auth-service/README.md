@@ -31,7 +31,7 @@
    * **Roles:** `PATIENT`, `DOCTOR`, `STAFF`, `ADMIN`, `SUPER_ADMIN` (exact casing depends on your realm/model—verify against seeded users or `/api/v1/admin/users`).
    * **Self-service (`/api/v1/users/me`):** Authenticated users manage their own profile.
    * **Admin (`/api/v1/admin/...`):** Restricted to privileged roles (`ADMIN` / `SUPER_ADMIN`). Non-privileged roles (e.g., `PATIENT`) receive `403 Forbidden`.
-2. **Internal Service-to-Service Routes (`/internal/v1/...`):** Require `X-Internal-Api-Key: <MS1_INTERNAL_API_KEY>`. Designed for downstream microservices to fetch authorization context or bootstrap staff-assignment snapshots without end-user OIDC tokens.
+2. **Internal Service-to-Service Routes (`/internal/v1/...`):** Services call them with a token of their own Keycloak service account (client-credentials grant); only the clients listed in `INTERNAL_CLIENT_IDS` (today `notification-service`) are accepted, and user tokens are refused. For manual use, `X-Internal-Api-Key: <MS1_INTERNAL_API_KEY>` also works. Endpoints: authorization context, staff-assignment snapshot, and `GET /internal/v1/users/{id}/contact` (name, and email for an active account, used by notification-service). The gateway never routes them.
 
 ### OAuth2 / OIDC Authorization Code + PKCE
 * **Why PKCE (`S256`):** Public clients (SPAs, mobile apps) cannot safely hold a confidential client secret. The client generates a high-entropy `code_verifier`, computes `code_challenge = base64url(SHA-256(code_verifier))` with **no `=` padding**, sends `code_challenge` on login/registration, and sends the plain `code_verifier` when exchanging `code` at Keycloak's `/token` endpoint.
@@ -161,7 +161,8 @@ Requires an admin bearer token (`ADMIN` / `SUPER_ADMIN`).
 * **`PUT /api/v1/admin/staff/{staff_id}/assignments`**: Replaces the list of `targets` (`DOCTOR` and/or `FACILITY` IDs) for `staff_id`. Requires the current `"version"` integer; a stale `"version"` returns `409 VERSION_CONFLICT`.
 
 ### Internal Service-to-Service (`/internal/v1/...`)
-Requires **`X-Internal-Api-Key`** (`InternalApiKey` in Swagger UI, set to `MS1_INTERNAL_API_KEY`). Missing or invalid keys return `401`/`403`.
+Services send `Authorization: Bearer <token>` with a token of their own Keycloak service account (client-credentials grant). The token is validated like any other, and its `azp` (the client) must be listed in `INTERNAL_CLIENT_IDS` (today `notification-service`); user tokens are refused. For manual use, send **`X-Internal-Api-Key`** instead (`InternalApiKey` in Swagger UI, set to `MS1_INTERNAL_API_KEY`). Anything else returns `401`.
+* **`GET /internal/v1/users/{user_id}/contact`**: Returns `user_id`, `status`, `first_name`, `last_name` and `email` (null unless the account is `ACTIVE`). Used by notification-service, which may cache it for a few minutes but keeps no copy.
 * **`GET /internal/v1/users/{user_id}/authorization-context`**: Returns the user's `user_id`, `status`, `roles`, `permissions`, `version`, `staff_assignments`, and `staff_assignments_version`.
 * **`GET /internal/v1/staff-assignments`**: Returns a paginated bootstrap snapshot (`generated_at`, `data`, `pagination`) of staff assignments and versions for downstream services.
 

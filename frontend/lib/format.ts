@@ -9,7 +9,8 @@ const tag = (locale: Locale) => (locale === "ar" ? "ar-u-nu-latn" : "en-GB");
 
 function parse(value: string): Date {
   if (value.length === 10) return new Date(`${value}T00:00:00Z`);
-  return new Date(/[zZ]|[+-]\d\d:\d\d$/.test(value) ? value : `${value}Z`);
+  // Clinic-local wall-clock time: an offset ("+01:00") is dropped, like formatTime does.
+  return new Date(`${value.slice(0, 19)}Z`);
 }
 
 export function formatDate(locale: Locale, value: string, style: "short" | "long" = "short"): string {
@@ -41,4 +42,4 @@ export function fill(template: string, values: Record<string, string | number>):
 }
 
 export const initials = (name: string) =>
-  name.replace(/^Dr\.\s*/, "").split(/\s+/).slice(0, 2).map((p) => p[0]?.toUpperCase() ?? "").join("");
+  name.replace(/^Dr\.?\s+/, "").split(/\s+/).slice(0, 2).map((p) => p[0]?.toUpperCase() ?? "").join("");

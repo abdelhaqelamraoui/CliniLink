@@ -1,46 +1,56 @@
-/** Doctor & Facility Service: doctor profiles, facilities and resources. */
-import { mock, mockError } from "./client";
-import { doctors, facilities, resources } from "./mock-data";
+/**
+ * Doctor & Availability Service (doctor-availability-service), through the API gateway: doctor
+ * profiles and facilities. Resources still come from queue-resource-service (mock for now).
+ *
+ * Reads are public. Calls that change data need a token: on the server pass the session; in the
+ * browser /api/gateway adds it.
+ */
+import { apiFetch, ApiError, mock, mockError } from "./client";
+import { resources } from "./mock-data";
 import type { Doctor, DoctorSearch, Facility, Resource, ResourceStatus } from "./types";
+import type { Session } from "../session";
+
+function query(search: DoctorSearch): string {
+  const q = new URLSearchParams();
+  if (search.query?.trim()) q.set("query", search.query.trim());
+  if (search.specialty) q.set("specialty", search.specialty);
+  if (search.city) q.set("city", search.city);
+  if (search.maxPrice !== undefined) q.set("maxPrice", String(search.maxPrice));
+  if (search.minRating !== undefined) q.set("minRating", String(search.minRating));
+  const s = q.toString();
+  return s ? `?${s}` : "";
+}
+
+/** Active doctors matching the filters (name or facility, specialty, city, price, rating). */
+export async function searchDoctors(search: DoctorSearch = {}): Promise<Doctor[]> {
+  return apiFetch<Doctor[]>(`/doctors${query(search)}`);
+}
+
+/** Back-office list, inactive doctors included (STAFF, ADMIN, SUPER_ADMIN). */
+export async function listAllDoctors(session?: Session): Promise<Doctor[]> {
+  return apiFetch<Doctor[]>("/doctors?includeInactive=true&limit=200", { token: session?.accessToken });
+}
 
 /**
- * TODO(api): apiFetch<Page<Doctor>>(`/doctors?${new URLSearchParams(search)}`)
- * The search page filters on the client for now; move the filters to the query string then.
+ * One doctor, or null if unknown. Inactive doctors are visible only to themselves and staff,
+ * so pass the session to see them.
  */
-export async function searchDoctors(search: DoctorSearch = {}): Promise<Doctor[]> {
-  const q = search.query?.trim().toLowerCase();
-  return mock(
-    doctors().filter(
-      (d) =>
-        d.active &&
-        (!q || `${d.firstName} ${d.lastName} ${d.facilityName}`.toLowerCase().includes(q)) &&
-        (!search.specialty || d.specialty === search.specialty) &&
-        (!search.city || d.city === search.city) &&
-        (search.maxPrice === undefined || d.price <= search.maxPrice) &&
-        (search.minRating === undefined || d.rating >= search.minRating),
-    ),
-  );
+export async function getDoctor(id: string, session?: Session): Promise<Doctor | null> {
+  try {
+    return await apiFetch<Doctor>(`/doctors/${id}`, { token: session?.accessToken });
+  } catch (e) {
+    if (e instanceof ApiError && (e.status === 404 || e.status === 422)) return null;
+    throw e;
+  }
 }
 
-/** TODO(api): apiFetch<Doctor[]>("/doctors?include=inactive", { token }) — back-office list */
-export async function listAllDoctors(): Promise<Doctor[]> {
-  return mock(doctors());
+/** ADMIN and SUPER_ADMIN only. */
+export async function setDoctorActive(id: string, active: boolean, session?: Session): Promise<Doctor> {
+  return apiFetch<Doctor>(`/doctors/${id}`, { method: "PATCH", body: { active }, token: session?.accessToken });
 }
 
-/** TODO(api): apiFetch<Doctor>(`/doctors/${id}`) */
-export async function getDoctor(id: string): Promise<Doctor | null> {
-  return mock(doctors().find((d) => d.id === id) ?? null);
-}
-
-/** TODO(api): apiFetch<Doctor>(`/doctors/${id}`, { method: "PATCH", body: { active }, token }) */
-export async function setDoctorActive(id: string, active: boolean): Promise<Doctor> {
-  const d = doctors().find((x) => x.id === id);
-  return d ? mock({ ...d, active }) : mockError(404, "DOCTOR_NOT_FOUND", "Unknown doctor.");
-}
-
-/** TODO(api): apiFetch<Facility[]>("/facilities") */
 export async function listFacilities(): Promise<Facility[]> {
-  return mock(facilities);
+  return apiFetch<Facility[]>("/facilities");
 }
 
 /** TODO(api): apiFetch<Resource[]>(`/resources?facility_id=${facilityId}`) or `/resources` for all (queue-resource-service; /facilities/... goes to doctor-availability-service) */
@@ -59,8 +69,7 @@ export async function createResource(input: Omit<Resource, "id" | "status">): Pr
   return mock({ ...input, id: crypto.randomUUID(), status: "AVAILABLE" as const });
 }
 
-/** Cities that have at least one doctor, for the search filter. */
+/** Cities that have at least one active doctor, for the search filter. */
 export async function listCities(): Promise<string[]> {
-  // TODO(api): apiFetch<string[]>("/doctors/cities") or derive from listFacilities()
-  return mock([...new Set(facilities.map((f) => f.city))].sort());
+  return apiFetch<string[]>("/doctors/cities");
 }

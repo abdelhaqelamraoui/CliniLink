@@ -1,17 +1,19 @@
 from dataclasses import dataclass
+from datetime import time
+from uuid import UUID
 
 from app.domain.value_objects.money import Money
 
 
 @dataclass(frozen=True, slots=True)
 class AvailabilityResult:
-    """Result of checking a doctor's availability through MS2."""
+    """Answer of doctor-availability-service's slot check."""
 
     is_available: bool
-    consultation_price: Money | None
-
-    def __post_init__(self) -> None:
-        if self.is_available and self.consultation_price is None:
-            raise ValueError(
-                "Consultation price is required when the doctor is available"
-            )
+    reason: str | None = None  # why not, when is_available is False
+    end_time: time | None = None
+    facility_id: UUID | None = None
+    consultation_price: Money | None = None
+    doctor_name: str = ""
+    specialty: str = ""
+    facility_name: str = ""

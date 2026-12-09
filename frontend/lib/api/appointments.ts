@@ -1,84 +1,95 @@
-/** Appointment Management Service: booking, cancellation, check-in, status. */
-import { ApiError, mock, mockError } from "./client";
-import { appointments, DEMO_TAKEN_TIME, DEMO_TIMEOUT_TIME, doctorAgenda, doctors } from "./mock-data";
+/**
+ * Appointment Service (appointment-service), through the API gateway: booking, cancellation,
+ * rescheduling, check-in and the visit status. The patient is always the signed-in user (from
+ * the token); the service never takes it from the request.
+ *
+ * On the server pass the session; in the browser /api/gateway adds the token.
+ */
+import { ApiError, apiFetch } from "./client";
+import { listMyRatings } from "./ratings";
+import { listDoctorReports, listMyReports } from "./reports";
 import type { Appointment, BookingRequest } from "./types";
 import type { Session } from "../session";
 
-/** TODO(api): apiFetch<Appointment[]>("/appointments/me", { token: session.accessToken }) */
-export async function listMyAppointments(_session: Session): Promise<Appointment[]> {
-  return mock(appointments);
+const token = (session?: Session) => session?.accessToken;
+
+/** The flags come from other services: if one is down, the list still shows, without them. */
+async function ids(load: Promise<{ appointmentId: string }[]>): Promise<Set<string>> {
+  try {
+    return new Set((await load).map((x) => x.appointmentId));
+  } catch {
+    return new Set();
+  }
 }
 
-/** TODO(api): apiFetch<Appointment[]>(`/doctors/${doctorId}/appointments?date=${date}`, { token }) */
-export async function listDoctorAppointments(_session: Session, _doctorId: string, _date: string): Promise<Appointment[]> {
-  return mock(doctorAgenda);
+/** The signed-in patient's appointments, with `rated` (feedback) and `hasReport` (medical records). */
+export async function listMyAppointments(session: Session): Promise<Appointment[]> {
+  const [items, rated, reported] = await Promise.all([
+    apiFetch<Appointment[]>("/appointments/me", { token: token(session) }),
+    ids(listMyRatings(session)),
+    ids(listMyReports(session)),
+  ]);
+  return items.map((a) => ({ ...a, rated: rated.has(a.id), hasReport: reported.has(a.id) }));
 }
 
-/** TODO(api): apiFetch<Appointment>(`/appointments/${id}`, { token }) */
-export async function getAppointment(_session: Session, id: string): Promise<Appointment | null> {
-  return mock([...appointments, ...doctorAgenda].find((a) => a.id === id) ?? null);
+/** One clinic-local day (YYYY-MM-DD) of a doctor's agenda (the doctor themself, or staff), with `hasReport`. */
+export async function listDoctorAppointments(session: Session, doctorId: string, date: string): Promise<Appointment[]> {
+  const [items, reported] = await Promise.all([
+    apiFetch<Appointment[]>(`/doctors/${doctorId}/appointments?date=${date}`, { token: token(session) }),
+    ids(listDoctorReports(session, doctorId)),
+  ]);
+  return items.map((a) => ({ ...a, hasReport: reported.has(a.id) }));
+}
+
+export async function getAppointment(session: Session, id: string): Promise<Appointment | null> {
+  try {
+    return await apiFetch<Appointment>(`/appointments/${id}`, { token: token(session) });
+  } catch (e) {
+    if (e instanceof ApiError && e.status === 404) return null;
+    throw e;
+  }
 }
 
 /**
- * TODO(api): apiFetch<Appointment>("/appointments", { method: "POST", body: request, idempotencyKey, token })
- *
  * The same idempotencyKey is reused if the user retries, so a lost response never books twice.
- * Outcomes the UI handles: 201 confirmed, 409 SLOT_TAKEN, TIMEOUT (unknown: see findBooking).
- * Demo: 11:30 slots answer SLOT_TAKEN, 16:30 slots time out (and are then found confirmed).
+ * Outcomes the UI handles: 201 confirmed, 409 SLOT_TAKEN (someone was faster) or
+ * SLOT_UNAVAILABLE (outside hours, absence), TIMEOUT (unknown: see findBooking).
  */
-export async function bookAppointment(_session: Session, request: BookingRequest, _idempotencyKey: string): Promise<Appointment> {
-  const time = request.start.slice(11, 16);
-  if (time === DEMO_TAKEN_TIME) return mockError(409, "SLOT_TAKEN", "Another patient booked this slot a moment ago.", 600);
-  if (time === DEMO_TIMEOUT_TIME) return mockError(0, "TIMEOUT", "No response from the server.", 1500);
-  return mock(demoBooking(request), 600);
+export async function bookAppointment(session: Session, request: BookingRequest, idempotencyKey: string): Promise<Appointment> {
+  return apiFetch<Appointment>("/appointments", { method: "POST", body: request, idempotencyKey, token: token(session) });
 }
 
-/**
- * After a timeout: asks whether the booking with this idempotency key went through.
- * TODO(api): apiFetch<Appointment | null>(`/appointments/requests/${idempotencyKey}`, { token })
- */
-export async function findBooking(_session: Session, request: BookingRequest, _idempotencyKey: string): Promise<Appointment | null> {
-  return mock(demoBooking(request), 800);
+/** After a timeout: did the booking sent with this idempotency key go through? */
+export async function findBooking(session: Session, _request: BookingRequest, idempotencyKey: string): Promise<Appointment | null> {
+  try {
+    return await apiFetch<Appointment>(`/appointments/requests/${encodeURIComponent(idempotencyKey)}`, { token: token(session) });
+  } catch (e) {
+    if (e instanceof ApiError && e.status === 404) return null;
+    throw e;
+  }
 }
 
-function demoBooking(request: BookingRequest): Appointment {
-  const d = doctors().find((x) => x.id === request.doctorId);
-  if (!d) throw new ApiError(404, "DOCTOR_NOT_FOUND", "Unknown doctor.");
-  const end = new Date(`${request.start}Z`);
-  end.setUTCMinutes(end.getUTCMinutes() + 30);
-  return {
-    id: crypto.randomUUID(), patientId: "00000000-0000-4000-8000-000000000001", patientName: "Amine Rahmani",
-    doctorId: d.id, doctorName: `Dr. ${d.firstName} ${d.lastName}`, specialty: d.specialty, facilityName: d.facilityName,
-    start: request.start, end: end.toISOString().slice(0, 19), status: "CONFIRMED", price: d.price, reason: request.reason,
-  };
+/** 409 INVALID_STATUS when already ended, NOTICE_TOO_SHORT when patients cancel too late. */
+export async function cancelAppointment(session: Session, id: string, reason?: string): Promise<Appointment> {
+  return apiFetch<Appointment>(`/appointments/${id}/cancel`, { method: "POST", body: { reason: reason ?? null }, token: token(session) });
 }
 
-/** TODO(api): apiFetch<Appointment>(`/appointments/${id}/cancel`, { method: "POST", body: { reason }, idempotencyKey, token }) */
-export async function cancelAppointment(_session: Session, id: string, _reason?: string): Promise<Appointment> {
-  const a = [...appointments, ...doctorAgenda].find((x) => x.id === id);
-  if (!a) return mockError(404, "APPOINTMENT_NOT_FOUND", "Unknown appointment.");
-  if (a.status !== "CONFIRMED" && a.status !== "CHECKED_IN") return mockError(409, "INVALID_STATUS", "This appointment can no longer be cancelled.");
-  return mock({ ...a, status: "CANCELLED" as const });
+/** Same doctor, another slot. 409 SLOT_TAKEN / SLOT_UNAVAILABLE / NOTICE_TOO_SHORT. */
+export async function rescheduleAppointment(session: Session, id: string, start: string): Promise<Appointment> {
+  return apiFetch<Appointment>(`/appointments/${id}/reschedule`, { method: "POST", body: { start }, token: token(session) });
 }
 
-/** TODO(api): apiFetch<Appointment>(`/appointments/${id}/reschedule`, { method: "POST", body: { start }, idempotencyKey, token }) */
-export async function rescheduleAppointment(_session: Session, id: string, start: string): Promise<Appointment> {
-  const a = appointments.find((x) => x.id === id);
-  if (!a) return mockError(404, "APPOINTMENT_NOT_FOUND", "Unknown appointment.");
-  if (start.slice(11, 16) === DEMO_TAKEN_TIME) return mockError(409, "SLOT_TAKEN", "Another patient booked this slot a moment ago.");
-  const end = new Date(`${start}Z`);
-  end.setUTCMinutes(end.getUTCMinutes() + 30);
-  return mock({ ...a, start, end: end.toISOString().slice(0, 19) });
+/** The doctor or staff marks the patient as arrived (opens two hours before the start). */
+export async function checkIn(session: Session, id: string): Promise<Appointment> {
+  return apiFetch<Appointment>(`/appointments/${id}/check-in`, { method: "POST", token: token(session) });
 }
 
-/** Staff / doctor marks the patient as arrived. TODO(api): POST `/appointments/${id}/check-in` */
-export async function checkIn(_session: Session, id: string): Promise<Appointment> {
-  const a = doctorAgenda.find((x) => x.id === id);
-  return a ? mock({ ...a, status: "CHECKED_IN" as const }) : mockError(404, "APPOINTMENT_NOT_FOUND", "Unknown appointment.");
+/** The doctor or staff notes that the patient did not come (once the appointment started). */
+export async function markNoShow(session: Session, id: string): Promise<Appointment> {
+  return apiFetch<Appointment>(`/appointments/${id}/no-show`, { method: "POST", token: token(session) });
 }
 
-/** TODO(api): POST `/appointments/${id}/no-show` */
-export async function markNoShow(_session: Session, id: string): Promise<Appointment> {
-  const a = doctorAgenda.find((x) => x.id === id);
-  return a ? mock({ ...a, status: "NO_SHOW" as const }) : mockError(404, "APPOINTMENT_NOT_FOUND", "Unknown appointment.");
+/** The consultation took place: the patient can rate it and the doctor write the report. */
+export async function completeAppointment(session: Session, id: string): Promise<Appointment> {
+  return apiFetch<Appointment>(`/appointments/${id}/complete`, { method: "POST", token: token(session) });
 }

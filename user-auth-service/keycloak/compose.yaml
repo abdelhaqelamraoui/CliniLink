@@ -24,6 +24,10 @@ x-keycloak-env: &keycloak-env
   KC_LOG_LEVEL: INFO
   # Substituted into clinilink-realm.json at import time (${...} placeholders).
   MS1_KC_ADMIN_CLIENT_SECRET: ${MS1_KC_ADMIN_CLIENT_SECRET:?set MS1_KC_ADMIN_CLIENT_SECRET in user-auth-service/.env}
+  NOTIFICATION_KC_CLIENT_SECRET: ${NOTIFICATION_KC_CLIENT_SECRET:?set NOTIFICATION_KC_CLIENT_SECRET in user-auth-service/.env}
+  APPOINTMENT_KC_CLIENT_SECRET: ${APPOINTMENT_KC_CLIENT_SECRET:?set APPOINTMENT_KC_CLIENT_SECRET in user-auth-service/.env}
+  FEEDBACK_KC_CLIENT_SECRET: ${FEEDBACK_KC_CLIENT_SECRET:?set FEEDBACK_KC_CLIENT_SECRET in user-auth-service/.env}
+  RECORDS_KC_CLIENT_SECRET: ${RECORDS_KC_CLIENT_SECRET:?set RECORDS_KC_CLIENT_SECRET in user-auth-service/.env}
   KEYCLOAK_DEV_USER_PASSWORD: ${KEYCLOAK_DEV_USER_PASSWORD:?set KEYCLOAK_DEV_USER_PASSWORD in user-auth-service/.env}
 
 # The Keycloak image has neither curl nor Python: probe the management port with bash only.

@@ -84,4 +84,5 @@ class JwtTokenValidator:
             first_name=text("given_name"),
             last_name=text("family_name"),
             roles=roles,
+            client_id=text("azp"),
         )
