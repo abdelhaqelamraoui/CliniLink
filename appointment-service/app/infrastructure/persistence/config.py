@@ -39,3 +39,8 @@ if MS2_TIMEOUT_SECONDS <= 0:
     raise RuntimeError(
         "MS2_TIMEOUT_SECONDS must be greater than zero"
     )
+
+
+MS3_TO_MS2_INTERNAL_TOKEN = os.getenv(
+    "MS3_TO_MS2_INTERNAL_TOKEN"
+)
