@@ -26,6 +26,9 @@ class FakeAbsenceRepository(AbsenceRepository):
     def save(self, doctor_id, absence):
         self.absences[(doctor_id, absence.id)] = absence
 
+    def record_with_event(self, doctor_id, absence, event, correlation_id):
+        self.save(doctor_id, absence)
+
 
 def create_absence() -> Absence:
     return Absence(

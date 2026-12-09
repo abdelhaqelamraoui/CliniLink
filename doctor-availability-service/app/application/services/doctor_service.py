@@ -3,7 +3,6 @@ from uuid import UUID
 from app.application.ports.absence_repository import AbsenceRepository
 from app.application.ports.availability_repository import AvailabilityRepository
 from app.application.ports.doctor_repository import DoctorRepository
-from app.application.ports.event_publisher import EventPublisher
 from app.domain.entities.absence import Absence
 from app.domain.entities.availability import Availability
 from app.domain.entities.doctor import Doctor
@@ -20,12 +19,10 @@ class DoctorService:
         doctor_repository: DoctorRepository,
         availability_repository: AvailabilityRepository,
         absence_repository: AbsenceRepository,
-        event_publisher: EventPublisher,
     ) -> None:
         self.doctor_repository = doctor_repository
         self.availability_repository = availability_repository
         self.absence_repository = absence_repository
-        self.event_publisher = event_publisher
 
     def search(self, criteria: DoctorSearchCriteria) -> list[Doctor]:
         """Search for doctors matching the supplied criteria."""
@@ -74,11 +71,10 @@ class DoctorService:
         self,
         doctor_id: UUID,
         absence: Absence,
+        correlation_id: UUID,
     ) -> None:
-        """Record a doctor absence and publish its domain event."""
+        """Record an absence and its event atomically through the repository."""
         self._get_doctor_or_raise(doctor_id)
-
-        self.absence_repository.save(doctor_id, absence)
 
         event = DoctorAbsenceRecorded(
             doctor_id=doctor_id,
@@ -88,7 +84,12 @@ class DoctorService:
             reason=absence.reason,
         )
 
-        self.event_publisher.publish(event)
+        self.absence_repository.record_with_event(
+            doctor_id=doctor_id,
+            absence=absence,
+            event=event,
+            correlation_id=correlation_id,
+        )
 
     def check_ownership(self, doctor_id: UUID, user_id: UUID) -> bool:
         """Check whether the supplied user owns the doctor's profile."""

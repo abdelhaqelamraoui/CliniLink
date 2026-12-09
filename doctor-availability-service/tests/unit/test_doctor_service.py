@@ -7,7 +7,6 @@ import pytest
 from app.application.ports.absence_repository import AbsenceRepository
 from app.application.ports.availability_repository import AvailabilityRepository
 from app.application.ports.doctor_repository import DoctorRepository
-from app.application.ports.event_publisher import EventPublisher
 from app.application.services.doctor_service import DoctorService
 from app.domain.entities.absence import Absence
 from app.domain.entities.availability import Availability, DayOfWeek
@@ -103,6 +102,7 @@ class FakeAvailabilityRepository(AvailabilityRepository):
 class FakeAbsenceRepository(AbsenceRepository):
     def __init__(self) -> None:
         self.saved_absences = []
+        self.recorded_events = []
 
     def get_by_id(self, doctor_id, absence_id):
         return None
@@ -113,13 +113,9 @@ class FakeAbsenceRepository(AbsenceRepository):
     def save(self, doctor_id, absence):
         self.saved_absences.append((doctor_id, absence))
 
-
-class FakeEventPublisher(EventPublisher):
-    def __init__(self) -> None:
-        self.published_events = []
-
-    def publish(self, event):
-        self.published_events.append(event)
+    def record_with_event(self, doctor_id, absence, event, correlation_id):
+        self.saved_absences.append((doctor_id, absence))
+        self.recorded_events.append((event, correlation_id))
 
 
 @pytest.fixture
@@ -141,13 +137,11 @@ def setup_service():
     doctor_repository = FakeDoctorRepository(doctor)
     availability_repository = FakeAvailabilityRepository()
     absence_repository = FakeAbsenceRepository()
-    event_publisher = FakeEventPublisher()
 
     service = DoctorService(
         doctor_repository=doctor_repository,
         availability_repository=availability_repository,
         absence_repository=absence_repository,
-        event_publisher=event_publisher,
     )
 
     return {
@@ -157,7 +151,6 @@ def setup_service():
         "doctor_repository": doctor_repository,
         "availability_repository": availability_repository,
         "absence_repository": absence_repository,
-        "event_publisher": event_publisher,
         "service": service,
     }
 
@@ -252,7 +245,7 @@ def test_set_price_updates_and_saves_doctor(setup_service):
     assert context["doctor_repository"].saved_doctors == [context["doctor"]]
 
 
-def test_record_absence_saves_and_publishes_event(setup_service):
+def test_record_absence_atomically_saves_absence_and_event(setup_service):
     context = setup_service
     absence = Absence(
         id=uuid4(),
@@ -260,21 +253,27 @@ def test_record_absence_saves_and_publishes_event(setup_service):
         end_date=datetime(2026, 12, 10, 17, 0, tzinfo=UTC),
         reason="Annual leave",
     )
+    correlation_id = uuid4()
 
-    context["service"].record_absence(context["doctor_id"], absence)
+    context["service"].record_absence(
+        context["doctor_id"],
+        absence,
+        correlation_id,
+    )
 
     assert context["absence_repository"].saved_absences == [
         (context["doctor_id"], absence)
     ]
 
-    assert context["event_publisher"].published_events == [
-        DoctorAbsenceRecorded(
-            doctor_id=context["doctor_id"],
-            absence_id=absence.id,
-            start_date=absence.start_date,
-            end_date=absence.end_date,
-            reason=absence.reason,
-        )
+    expected_event = DoctorAbsenceRecorded(
+        doctor_id=context["doctor_id"],
+        absence_id=absence.id,
+        start_date=absence.start_date,
+        end_date=absence.end_date,
+        reason=absence.reason,
+    )
+    assert context["absence_repository"].recorded_events == [
+        (expected_event, correlation_id)
     ]
 
 
