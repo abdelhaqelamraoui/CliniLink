@@ -53,50 +53,72 @@ def client():
 
 
 @pytest.mark.parametrize(
-    ("exception_name", "expected_status", "expected_detail"),
+    ("exception_name", "expected_status", "expected_title", "expected_detail"),
     [
-        ("not-found", 404, "Appointment not found."),
+        ("not-found", 404, "Not Found", "Appointment not found."),
         (
             "slot-conflict",
             409,
+            "Conflict",
             "The doctor already has an appointment during this period.",
         ),
         (
             "availability-unavailable",
             503,
+            "Service Unavailable",
             "Doctor availability could not be verified. Please try again.",
         ),
-        ("unavailable", 409, "The doctor is unavailable."),
-        ("invalid-time", 422, "The appointment time is invalid."),
+        ("unavailable", 409, "Conflict", "The doctor is unavailable."),
+        (
+            "invalid-time",
+            422,
+            "Unprocessable Content",
+            "The appointment time is invalid.",
+        ),
         (
             "invalid-price",
             500,
+            "Internal Server Error",
             "An internal appointment error occurred.",
         ),
         (
             "transition",
             409,
+            "Conflict",
             "The requested appointment operation cannot be completed.",
         ),
         (
             "cancellation",
             409,
+            "Conflict",
             "The requested appointment operation cannot be completed.",
         ),
         (
             "rescheduling",
             409,
+            "Conflict",
             "The requested appointment operation cannot be completed.",
         ),
     ],
 )
-def test_application_exceptions_return_expected_http_response(
+def test_application_exceptions_return_problem_details(
     client,
     exception_name,
     expected_status,
+    expected_title,
     expected_detail,
 ):
     response = client.get(f"/test/{exception_name}")
 
     assert response.status_code == expected_status
-    assert response.json() == {"detail": expected_detail}
+    assert response.headers["content-type"].startswith(
+        "application/problem+json"
+    )
+
+    assert response.json() == {
+        "type": "about:blank",
+        "title": expected_title,
+        "status": expected_status,
+        "detail": expected_detail,
+        "instance": f"/test/{exception_name}",
+    }

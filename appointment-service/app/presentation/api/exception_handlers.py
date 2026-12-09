@@ -1,5 +1,6 @@
 from fastapi import FastAPI, Request
 from fastapi.responses import JSONResponse
+from http import HTTPStatus
 
 from app.application.exceptions.appointment_exceptions import (
     AppointmentNotFoundError,
@@ -22,15 +23,24 @@ def create_exception_handler(
     status_code: int,
     detail: str,
 ):
-    """Create a handler that returns a safe, consistent API error."""
+    """Create an RFC 7807 Problem Details exception handler."""
 
     async def handler(
         request: Request,
         exc: Exception,
     ) -> JSONResponse:
+        problem = {
+            "type": "about:blank",
+            "title": HTTPStatus(status_code).phrase,
+            "status": status_code,
+            "detail": detail,
+            "instance": request.url.path,
+        }
+
         return JSONResponse(
             status_code=status_code,
-            content={"detail": detail},
+            content=problem,
+            media_type="application/problem+json",
         )
 
     return handler
