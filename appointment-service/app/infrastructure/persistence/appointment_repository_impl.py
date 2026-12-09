@@ -1,8 +1,10 @@
+
 from datetime import date, datetime, timezone
 from decimal import Decimal
 from uuid import UUID
 
 from sqlalchemy import select
+from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
 from app.domain.entities.appointment import Appointment
@@ -10,6 +12,9 @@ from app.domain.enums.appointment_status import AppointmentStatus
 from app.domain.repositories.appointment_repository import AppointmentRepository
 from app.domain.value_objects.money import Money
 from app.infrastructure.persistence.appointment_model import AppointmentModel
+from app.infrastructure.persistence.postgres_error_translator import (
+    raise_if_appointment_slot_conflict,
+)
 
 
 class SqlAlchemyAppointmentRepository(AppointmentRepository):
@@ -136,7 +141,11 @@ class SqlAlchemyAppointmentRepository(AppointmentRepository):
             model.cancelled_by = appointment.cancelled_by
             model.version = appointment.version
 
-        self.session.flush()
+        try:
+            self.session.flush()
+        except IntegrityError as error:
+            raise_if_appointment_slot_conflict(error)
+            raise
 
     def find_by_patient_id(
         self,

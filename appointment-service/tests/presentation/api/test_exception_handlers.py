@@ -1,9 +1,11 @@
+
 import pytest
 from fastapi import FastAPI
 from fastapi.testclient import TestClient
 
 from app.application.exceptions.appointment_exceptions import (
     AppointmentNotFoundError,
+    AppointmentSlotConflictError,
 )
 from app.application.exceptions.doctor_unavailable_error import (
     DoctorUnavailableError,
@@ -30,6 +32,7 @@ def client():
     def raise_exception(exception_name: str):
         exceptions = {
             "not-found": AppointmentNotFoundError,
+            "slot-conflict": AppointmentSlotConflictError,
             "unavailable": DoctorUnavailableError,
             "invalid-time": InvalidAppointmentTimeError,
             "invalid-price": InvalidAppointmentPriceError,
@@ -48,6 +51,11 @@ def client():
     ("exception_name", "expected_status", "expected_detail"),
     [
         ("not-found", 404, "Appointment not found."),
+        (
+            "slot-conflict",
+            409,
+            "The doctor already has an appointment during this period.",
+        ),
         ("unavailable", 409, "The doctor is unavailable."),
         ("invalid-time", 422, "The appointment time is invalid."),
         (
