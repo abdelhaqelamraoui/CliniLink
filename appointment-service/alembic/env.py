@@ -1,4 +1,3 @@
-
 from logging.config import fileConfig
 
 from alembic import context
@@ -7,6 +6,9 @@ from sqlalchemy import create_engine, pool
 from app.infrastructure.persistence.base import Base
 from app.infrastructure.persistence.config import DATABASE_URL
 from app.infrastructure.persistence.appointment_model import AppointmentModel
+from app.infrastructure.persistence.availability_change_operation_model import (
+    AvailabilityChangeOperationModel,
+)
 
 
 config = context.config
@@ -15,7 +17,7 @@ if config.config_file_name is not None:
     fileConfig(config.config_file_name)
 
 
-# Importing AppointmentModel registers its table in Base.metadata.
+# Importing the models registers their tables in Base.metadata.
 target_metadata = Base.metadata
 
 
