@@ -7,6 +7,9 @@ from app.infrastructure.persistence.appointment_repository_impl import (
 from app.infrastructure.persistence.availability_change_operation_repository_impl import (
     SqlAlchemyAvailabilityChangeOperationRepository,
 )
+from app.infrastructure.persistence.availability_request_repository_impl import (
+    SqlAlchemyAvailabilityRequestRepository,
+)
 from app.infrastructure.persistence.idempotency_repository_impl import (
     SqlAlchemyIdempotencyRepository,
 )
@@ -23,6 +26,9 @@ class SqlAlchemyUnitOfWork(UnitOfWork):
         self.appointment_repository = SqlAlchemyAppointmentRepository(session)
         self.availability_change_operation_repository = (
             SqlAlchemyAvailabilityChangeOperationRepository(session)
+        )
+        self.availability_request_repository = (
+            SqlAlchemyAvailabilityRequestRepository(session)
         )
         self.idempotency_repository = SqlAlchemyIdempotencyRepository(session)
         self.outbox_repository = SqlAlchemyOutboxRepository(session)

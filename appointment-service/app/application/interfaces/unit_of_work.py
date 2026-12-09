@@ -3,6 +3,9 @@ from abc import ABC, abstractmethod
 from app.application.interfaces.availability_change_operation_repository import (
     AvailabilityChangeOperationRepository,
 )
+from app.application.interfaces.availability_request_repository import (
+    AvailabilityRequestRepository,
+)
 from app.application.interfaces.idempotency_repository import (
     IdempotencyRepository,
 )
@@ -17,6 +20,7 @@ class UnitOfWork(ABC):
     availability_change_operation_repository: (
         AvailabilityChangeOperationRepository
     )
+    availability_request_repository: AvailabilityRequestRepository
     idempotency_repository: IdempotencyRepository
     outbox_repository: OutboxRepository
 

@@ -1,4 +1,3 @@
-
 from fastapi import Depends
 
 from app.application.interfaces.availability_service import (
@@ -31,6 +30,9 @@ from app.application.use_cases.get_doctor_daily_appointments import (
 )
 from app.application.use_cases.get_patient_appointments import (
     GetPatientAppointmentsUseCase,
+)
+from app.application.use_cases.process_availability_change import (
+    ProcessAvailabilityChangeUseCase,
 )
 from app.application.use_cases.reschedule_appointment import (
     RescheduleAppointmentUseCase,
@@ -117,6 +119,18 @@ def get_expire_appointments_use_case(
     """Provide the appointment expiration use case."""
 
     return ExpireAppointmentsUseCase(unit_of_work)
+
+
+def get_process_availability_change_use_case(
+    unit_of_work: UnitOfWork = Depends(get_unit_of_work),
+    correlation_id: str = Depends(get_correlation_id),
+) -> ProcessAvailabilityChangeUseCase:
+    """Provide the affected-period availability change use case."""
+
+    return ProcessAvailabilityChangeUseCase(
+        unit_of_work,
+        correlation_id,
+    )
 
 
 def get_appointment_use_case(
