@@ -22,7 +22,7 @@ export default async function UsersPage() {
     <>
       <PageHeader title={u.title} subtitle={u.subtitle} />
       <UsersTable initial={initial} session={clientSession(session)} locale={locale}
-        t={{ users: u, roles: t.roles, accountStatus: t.accountStatus, common: t.common }} />
+        t={{ users: u, create: t.admin.createUser, roles: t.roles, accountStatus: t.accountStatus, common: t.common }} />
     </>
   );
 }

@@ -3,12 +3,12 @@
 import { useState } from "react";
 import type { Dictionary } from "@/i18n/dictionaries/en";
 import type { Locale } from "@/i18n/config";
-import { canManageAccount, setAccountActive } from "@/lib/api/users";
-import type { UserAccount } from "@/lib/api/types";
+import { assignableRoles, canManageAccount, changeRole, setAccountActive } from "@/lib/api/users";
+import type { Role, UserAccount } from "@/lib/api/types";
 import { errorMessage } from "@/lib/errors";
 import { formatDate } from "@/lib/format";
 import type { Session } from "@/lib/session";
-import { Badge, Button, Notice } from "../ui";
+import { Badge, Button, Notice, Select } from "../ui";
 import { Modal } from "../ui/modal";
 
 export type UsersText = {
@@ -22,7 +22,8 @@ export const statusTone = { ACTIVE: "emerald", PENDING: "amber", DEACTIVATED: "s
 
 /**
  * One account (user-auth-service /admin/users/{id}): its details, and the actions the signed-in
- * administrator may take on it. Deactivation asks for a confirmation first.
+ * administrator may take on it: change its role (PUT /admin/users/{id}/roles, with the version last
+ * read), deactivate it (after a confirmation) or reactivate it.
  * `extraActions` adds buttons for the other modals (role change, staff assignments).
  */
 export function UserDetailsModal({ account, session, locale, t, onClose, onChanged, extraActions }: {
@@ -38,10 +39,29 @@ export function UserDetailsModal({ account, session, locale, t, onClose, onChang
   const [confirming, setConfirming] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [role, setRole] = useState<Role>(account.role);
+  const [roleSaved, setRoleSaved] = useState(false);
   const u = t.users;
   const isSelf = account.id === session.user.id;
   const manageable = !isSelf && canManageAccount(session.user.role, account.role);
   const active = account.status !== "DEACTIVATED";
+  // The current role stays in the list even when the actor could not give it.
+  const roleChoices = [...new Set<Role>([account.role, ...assignableRoles(session.user.role)])];
+
+  async function saveRole() {
+    setBusy(true);
+    setError(null);
+    setRoleSaved(false);
+    try {
+      const updated = await changeRole(session, account.id, role, account.version);
+      onChanged(updated);
+      setRoleSaved(true);
+    } catch (e) {
+      setError(errorMessage(e, t.common.errors));
+    } finally {
+      setBusy(false);
+    }
+  }
 
   async function toggle() {
     setBusy(true);
@@ -92,6 +112,19 @@ export function UserDetailsModal({ account, session, locale, t, onClose, onChang
             </div>
           ))}
         </dl>
+        {manageable && (
+          <div className="rounded-2xl border border-slate-200 p-4">
+            <label htmlFor="user-role" className="text-sm font-medium text-slate-700">{u.changeRole}</label>
+            <div className="mt-2 flex flex-wrap gap-2">
+              <Select id="user-role" className="w-auto flex-1" value={role}
+                onChange={(e) => { setRole(e.target.value as Role); setRoleSaved(false); }}>
+                {roleChoices.map((r) => <option key={r} value={r}>{t.roles[r]}</option>)}
+              </Select>
+              <Button variant="secondary" onClick={saveRole} disabled={busy || role === account.role}>{u.saveRole}</Button>
+            </div>
+            <p className="mt-2 text-xs text-slate-500">{roleSaved ? u.roleSaved : u.roleHint}</p>
+          </div>
+        )}
         {account.status === "PENDING" && <Notice tone="amber">{u.pendingHint}</Notice>}
         {!manageable && !isSelf && <p className="text-xs text-slate-500">{u.cannotManage}</p>}
         {confirming && (

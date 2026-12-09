@@ -2,13 +2,14 @@
 
 import { useState } from "react";
 import type { Locale } from "@/i18n/config";
-import { ACCOUNT_STATUSES, ALL_ROLES, searchUsers } from "@/lib/api/users";
+import { ACCOUNT_STATUSES, ALL_ROLES, assignableRoles, searchUsers } from "@/lib/api/users";
 import type { AccountStatus, Role, UserAccount, UserPage, UserSearch } from "@/lib/api/types";
 import { errorMessage } from "@/lib/errors";
 import { fill } from "@/lib/format";
 import type { Session } from "@/lib/session";
 import { Badge, Button, Card, EmptyState, Input, Notice, Select, Table, td, th } from "../ui";
-import { SearchIcon, UsersIcon } from "../icons";
+import { PlusIcon, SearchIcon, UsersIcon } from "../icons";
+import { CreateUserModal, type CreateUserText } from "./create-user-modal";
 import { statusTone, UserDetailsModal, type UsersText } from "./user-details-modal";
 
 /**
@@ -19,13 +20,14 @@ export function UsersTable({ initial, session, locale, t }: {
   initial: UserPage;
   session: Session;
   locale: Locale;
-  t: UsersText;
+  t: UsersText & { create: CreateUserText["create"] };
 }) {
   const [page, setPage] = useState(initial);
   const [filters, setFilters] = useState<UserSearch>({ q: "", role: undefined, status: undefined });
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [selected, setSelected] = useState<UserAccount | null>(null);
+  const [creating, setCreating] = useState(false);
   const u = t.users;
 
   async function load(search: UserSearch) {
@@ -72,6 +74,12 @@ export function UsersTable({ initial, session, locale, t }: {
           {ACCOUNT_STATUSES.map((s) => <option key={s} value={s}>{t.accountStatus[s]}</option>)}
         </Select>
         <Button type="submit" variant="secondary">{t.common.search}</Button>
+        {assignableRoles(session.user.role).length > 0 && (
+          <Button onClick={() => setCreating(true)} className="ms-auto">
+            <PlusIcon className="size-4" />
+            {t.create.open}
+          </Button>
+        )}
       </form>
 
       {error && <Notice tone="rose">{error}</Notice>}
@@ -119,6 +127,12 @@ export function UsersTable({ initial, session, locale, t }: {
           </span>
         )}
       </nav>
+
+      {creating && (
+        <CreateUserModal session={session} t={t} onClose={() => setCreating(false)}
+          // The new account goes on top of the list until the next search.
+          onCreated={(account) => setPage((p) => ({ ...p, items: [account, ...p.items], total: p.total + 1 }))} />
+      )}
 
       {selected && (
         <UserDetailsModal account={selected} session={session} locale={locale} t={t}
