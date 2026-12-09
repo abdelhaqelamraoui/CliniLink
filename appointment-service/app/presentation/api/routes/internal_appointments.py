@@ -16,6 +16,9 @@ from app.application.use_cases.get_doctor_appointment_conflicts import (
 from app.application.use_cases.verify_appointment_completion import (
     VerifyAppointmentCompletionUseCase,
 )
+from app.presentation.dependencies.internal_service_auth import (
+    require_internal_service,
+)
 from app.presentation.dependencies.use_cases import (
     get_doctor_appointment_conflicts_use_case,
     get_verify_appointment_completion_use_case,
@@ -37,6 +40,7 @@ def get_doctor_appointment_conflicts(
     doctor_id: UUID,
     start_at: datetime,
     end_at: datetime,
+    _: str = Depends(require_internal_service("ms2")),
     use_case: GetDoctorAppointmentConflictsUseCase = Depends(
         get_doctor_appointment_conflicts_use_case
     ),
@@ -79,6 +83,7 @@ def get_doctor_appointment_conflicts(
 def verify_appointment_completion(
     appointment_id: UUID,
     doctor_id: UUID,
+    _: str = Depends(require_internal_service("ms5")),
     use_case: VerifyAppointmentCompletionUseCase = Depends(
         get_verify_appointment_completion_use_case
     ),
