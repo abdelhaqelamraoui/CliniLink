@@ -6,7 +6,8 @@ import { getDictionary, getLocale } from "@/i18n/get-dictionary";
 import { listQueues } from "@/lib/api/queues";
 import { formatDate } from "@/lib/format";
 import { queueOwnerName } from "@/lib/names";
-import { getSession } from "@/lib/session";
+import { getSession } from "@/lib/auth/session";
+import { clientSession } from "@/lib/session";
 
 export const dynamicParams = true;
 
@@ -24,7 +25,7 @@ export default async function ManageQueuePage({ params }: PageProps<"/[lang]/adm
         <span className="rtl:-scale-x-100">←</span>&nbsp;{t.admin.queues.title}
       </Link>
       <PageHeader title={queueOwnerName(queue)} subtitle={formatDate(locale, queue.date, "long")} />
-      <QueueManager initial={queue} session={session}
+      <QueueManager initial={queue} session={clientSession(session)}
         screenHref={`/${locale}/screen/${queue.type === "DOCTOR" ? "doctors" : "resources"}/${owner}`}
         t={{ queue: t.doctor.queue, entryStatus: t.entryStatus, errors: t.common.errors }} />
     </>

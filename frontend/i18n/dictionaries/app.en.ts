@@ -20,7 +20,7 @@ const appEn = {
     minutes: "{n} min",
     reviews: "{n} reviews",
     perVisit: "per visit",
-    demoBanner: "Preview with sample data: nothing is sent to the server yet.",
+    demoBanner: "Signed in for real. Doctors, appointments, medical reports and ratings still show sample data until their services are built.",
     errors: {
       generic: "Something went wrong. Please try again.",
       TIMEOUT: "The server did not answer in time.",
@@ -95,9 +95,16 @@ const appEn = {
     terms: "By creating an account, you accept the terms of use and the privacy policy.",
     haveAccount: "Already have an account?",
     created: "Account created. You can now sign in.",
-    keycloakNote: "Sign-in will go through the CliniLink identity provider (Keycloak).",
-    demoTitle: "Explore the demo",
-    demoSubtitle: "Open the app as one of the sample accounts.",
+    keycloakNote: "You sign in on the CliniLink identity page (Keycloak).",
+    signUpNote: "You create your account on the CliniLink identity page (Keycloak), then confirm your email address.",
+    signInErrors: {
+      cancelled: "Sign-in was cancelled.",
+      expired: "The sign-in took too long or was opened in another tab. Please try again.",
+      failed: "Sign-in failed. Please try again.",
+      unavailable: "Sign-in is unavailable right now. Please try again in a moment.",
+    },
+    demoTitle: "Development accounts",
+    demoSubtitle: "Sign in as one of them. Their password is KEYCLOAK_DEV_USER_PASSWORD in user-auth-service/.env.",
     demoAs: { patient: "Patient", doctor: "Doctor", admin: "Staff & admin" },
   },
 

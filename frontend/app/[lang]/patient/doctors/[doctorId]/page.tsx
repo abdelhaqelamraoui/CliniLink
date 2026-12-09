@@ -6,7 +6,8 @@ import { getDictionary, getLocale } from "@/i18n/get-dictionary";
 import { getSlots } from "@/lib/api/availability";
 import { getDoctor } from "@/lib/api/doctors";
 import { fill, formatPrice, formatRating, initials } from "@/lib/format";
-import { getSession } from "@/lib/session";
+import { getSession } from "@/lib/auth/session";
+import { clientSession } from "@/lib/session";
 
 // Doctors come from the API, not from a fixed list.
 export const dynamicParams = true;
@@ -68,7 +69,7 @@ export default async function DoctorPage({ params }: PageProps<"/[lang]/patient/
           </Card>
         </div>
         <div className="lg:col-span-3">
-          <BookingPanel doctor={doctor} slots={slots} session={session} locale={locale} t={{ doctor: d, common: t.common }} />
+          <BookingPanel doctor={doctor} slots={slots} session={clientSession(session)} locale={locale} t={{ doctor: d, common: t.common }} />
         </div>
       </div>
     </>

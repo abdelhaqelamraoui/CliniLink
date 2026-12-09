@@ -1,16 +1,16 @@
 /**
- * Who is signed in. Placeholder: each area of the app uses a fixed demo user.
- *
- * TODO(auth): sign in with Keycloak (OpenID Connect, authorization code + PKCE), keep the tokens
- * in an httpOnly cookie, and read them here. The role comes from the token's realm_access.roles.
+ * Who is signed in: shared types and helpers, safe for Client Components.
+ * The session itself is read on the server by getSession() in lib/auth/session.ts.
  */
-import { users } from "./api/mock-data";
 import type { Role, User } from "./api/types";
 
 export interface Session {
   user: User;
-  /** Bearer token for apiFetch(). */
-  accessToken: string;
+  /**
+   * Bearer token for apiFetch() on the server. Absent in Client Components (pass them
+   * clientSession(session)): in the browser, /api/gateway adds the token from the httpOnly cookie.
+   */
+  accessToken?: string;
 }
 
 export type Area = "patient" | "doctor" | "staff" | "admin";
@@ -28,10 +28,8 @@ export function areaForRole(role: Role): Area {
   return role === "STAFF" ? "staff" : "admin";
 }
 
-export async function getSession(area: Area): Promise<Session> {
-  // TODO(auth): return the real session, or redirect to /sign-in when there is none.
-  return { user: users[area], accessToken: "demo-token" };
-}
+/** The session without its token, for props of Client Components. */
+export const clientSession = (session: Session): Session => ({ user: session.user });
 
 export const fullName = (u: Pick<User, "firstName" | "lastName">) => `${u.firstName} ${u.lastName}`;
 export const isManager = (role: Role) => role !== "PATIENT";

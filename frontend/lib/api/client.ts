@@ -1,12 +1,22 @@
 /**
  * HTTP client for the API Gateway. Every service is reached through the gateway, under /api/v1.
  *
- * The functions in lib/api/*.ts still return mock data: each one shows, in a TODO, the
- * apiFetch() call it will make. To connect a function, replace its body with that call.
+ * - On the server (Server Components, Route Handlers): calls the gateway directly, with the
+ *   session's access token (API_GATEWAY_URL, e.g. http://api-gateway:8000/api/v1 in Docker).
+ * - In the browser: calls /api/gateway/... on this site, which adds the token kept in the
+ *   httpOnly session cookie and forwards to the gateway (app/api/gateway/[...path]/route.ts).
+ *   The token never reaches the browser.
+ *
+ * Functions in lib/api/*.ts whose service is not built yet still return mock data: each one
+ * shows, in a TODO, the apiFetch() call it will make. To connect one, replace its body with it.
  */
 
-export const API_BASE_URL = process.env.NEXT_PUBLIC_API_URL ?? "http://localhost:8080/api/v1";
-export const WS_BASE_URL = process.env.NEXT_PUBLIC_WS_URL ?? "ws://localhost:8080/api/v1/ws";
+/** Gateway base URL as seen from the Next.js server. */
+export const API_GATEWAY_URL = process.env.API_GATEWAY_URL ?? "http://localhost:8090/api/v1";
+/** Same-origin route that forwards browser calls to the gateway. */
+export const BROWSER_API_BASE = "/api/gateway";
+/** Live queues: the browser connects to the gateway's public WebSocket route directly. */
+export const WS_BASE_URL = process.env.NEXT_PUBLIC_WS_URL ?? "ws://localhost:8090/api/v1/ws";
 
 /** RFC 7807 Problem Details, the error format of every service. */
 export interface Problem {
@@ -33,7 +43,7 @@ export class ApiError extends Error {
 
 interface ApiRequest extends Omit<RequestInit, "body"> {
   body?: unknown;
-  /** Keycloak access token. TODO(auth): read it from the session instead of passing it in. */
+  /** Keycloak access token, used on the server only (in the browser /api/gateway adds it). */
   token?: string;
   /** Sent as Idempotency-Key, so a retried booking or cancellation has no second effect. */
   idempotencyKey?: string;
@@ -47,12 +57,14 @@ export async function apiFetch<T>(path: string, { body, token, idempotencyKey, t
   requestHeaders.set("Accept", "application/json");
   requestHeaders.set("X-Correlation-ID", correlationId);
   if (body !== undefined) requestHeaders.set("Content-Type", "application/json");
-  if (token) requestHeaders.set("Authorization", `Bearer ${token}`);
+  const onServer = typeof window === "undefined";
+  if (token && onServer) requestHeaders.set("Authorization", `Bearer ${token}`);
   if (idempotencyKey) requestHeaders.set("Idempotency-Key", idempotencyKey);
 
   let response: Response;
   try {
-    response = await fetch(`${API_BASE_URL}${path}`, {
+    response = await fetch(`${onServer ? API_GATEWAY_URL : BROWSER_API_BASE}${path}`, {
+      cache: "no-store",
       ...init,
       headers: requestHeaders,
       body: body === undefined ? undefined : JSON.stringify(body),

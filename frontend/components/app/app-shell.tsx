@@ -74,9 +74,11 @@ export function AppShell({ locale, area, user, t, children }: {
           </Link>
           <div className="ms-auto flex items-center gap-2 lg:hidden">
             <LanguageSwitcher current={locale} label={t.nav.language} />
-            <Link href={`${base}/sign-in`} aria-label={t.shell.signOut} className="grid size-9 place-items-center rounded-full text-slate-500 hover:bg-slate-100">
-              <LogOutIcon className="size-5 rtl:-scale-x-100" />
-            </Link>
+            <form action="/api/auth/logout" method="post">
+              <button type="submit" aria-label={t.shell.signOut} className="grid size-9 place-items-center rounded-full text-slate-500 hover:bg-slate-100">
+                <LogOutIcon className="size-5 rtl:-scale-x-100" />
+              </button>
+            </form>
           </div>
         </div>
         <p className="hidden px-6 pb-2 text-xs font-semibold uppercase tracking-wider text-slate-400 lg:block">{t.shell.areas[area]}</p>
@@ -85,10 +87,12 @@ export function AppShell({ locale, area, user, t, children }: {
           {userBox}
           <div className="flex items-center justify-between gap-2">
             <LanguageSwitcher current={locale} label={t.nav.language} />
-            <Link href={`${base}/sign-in`} className="inline-flex items-center gap-1.5 rounded-full px-3 py-1.5 text-sm font-medium text-slate-600 hover:bg-slate-100 hover:text-slate-900">
-              <LogOutIcon className="size-4 rtl:-scale-x-100" />
-              {t.shell.signOut}
-            </Link>
+            <form action="/api/auth/logout" method="post">
+              <button type="submit" className="inline-flex items-center gap-1.5 rounded-full px-3 py-1.5 text-sm font-medium text-slate-600 hover:bg-slate-100 hover:text-slate-900">
+                <LogOutIcon className="size-4 rtl:-scale-x-100" />
+                {t.shell.signOut}
+              </button>
+            </form>
           </div>
         </div>
       </aside>

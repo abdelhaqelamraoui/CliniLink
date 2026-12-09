@@ -5,7 +5,7 @@ import { getDictionary, getLocale } from "@/i18n/get-dictionary";
 import { doctorName, resources } from "@/lib/api/mock-data";
 import { getDoctorQueue, getMyQueues, getResourceQueue } from "@/lib/api/queues";
 import { formatDate } from "@/lib/format";
-import { getSession } from "@/lib/session";
+import { getSession } from "@/lib/auth/session";
 
 export default async function MyQueuePage() {
   const [locale, t, session] = await Promise.all([getLocale(), getDictionary(), getSession("patient")]);

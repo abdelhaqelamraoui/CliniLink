@@ -47,7 +47,7 @@ function demoBooking(request: BookingRequest): Appointment {
   const end = new Date(`${request.start}Z`);
   end.setUTCMinutes(end.getUTCMinutes() + 30);
   return {
-    id: crypto.randomUUID(), patientId: "p-0001", patientName: "Amine Rahmani",
+    id: crypto.randomUUID(), patientId: "00000000-0000-4000-8000-000000000001", patientName: "Amine Rahmani",
     doctorId: d.id, doctorName: `Dr. ${d.firstName} ${d.lastName}`, specialty: d.specialty, facilityName: d.facilityName,
     start: request.start, end: end.toISOString().slice(0, 19), status: "CONFIRMED", price: d.price, reason: request.reason,
   };

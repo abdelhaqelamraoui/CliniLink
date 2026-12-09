@@ -6,7 +6,8 @@ import { listDoctorAppointments } from "@/lib/api/appointments";
 import { todayIso } from "@/lib/api/mock-data";
 import { getDoctorQueue } from "@/lib/api/queues";
 import { fill, formatDate } from "@/lib/format";
-import { getSession } from "@/lib/session";
+import { getSession } from "@/lib/auth/session";
+import { clientSession } from "@/lib/session";
 
 export default async function DoctorToday() {
   const [locale, t, session] = await Promise.all([getLocale(), getDictionary(), getSession("doctor")]);
@@ -33,7 +34,7 @@ export default async function DoctorToday() {
       </div>
       <Card>
         <CardHeader title={d.agenda} icon={<CalendarIcon className="size-5" />} />
-        <AgendaTable initial={agenda} session={session} locale={locale}
+        <AgendaTable initial={agenda} session={clientSession(session)} locale={locale}
           t={{ today: d, appointmentStatus: t.appointmentStatus, errors: t.common.errors }} />
       </Card>
     </>

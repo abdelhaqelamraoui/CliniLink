@@ -203,7 +203,7 @@ def check_clients(token: str) -> None:
         )
         check(
             set(web.get("redirectUris", []))
-            == {"http://localhost:5173/*", "http://localhost:3000/*"},
+            == {"http://localhost:5173/*", "http://localhost:3000/*", "http://localhost:3001/*"},
             "clinilink-web: DEV redirect URIs",
         )
     admin = find_client(token, "user-auth-service-admin")

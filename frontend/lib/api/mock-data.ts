@@ -46,10 +46,10 @@ export function plusMinutes(dateTime: string, minutes: number): string {
 // ---------- people and places ----------
 
 export const users = {
-  patient: { id: "p-0001", role: "PATIENT", firstName: "Amine", lastName: "Rahmani", email: "amine.rahmani@example.com", phone: "+33 6 12 34 56 78" },
-  doctor: { id: "d-0001", role: "DOCTOR", firstName: "Sara", lastName: "Haddad", email: "sara.haddad@example.com" },
-  staff: { id: "s-0001", role: "STAFF", firstName: "Hugo", lastName: "Bernard", email: "hugo.bernard@example.com" },
-  admin: { id: "s-0002", role: "ADMIN", firstName: "Inès", lastName: "Fabre", email: "ines.fabre@example.com" },
+  patient: { id: "00000000-0000-4000-8000-000000000001", role: "PATIENT", firstName: "Amine", lastName: "Rahmani", email: "amine.rahmani@example.com", phone: "+33 6 12 34 56 78" },
+  doctor: { id: "00000000-0000-4000-8000-000000000002", role: "DOCTOR", firstName: "Sara", lastName: "Haddad", email: "sara.haddad@example.com" },
+  staff: { id: "00000000-0000-4000-8000-000000000003", role: "STAFF", firstName: "Hugo", lastName: "Bernard", email: "hugo.bernard@example.com" },
+  admin: { id: "00000000-0000-4000-8000-000000000004", role: "ADMIN", firstName: "Inès", lastName: "Fabre", email: "ines.fabre@example.com" },
 } satisfies Record<string, User>;
 
 export const facilities: Facility[] = [
@@ -62,23 +62,23 @@ export const facilities: Facility[] = [
 const facilityName = (id: string) => facilities.find((f) => f.id === id)?.name ?? "";
 
 export const resources: Resource[] = [
-  { id: "r-0001", facilityId: "f-0001", name: "Radiology room 1", type: "ROOM", status: "IN_USE" },
-  { id: "r-0002", facilityId: "f-0001", name: "Ultrasound scanner", type: "EQUIPMENT", status: "MAINTENANCE" },
-  { id: "r-0003", facilityId: "f-0002", name: "MRI scanner", type: "EQUIPMENT", status: "IN_USE" },
-  { id: "r-0004", facilityId: "f-0004", name: "Blood test lab", type: "LAB", status: "AVAILABLE" },
-  { id: "r-0005", facilityId: "f-0003", name: "Consultation room 3", type: "ROOM", status: "AVAILABLE" },
+  { id: "00000000-0000-4000-8000-003000000001", facilityId: "f-0001", name: "Radiology room 1", type: "ROOM", status: "IN_USE" },
+  { id: "00000000-0000-4000-8000-003000000002", facilityId: "f-0001", name: "Ultrasound scanner", type: "EQUIPMENT", status: "MAINTENANCE" },
+  { id: "00000000-0000-4000-8000-003000000003", facilityId: "f-0002", name: "MRI scanner", type: "EQUIPMENT", status: "IN_USE" },
+  { id: "00000000-0000-4000-8000-003000000004", facilityId: "f-0004", name: "Blood test lab", type: "LAB", status: "AVAILABLE" },
+  { id: "00000000-0000-4000-8000-003000000005", facilityId: "f-0003", name: "Consultation room 3", type: "ROOM", status: "AVAILABLE" },
 ];
 
 type DoctorSeed = Omit<Doctor, "facilityName" | "city" | "nextAvailable">;
 const doctorSeeds: DoctorSeed[] = [
-  { id: "d-0001", firstName: "Sara", lastName: "Haddad", specialty: "cardiology", facilityId: "f-0001", address: "12 rue Serviez, Pau", price: 50, rating: 4.8, ratingCount: 126, languages: ["fr", "en", "ar"], bio: "Cardiologist with 12 years of experience in heart rhythm disorders and prevention.", active: true },
-  { id: "d-0002", firstName: "Karim", lastName: "Benali", specialty: "general", facilityId: "f-0001", address: "12 rue Serviez, Pau", price: 25, rating: 4.6, ratingCount: 210, languages: ["fr", "ar"], bio: "General practitioner for adults and families. Check-ups, vaccinations and chronic care.", active: true },
-  { id: "d-0003", firstName: "Claire", lastName: "Martin", specialty: "dermatology", facilityId: "f-0002", address: "13 avenue Interne Jacques Loëb, Bayonne", price: 45, rating: 4.7, ratingCount: 88, languages: ["fr", "en"], bio: "Dermatologist: skin checks, acne, eczema and mole screening.", active: true },
-  { id: "d-0004", firstName: "Youssef", lastName: "El Idrissi", specialty: "pediatrics", facilityId: "f-0001", address: "12 rue Serviez, Pau", price: 35, rating: 4.9, ratingCount: 154, languages: ["fr", "ar", "en"], bio: "Pediatrician for newborns to teenagers. Growth follow-up and vaccinations.", active: true },
-  { id: "d-0005", firstName: "Julien", lastName: "Moreau", specialty: "orthopedics", facilityId: "f-0002", address: "13 avenue Interne Jacques Loëb, Bayonne", price: 55, rating: 4.4, ratingCount: 61, languages: ["fr"], bio: "Orthopedic surgeon specialised in knee and shoulder injuries.", active: true },
-  { id: "d-0006", firstName: "Leila", lastName: "Mansouri", specialty: "ophthalmology", facilityId: "f-0003", address: "4 place de Verdun, Tarbes", price: 40, rating: 4.5, ratingCount: 73, languages: ["fr", "ar"], bio: "Ophthalmologist: vision tests, glasses prescriptions and glaucoma follow-up.", active: true },
-  { id: "d-0007", firstName: "Thomas", lastName: "Laurent", specialty: "neurology", facilityId: "f-0001", address: "12 rue Serviez, Pau", price: 60, rating: 4.3, ratingCount: 39, languages: ["fr", "en"], bio: "Neurologist: headaches, sleep disorders and epilepsy.", active: true },
-  { id: "d-0008", firstName: "Nadia", lastName: "Cherkaoui", specialty: "gynecology", facilityId: "f-0002", address: "13 avenue Interne Jacques Loëb, Bayonne", price: 45, rating: 4.8, ratingCount: 97, languages: ["fr", "ar", "en"], bio: "Gynecologist: pregnancy follow-up and women's health.", active: false },
+  { id: "00000000-0000-4000-8000-000000000002", firstName: "Sara", lastName: "Haddad", specialty: "cardiology", facilityId: "f-0001", address: "12 rue Serviez, Pau", price: 50, rating: 4.8, ratingCount: 126, languages: ["fr", "en", "ar"], bio: "Cardiologist with 12 years of experience in heart rhythm disorders and prevention.", active: true },
+  { id: "00000000-0000-4000-8000-002000000002", firstName: "Karim", lastName: "Benali", specialty: "general", facilityId: "f-0001", address: "12 rue Serviez, Pau", price: 25, rating: 4.6, ratingCount: 210, languages: ["fr", "ar"], bio: "General practitioner for adults and families. Check-ups, vaccinations and chronic care.", active: true },
+  { id: "00000000-0000-4000-8000-002000000003", firstName: "Claire", lastName: "Martin", specialty: "dermatology", facilityId: "f-0002", address: "13 avenue Interne Jacques Loëb, Bayonne", price: 45, rating: 4.7, ratingCount: 88, languages: ["fr", "en"], bio: "Dermatologist: skin checks, acne, eczema and mole screening.", active: true },
+  { id: "00000000-0000-4000-8000-002000000004", firstName: "Youssef", lastName: "El Idrissi", specialty: "pediatrics", facilityId: "f-0001", address: "12 rue Serviez, Pau", price: 35, rating: 4.9, ratingCount: 154, languages: ["fr", "ar", "en"], bio: "Pediatrician for newborns to teenagers. Growth follow-up and vaccinations.", active: true },
+  { id: "00000000-0000-4000-8000-002000000005", firstName: "Julien", lastName: "Moreau", specialty: "orthopedics", facilityId: "f-0002", address: "13 avenue Interne Jacques Loëb, Bayonne", price: 55, rating: 4.4, ratingCount: 61, languages: ["fr"], bio: "Orthopedic surgeon specialised in knee and shoulder injuries.", active: true },
+  { id: "00000000-0000-4000-8000-002000000006", firstName: "Leila", lastName: "Mansouri", specialty: "ophthalmology", facilityId: "f-0003", address: "4 place de Verdun, Tarbes", price: 40, rating: 4.5, ratingCount: 73, languages: ["fr", "ar"], bio: "Ophthalmologist: vision tests, glasses prescriptions and glaucoma follow-up.", active: true },
+  { id: "00000000-0000-4000-8000-002000000007", firstName: "Thomas", lastName: "Laurent", specialty: "neurology", facilityId: "f-0001", address: "12 rue Serviez, Pau", price: 60, rating: 4.3, ratingCount: 39, languages: ["fr", "en"], bio: "Neurologist: headaches, sleep disorders and epilepsy.", active: true },
+  { id: "00000000-0000-4000-8000-002000000008", firstName: "Nadia", lastName: "Cherkaoui", specialty: "gynecology", facilityId: "f-0002", address: "13 avenue Interne Jacques Loëb, Bayonne", price: 45, rating: 4.8, ratingCount: 97, languages: ["fr", "ar", "en"], bio: "Gynecologist: pregnancy follow-up and women's health.", active: false },
 ];
 
 export function doctors(): Doctor[] {
@@ -139,11 +139,11 @@ export function slotsFor(doctorId: string, days: number) {
 const patientName = `${users.patient.firstName} ${users.patient.lastName}`;
 
 export const appointments: Appointment[] = [
-  { id: "a-0001", patientId: users.patient.id, patientName, doctorId: "d-0001", doctorName: doctorName("d-0001"), specialty: "cardiology", facilityName: "Clinique Pau Centre", start: at(0, "10:30"), end: at(0, "11:00"), status: "CONFIRMED", price: 50, reason: "Follow-up after ECG" },
-  { id: "a-0002", patientId: users.patient.id, patientName, doctorId: "d-0006", doctorName: doctorName("d-0006"), specialty: "ophthalmology", facilityName: "Centre Médical Tarbes", start: at(3, "14:00"), end: at(3, "14:30"), status: "CONFIRMED", price: 40, reason: "Vision test" },
-  { id: "a-0003", patientId: users.patient.id, patientName, doctorId: "d-0002", doctorName: doctorName("d-0002"), specialty: "general", facilityName: "Clinique Pau Centre", start: at(-10, "09:30"), end: at(-10, "10:00"), status: "COMPLETED", price: 25, rated: false, hasReport: true },
-  { id: "a-0004", patientId: users.patient.id, patientName, doctorId: "d-0003", doctorName: doctorName("d-0003"), specialty: "dermatology", facilityName: "Hôpital de Bayonne", start: at(-32, "15:00"), end: at(-32, "15:30"), status: "COMPLETED", price: 45, rated: true, hasReport: true },
-  { id: "a-0005", patientId: users.patient.id, patientName, doctorId: "d-0004", doctorName: doctorName("d-0004"), specialty: "pediatrics", facilityName: "Clinique Pau Centre", start: at(-5, "11:00"), end: at(-5, "11:30"), status: "CANCELLED", price: 35 },
+  { id: "a-0001", patientId: users.patient.id, patientName, doctorId: "00000000-0000-4000-8000-000000000002", doctorName: doctorName("00000000-0000-4000-8000-000000000002"), specialty: "cardiology", facilityName: "Clinique Pau Centre", start: at(0, "10:30"), end: at(0, "11:00"), status: "CONFIRMED", price: 50, reason: "Follow-up after ECG" },
+  { id: "a-0002", patientId: users.patient.id, patientName, doctorId: "00000000-0000-4000-8000-002000000006", doctorName: doctorName("00000000-0000-4000-8000-002000000006"), specialty: "ophthalmology", facilityName: "Centre Médical Tarbes", start: at(3, "14:00"), end: at(3, "14:30"), status: "CONFIRMED", price: 40, reason: "Vision test" },
+  { id: "a-0003", patientId: users.patient.id, patientName, doctorId: "00000000-0000-4000-8000-002000000002", doctorName: doctorName("00000000-0000-4000-8000-002000000002"), specialty: "general", facilityName: "Clinique Pau Centre", start: at(-10, "09:30"), end: at(-10, "10:00"), status: "COMPLETED", price: 25, rated: false, hasReport: true },
+  { id: "a-0004", patientId: users.patient.id, patientName, doctorId: "00000000-0000-4000-8000-002000000003", doctorName: doctorName("00000000-0000-4000-8000-002000000003"), specialty: "dermatology", facilityName: "Hôpital de Bayonne", start: at(-32, "15:00"), end: at(-32, "15:30"), status: "COMPLETED", price: 45, rated: true, hasReport: true },
+  { id: "a-0005", patientId: users.patient.id, patientName, doctorId: "00000000-0000-4000-8000-002000000004", doctorName: doctorName("00000000-0000-4000-8000-002000000004"), specialty: "pediatrics", facilityName: "Clinique Pau Centre", start: at(-5, "11:00"), end: at(-5, "11:30"), status: "CANCELLED", price: 35 },
 ];
 
 /** Dr. Haddad's day (doctor portal). The same people appear in her queue below. */
@@ -163,8 +163,8 @@ export const doctorAgenda: Appointment[] = agendaSeed.map(([time, name, status, 
   id: name === patientName ? "a-0001" : `a-1${String(i).padStart(3, "0")}`,
   patientId: name === patientName ? users.patient.id : `p-1${String(i).padStart(3, "0")}`,
   patientName: name,
-  doctorId: "d-0001",
-  doctorName: doctorName("d-0001"),
+  doctorId: "00000000-0000-4000-8000-000000000002",
+  doctorName: doctorName("00000000-0000-4000-8000-000000000002"),
   specialty: "cardiology",
   facilityName: "Clinique Pau Centre",
   start: at(0, time),
@@ -204,7 +204,7 @@ const entry = (n: number, patientId: string, patientName: string, start: string,
 /** Mutable on purpose: callNext / changeEntryStatus update it, like the database would. */
 export const queues: MockQueue[] = [
   {
-    id: "q-0001", type: "DOCTOR", ownerId: "d-0001", facilityId: "f-0001", date: todayIso(),
+    id: "q-0001", type: "DOCTOR", ownerId: "00000000-0000-4000-8000-000000000002", facilityId: "f-0001", date: todayIso(),
     entries: doctorAgenda
       .filter((a) => a.status !== "CANCELLED")
       .map((a, i) => ({
@@ -215,51 +215,51 @@ export const queues: MockQueue[] = [
       })),
   },
   {
-    id: "q-0002", type: "DOCTOR", ownerId: "d-0002", facilityId: "f-0001", date: todayIso(),
+    id: "q-0002", type: "DOCTOR", ownerId: "00000000-0000-4000-8000-002000000002", facilityId: "f-0001", date: todayIso(),
     entries: [
-      entry(21, "p-2001", "Nicolas Roux", "09:00", "CALLED", true),
-      entry(22, "p-2002", "Salma Bennani", "09:20", "WAITING", true),
-      entry(23, "p-2003", "Paul Fournier", "09:40", "WAITING", false),
+      entry(21, "00000000-0000-4000-8000-001000002001", "Nicolas Roux", "09:00", "CALLED", true),
+      entry(22, "00000000-0000-4000-8000-001000002002", "Salma Bennani", "09:20", "WAITING", true),
+      entry(23, "00000000-0000-4000-8000-001000002003", "Paul Fournier", "09:40", "WAITING", false),
     ],
   },
   {
-    id: "q-0003", type: "DOCTOR", ownerId: "d-0004", facilityId: "f-0001", date: todayIso(),
+    id: "q-0003", type: "DOCTOR", ownerId: "00000000-0000-4000-8000-002000000004", facilityId: "f-0001", date: todayIso(),
     entries: [
-      entry(31, "p-3001", "Adam Chraibi", "10:00", "IN_CONSULTATION", true),
-      entry(32, "p-3002", "Léa Girard", "10:30", "WAITING", true),
+      entry(31, "00000000-0000-4000-8000-001000003001", "Adam Chraibi", "10:00", "IN_CONSULTATION", true),
+      entry(32, "00000000-0000-4000-8000-001000003002", "Léa Girard", "10:30", "WAITING", true),
     ],
   },
   {
-    id: "q-0004", type: "RESOURCE", ownerId: "r-0001", facilityId: "f-0001", date: todayIso(),
+    id: "q-0004", type: "RESOURCE", ownerId: "00000000-0000-4000-8000-003000000001", facilityId: "f-0001", date: todayIso(),
     entries: [
-      entry(41, "p-4001", "Hamza Ouali", "09:30", "IN_CONSULTATION", true),
-      entry(42, "p-4002", "Camille Simon", "10:00", "WAITING", true),
-      entry(43, "p-4003", "Yasmine Kadiri", "10:30", "WAITING", false),
-      entry(44, "p-4004", "Louis Michel", "11:00", "WAITING", false),
+      entry(41, "00000000-0000-4000-8000-001000004001", "Hamza Ouali", "09:30", "IN_CONSULTATION", true),
+      entry(42, "00000000-0000-4000-8000-001000004002", "Camille Simon", "10:00", "WAITING", true),
+      entry(43, "00000000-0000-4000-8000-001000004003", "Yasmine Kadiri", "10:30", "WAITING", false),
+      entry(44, "00000000-0000-4000-8000-001000004004", "Louis Michel", "11:00", "WAITING", false),
     ],
   },
   {
-    id: "q-0005", type: "RESOURCE", ownerId: "r-0004", facilityId: "f-0004", date: todayIso(),
-    entries: [entry(51, "p-5001", "Zineb Lahlou", "08:30", "WAITING", true)],
+    id: "q-0005", type: "RESOURCE", ownerId: "00000000-0000-4000-8000-003000000004", facilityId: "f-0004", date: todayIso(),
+    entries: [entry(51, "00000000-0000-4000-8000-001000005001", "Zineb Lahlou", "08:30", "WAITING", true)],
   },
 ];
 
 // ---------- medical records ----------
 
 export const reports: MedicalReport[] = [
-  { id: "rep-0001", appointmentId: "a-0003", patientName, doctorName: doctorName("d-0002"), specialty: "general", date: at(-10, "09:30"), diagnosis: "Seasonal flu, no complications.", prescription: "Paracetamol 1 g, up to 3 times a day for 5 days. Rest and fluids.", notes: "Come back if the fever lasts more than 4 days." },
-  { id: "rep-0002", appointmentId: "a-0004", patientName, doctorName: doctorName("d-0003"), specialty: "dermatology", date: at(-32, "15:00"), diagnosis: "Mild atopic eczema on both forearms.", prescription: "Emollient cream twice a day. Hydrocortisone 1% for flare-ups, 7 days maximum.", notes: "Avoid hot showers and scented soaps." },
-  { id: "rep-0003", appointmentId: "a-1000", patientName: "Lucas Petit", doctorName: doctorName("d-0001"), specialty: "cardiology", date: at(0, "09:00"), diagnosis: "Non-cardiac chest pain, normal ECG.", prescription: "None.", notes: "Musculoskeletal origin likely. Follow-up with the GP." },
+  { id: "rep-0001", appointmentId: "a-0003", patientName, doctorName: doctorName("00000000-0000-4000-8000-002000000002"), specialty: "general", date: at(-10, "09:30"), diagnosis: "Seasonal flu, no complications.", prescription: "Paracetamol 1 g, up to 3 times a day for 5 days. Rest and fluids.", notes: "Come back if the fever lasts more than 4 days." },
+  { id: "rep-0002", appointmentId: "a-0004", patientName, doctorName: doctorName("00000000-0000-4000-8000-002000000003"), specialty: "dermatology", date: at(-32, "15:00"), diagnosis: "Mild atopic eczema on both forearms.", prescription: "Emollient cream twice a day. Hydrocortisone 1% for flare-ups, 7 days maximum.", notes: "Avoid hot showers and scented soaps." },
+  { id: "rep-0003", appointmentId: "a-1000", patientName: "Lucas Petit", doctorName: doctorName("00000000-0000-4000-8000-000000000002"), specialty: "cardiology", date: at(0, "09:00"), diagnosis: "Non-cardiac chest pain, normal ECG.", prescription: "None.", notes: "Musculoskeletal origin likely. Follow-up with the GP." },
 ];
 
 // ---------- back-office ----------
 
 export const staff: StaffMember[] = [
-  { id: "s-0001", firstName: "Hugo", lastName: "Bernard", email: "hugo.bernard@example.com", role: "STAFF", facilityName: "Clinique Pau Centre", active: true },
-  { id: "s-0002", firstName: "Inès", lastName: "Fabre", email: "ines.fabre@example.com", role: "ADMIN", facilityName: "Clinique Pau Centre", active: true },
-  { id: "s-0003", firstName: "Mounir", lastName: "Ziani", email: "mounir.ziani@example.com", role: "STAFF", facilityName: "Hôpital de Bayonne", active: true },
-  { id: "s-0004", firstName: "Sophie", lastName: "Lambert", email: "sophie.lambert@example.com", role: "STAFF", facilityName: "Centre Médical Tarbes", active: false },
-  { id: "s-0005", firstName: "Admin", lastName: "CliniLink", email: "root@example.com", role: "SUPER_ADMIN", facilityName: "—", active: true },
+  { id: "00000000-0000-4000-8000-000000000003", firstName: "Hugo", lastName: "Bernard", email: "hugo.bernard@example.com", role: "STAFF", facilityName: "Clinique Pau Centre", active: true },
+  { id: "00000000-0000-4000-8000-000000000004", firstName: "Inès", lastName: "Fabre", email: "ines.fabre@example.com", role: "ADMIN", facilityName: "Clinique Pau Centre", active: true },
+  { id: "00000000-0000-4000-8000-004000000003", firstName: "Mounir", lastName: "Ziani", email: "mounir.ziani@example.com", role: "STAFF", facilityName: "Hôpital de Bayonne", active: true },
+  { id: "00000000-0000-4000-8000-004000000004", firstName: "Sophie", lastName: "Lambert", email: "sophie.lambert@example.com", role: "STAFF", facilityName: "Centre Médical Tarbes", active: false },
+  { id: "00000000-0000-4000-8000-004000000005", firstName: "Admin", lastName: "CliniLink", email: "root@example.com", role: "SUPER_ADMIN", facilityName: "—", active: true },
 ];
 
 export const overview: AdminOverview = {

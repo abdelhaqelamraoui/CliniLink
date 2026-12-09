@@ -4,7 +4,7 @@ import { getDictionary, getLocale } from "@/i18n/get-dictionary";
 import { listQueues } from "@/lib/api/queues";
 import { formatDate } from "@/lib/format";
 import { queueOwnerName } from "@/lib/names";
-import { getSession } from "@/lib/session";
+import { getSession } from "@/lib/auth/session";
 
 export default async function QueuesBoard() {
   const [locale, t, session] = await Promise.all([getLocale(), getDictionary(), getSession("admin")]);

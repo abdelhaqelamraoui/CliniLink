@@ -3,19 +3,25 @@ This is a [Next.js](https://nextjs.org) project bootstrapped with [`create-next-
 Client application for CliniLink. It talks only to the API Gateway.
 Next.js 16 (App Router) · React 19 · Tailwind CSS 4 · TypeScript.
 
-The UI is complete for every area, in English and Arabic. It is **static for now**: the pages call the
-functions in `lib/api/`, which return sample data instead of calling the gateway (see
+The UI is complete for every area, in English and Arabic. Sign-in is real (Keycloak), and the
+pages call the API gateway for the services that exist: **user-auth-service** (profile, staff
+administration) and **queue-resource-service** (queues, live WebSocket). Functions of the services
+not built yet (doctors, availability, appointments, reports, ratings) still return sample data (see
 [Connecting to the API](#connecting-to-the-api)). A yellow banner in the app says so.
+
+Run it with the rest of the platform (`../run.sh`): it needs the gateway and Keycloak.
 
 | Area | URL | Pages |
 |---|---|---|
-| Public | `/en`, `/en/sign-in`, `/en/sign-up` | landing page, sign-in (with demo accounts), sign-up |
+| Public | `/en`, `/en/sign-in`, `/en/sign-up` | landing page, sign-in and sign-up (on Keycloak's pages) |
 | Patient | `/en/patient` | home, find a doctor, doctor profile and booking, appointments (cancel, reschedule, rate), live queue, medical reports |
 | Doctor | `/en/doctor` | today's agenda (check-in, no-show), queue (call next, status changes), working hours / absences / price, reports |
 | Back-office | `/en/admin` | overview, queue board and per-queue management, doctors, facilities and resources, users and roles |
 | Waiting-room screen | `/en/screen/doctors/{id}`, `/en/screen/resources/{id}` | full-screen, anonymized live queue (no sign-in) |
 
-The sign-in page lists the demo accounts; any area can also be opened directly by its URL.
+The sign-in page lists the development accounts (`*@clinilink.test`, created by `../run.sh`; their
+password is `KEYCLOAK_DEV_USER_PASSWORD` in `../user-auth-service/.env`). Each area requires its role:
+signed-out visitors go to sign-in, and other roles go to their own area.
 
 ## Run
 
@@ -76,46 +82,55 @@ To add a language: add it to `i18n/config.ts`, add `i18n/dictionaries/<code>.ts`
 
 ## Connecting to the API
 
-- `lib/api/client.ts`: `apiFetch()` is the real HTTP client, already written: gateway base URL
-  (`NEXT_PUBLIC_API_URL`, default `http://localhost:8080/api/v1`), bearer token, `X-Correlation-ID`,
-  `Idempotency-Key`, timeout, and RFC 7807 errors turned into `ApiError(status, code)`.
-- `lib/api/<service>.ts`: one file per service (`doctors`, `availability`, `appointments`, `queues`,
-  `reports`, `ratings`, `admin`, `auth`). Each function has its final signature, and a
-  `TODO(api)` comment with the exact `apiFetch()` call it will make. To connect one, replace its body
-  with that call. Nothing else changes: the pages already handle loading, errors and empty states.
-- `lib/api/types.ts`: the data shapes. The queue types match `queue-resource-service`'s OpenAPI
-  contract field for field.
-- `lib/api/mock-data.ts`: the sample data, relative to today. Delete it once nothing imports it.
-- `lib/session.ts`: `TODO(auth)`: each area uses a fixed demo user; replace with the Keycloak session.
-- `subscribeToQueue()` in `lib/api/queues.ts`: `TODO(api)` shows the WebSocket code for live queues
-  (`NEXT_PUBLIC_WS_URL`).
+The browser never calls a microservice, and never sees a token:
 
-`grep -rn "TODO(api)\|TODO(auth)" lib components app` lists everything left to connect.
+```
+Browser ──► Next.js server ──► API gateway (/api/v1) ──► microservices
+   │              │
+   │              └─ sign-in code exchange and token refresh only ──► Keycloak
+   └─ Keycloak login page (redirect), live-queue WebSocket ──► gateway
+```
 
-The mocks follow the services' rules, so the UI already shows every outcome:
+- **Sign-in** (`app/api/auth/`): OpenID Connect, authorization code + PKCE, client `clinilink-web`.
+  `login/` asks the gateway (user-auth-service `/auth/login` or `/auth/register`) for Keycloak's
+  URL; `callback/` exchanges the code, stores the tokens in httpOnly cookies and, on a patient's
+  first sign-in, creates the profile (`POST /users/me`); `logout/` ends the Keycloak session
+  through the gateway. `proxy.ts` refreshes the 5-minute access token before pages render.
+- **Session**: `lib/auth/session.ts` (`getSession(area)`, server only) reads the user from the token.
+  Pass Client Components `clientSession(session)`: it drops the token.
+- **`apiFetch()`** (`lib/api/client.ts`): on the server, calls the gateway (`API_GATEWAY_URL`,
+  `http://api-gateway:8000/api/v1` in Docker) with the session's token. In the browser, calls
+  `/api/gateway/...` (`app/api/gateway/[...path]/route.ts`), which adds the token from the cookie and
+  forwards to the gateway. Both add `X-Correlation-ID`, `Idempotency-Key`, a timeout, and turn
+  RFC 7807 errors into `ApiError(status, code)`.
+- **`lib/api/<service>.ts`**: one file per service. `queues.ts` and `admin.ts` call the gateway. The
+  others still return mock data; each function has its final signature and a `TODO(api)` comment
+  with the exact `apiFetch()` call (paths that match the gateway's route table). To connect one,
+  replace its body with that call.
+- **Live queues**: `subscribeToQueue()` opens the gateway's public WebSocket route
+  (`NEXT_PUBLIC_WS_URL`, default `ws://localhost:8090/api/v1/ws`) and reconnects with backoff.
+- `lib/api/mock-data.ts`: sample data for the services not built yet. Its user, doctor and resource
+  ids are the development accounts' ids, so the sample data belongs to the signed-in dev user.
 
-- Queue: same ordering, positions and allowed status changes as the queue service
-  (`lib/queue-rules.ts`). Patients see anonymized entries plus their own; staff see names.
-- Booking: an **11:30** slot answers `409 SLOT_TAKEN` (someone was faster). A **16:30** slot times
-  out, and "Check the booking status" finds it confirmed with the same idempotency key, without booking twice.
-- Users: an `ADMIN` inviting another admin gets `403 FORBIDDEN` (only `SUPER_ADMIN` may).
+Settings (see `compose.yaml`): `API_GATEWAY_URL` and `KEYCLOAK_INTERNAL_URL` at run time (server
+side); `NEXT_PUBLIC_SITE_URL` and `NEXT_PUBLIC_WS_URL` at build time (written into the bundle).
+Outside Docker the defaults (`localhost:8090`, `localhost:8080`, `localhost:3000`) work as they are.
 
-Pages under `/patient`, `/doctor`, `/admin` and `/screen` render on each request (per-user and live
-data); the landing, sign-in and sign-up pages are static.
+`grep -rn "TODO(api)" lib components app` lists everything left to connect.
 
-## Logo and icons
-
-- `public/logo-mark.svg`: the logo mark (medical cross with a "link" node). In pages, use
-  `<Logo id="..." />` or `<LogoMark />` from `components/logo.tsx`.
-- `app/icon.svg`, `app/favicon.ico` (16/32/48 px), `app/apple-icon.png` (180 px) are generated from
-  the mark with `npm run icons`. Next.js adds the `<link rel="icon">` tags automatically.
+The remaining mocks follow the services' rules, so the UI already shows every outcome: a booking at
+**11:30** answers `409 SLOT_TAKEN` (someone was faster); one at **16:30** times out, and "Check the
+booking status" finds it confirmed with the same idempotency key, without booking twice.
 
 ## Structure
 
 ```
 app/[lang]/
   layout.tsx, page.tsx       html lang/dir, fonts, metadata; landing page
-  sign-in/, sign-up/         authentication (demo)
+  sign-in/, sign-up/         authentication (Keycloak)
+app/api/
+  auth/login, callback, logout   OpenID Connect sign-in / sign-out
+  gateway/[...path]              browser calls -> API gateway, with the token from the cookie
   patient/                   home, doctors/, doctors/[doctorId]/, appointments/, queue/, reports/
   doctor/                    today, queue/, schedule/, reports/
   admin/                     overview, queues/, queues/[queueId]/, doctors/, facilities/, users/
@@ -129,7 +144,8 @@ components/
   logo.tsx, icons.tsx, language-switcher.tsx
 lib/
   api/                       client, types, one module per service, mock data
-  session.ts                 current user (placeholder)
+  session.ts                 session type and role helpers (client-safe)
+  auth/                      tokens and cookies, getSession() (server only)
   format.ts                  dates, times, prices, {placeholders}
   queue-rules.ts, errors.ts, names.ts
 i18n/

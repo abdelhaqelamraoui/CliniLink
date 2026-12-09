@@ -6,7 +6,7 @@ import { getOverview } from "@/lib/api/admin";
 import { listQueues } from "@/lib/api/queues";
 import { fill } from "@/lib/format";
 import { queueOwnerName } from "@/lib/names";
-import { getSession } from "@/lib/session";
+import { getSession } from "@/lib/auth/session";
 
 export default async function AdminOverview() {
   const [locale, t, session] = await Promise.all([getLocale(), getDictionary(), getSession("admin")]);

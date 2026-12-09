@@ -19,6 +19,9 @@ COPY . .
 # Public URL of the site, used for canonical / hreflang links
 ARG NEXT_PUBLIC_SITE_URL=http://localhost:3000
 ENV NEXT_PUBLIC_SITE_URL=$NEXT_PUBLIC_SITE_URL
+# Browser address of the gateway's WebSocket route (live queues)
+ARG NEXT_PUBLIC_WS_URL=ws://localhost:8090/api/v1/ws
+ENV NEXT_PUBLIC_WS_URL=$NEXT_PUBLIC_WS_URL
 RUN npm run build
 
 # ---- runtime: only the standalone server, static files and public/ ----

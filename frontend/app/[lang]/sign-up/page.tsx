@@ -6,7 +6,7 @@ export default async function SignUpPage() {
   const [locale, t] = await Promise.all([getLocale(), getDictionary()]);
   return (
     <AuthLayout locale={locale} languageLabel={t.nav.language} title={t.auth.signUpTitle} subtitle={t.auth.signUpSubtitle}>
-      <SignUpForm locale={locale} t={t.auth} errors={t.common.errors} />
+      <SignUpForm locale={locale} t={t.auth} />
     </AuthLayout>
   );
 }

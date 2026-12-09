@@ -1,4 +1,5 @@
-# CliniLink frontend on its own.
+# CliniLink frontend. It needs the API gateway and Keycloak: run it from the root compose.yaml
+# (or ../run.sh). On its own it starts, but every call to the backend fails.
 #
 # Production build (same image as the root compose.yaml):
 #   docker compose up -d --build                 -> http://localhost:3000
@@ -14,8 +15,15 @@ services:
       context: .
       args:
         NEXT_PUBLIC_SITE_URL: ${NEXT_PUBLIC_SITE_URL:-http://localhost:3000}
+        NEXT_PUBLIC_WS_URL: ${NEXT_PUBLIC_WS_URL:-ws://localhost:8090/api/v1/ws}
     image: clinilink/frontend:0.1
     container_name: clinilink-frontend
+    environment: &backend-env
+      # The Next.js server talks to the API gateway (every service is behind it) and, for the
+      # sign-in code exchange and token refresh only, to Keycloak. Container addresses: start
+      # the frontend from the root compose.yaml so it shares their network.
+      API_GATEWAY_URL: http://api-gateway:8000/api/v1
+      KEYCLOAK_INTERNAL_URL: http://keycloak:8080
     ports:
       - "127.0.0.1:3000:3000"
     restart: unless-stopped
@@ -30,6 +38,7 @@ services:
     ports:
       - "127.0.0.1:3001:3000"
     environment:
+      <<: *backend-env
       NEXT_PUBLIC_SITE_URL: http://localhost:3001
       # File events from the host don't always reach the container; polling makes reload reliable.
       WATCHPACK_POLLING: "true"

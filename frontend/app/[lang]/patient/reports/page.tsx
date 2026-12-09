@@ -4,7 +4,7 @@ import { PrintButton } from "@/components/ui/print-button";
 import { getDictionary, getLocale } from "@/i18n/get-dictionary";
 import { listMyReports } from "@/lib/api/reports";
 import { fill, formatDate } from "@/lib/format";
-import { getSession } from "@/lib/session";
+import { getSession } from "@/lib/auth/session";
 
 export default async function ReportsPage() {
   const [locale, t, session] = await Promise.all([getLocale(), getDictionary(), getSession("patient")]);

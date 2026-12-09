@@ -3,7 +3,8 @@ import { PageHeader } from "@/components/ui";
 import { getDictionary, getLocale } from "@/i18n/get-dictionary";
 import { getDoctorQueue } from "@/lib/api/queues";
 import { formatDate } from "@/lib/format";
-import { getSession } from "@/lib/session";
+import { getSession } from "@/lib/auth/session";
+import { clientSession } from "@/lib/session";
 
 export default async function DoctorQueuePage() {
   const [locale, t, session] = await Promise.all([getLocale(), getDictionary(), getSession("doctor")]);
@@ -12,7 +13,7 @@ export default async function DoctorQueuePage() {
   return (
     <>
       <PageHeader title={q.title} subtitle={`${formatDate(locale, queue.date, "long")} · ${q.subtitle}`} />
-      <QueueManager initial={queue} session={session} screenHref={`/${locale}/screen/doctors/${session.user.id}`}
+      <QueueManager initial={queue} session={clientSession(session)} screenHref={`/${locale}/screen/doctors/${session.user.id}`}
         t={{ queue: q, entryStatus: t.entryStatus, errors: t.common.errors }} />
     </>
   );

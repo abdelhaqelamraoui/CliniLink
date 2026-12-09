@@ -45,7 +45,9 @@ class Settings(RelaySettings):
 
     # Authentication endpoints (login / register / logout). Comma-separated lists.
     auth_client_id: str = "clinilink-web"
-    auth_allowed_redirect_uris: str = "http://localhost:5173/*,http://localhost:3000/*"
+    auth_allowed_redirect_uris: str = (
+        "http://localhost:5173/*,http://localhost:3000/*,http://localhost:3001/*"
+    )
     auth_logout_client_ids: str = "clinilink-web"
 
     app_env: str = "dev"

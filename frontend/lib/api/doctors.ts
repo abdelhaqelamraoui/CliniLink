@@ -43,7 +43,7 @@ export async function listFacilities(): Promise<Facility[]> {
   return mock(facilities);
 }
 
-/** TODO(api): apiFetch<Resource[]>(`/facilities/${facilityId}/resources`) or `/resources` for all */
+/** TODO(api): apiFetch<Resource[]>(`/resources?facility_id=${facilityId}`) or `/resources` for all (queue-resource-service; /facilities/... goes to doctor-availability-service) */
 export async function listResources(facilityId?: string): Promise<Resource[]> {
   return mock(resources.filter((r) => !facilityId || r.facilityId === facilityId));
 }

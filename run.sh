@@ -123,10 +123,14 @@ cmd_up() {
     compose build
   fi
 
-  # user-auth-service needs its schema before it starts: database first, then migrations.
-  info "starting user-auth database and applying its migrations"
+  # user-auth-service needs its schema, its roles and (dev only) its accounts before it starts.
+  info "starting user-auth database: migrations, role policy, dev accounts"
   compose up -d --wait ms1-db
   compose run --rm migrate
+  compose run --rm ms1-cli sync-policy   # roles and permissions from shared/policy (idempotent)
+  # Profiles of the dev accounts that exist in Keycloak (shared/dev/dev-accounts.json).
+  # Refused unless APP_ENV=dev; already-created accounts are skipped.
+  compose run --rm ms1-cli seed-dev || warn "seed-dev skipped (APP_ENV is not dev?)"
 
   info "starting every service (waits until all health checks pass)"
   if ! compose up -d --wait --wait-timeout 300; then

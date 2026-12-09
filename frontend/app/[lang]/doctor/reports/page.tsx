@@ -6,7 +6,8 @@ import { listDoctorAppointments } from "@/lib/api/appointments";
 import { todayIso } from "@/lib/api/mock-data";
 import { listDoctorReports } from "@/lib/api/reports";
 import { formatDate } from "@/lib/format";
-import { getSession } from "@/lib/session";
+import { getSession } from "@/lib/auth/session";
+import { clientSession } from "@/lib/session";
 
 export default async function DoctorReportsPage({ searchParams }: PageProps<"/[lang]/doctor/reports">) {
   const [locale, t, session, query] = await Promise.all([getLocale(), getDictionary(), getSession("doctor"), searchParams]);
@@ -23,7 +24,7 @@ export default async function DoctorReportsPage({ searchParams }: PageProps<"/[l
       <PageHeader title={r.title} subtitle={r.subtitle} />
       <div className="grid gap-6 lg:grid-cols-5">
         <div className="lg:col-span-3">
-          <ReportForm appointments={pending} preselected={preselected} session={session} t={{ reports: r, common: t.common }} />
+          <ReportForm appointments={pending} preselected={preselected} session={clientSession(session)} t={{ reports: r, common: t.common }} />
         </div>
         <Card className="lg:col-span-2">
           <CardHeader title={r.recent} />

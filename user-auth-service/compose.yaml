@@ -68,7 +68,7 @@ services:
       # Bind mounts on Windows do not always deliver file events: poll instead.
       WATCHFILES_FORCE_POLLING: "true"
       MS1_INTERNAL_API_KEY: ${MS1_INTERNAL_API_KEY:?set MS1_INTERNAL_API_KEY in user-auth-service/.env}
-      AUTH_ALLOWED_REDIRECT_URIS: http://localhost:5173/*,http://localhost:3000/*
+      AUTH_ALLOWED_REDIRECT_URIS: http://localhost:5173/*,http://localhost:3000/*,http://localhost:3001/*
       AUTH_LOGOUT_CLIENT_IDS: clinilink-web,clinilink-dev-tools
     command:
       - sh
