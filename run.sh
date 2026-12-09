@@ -88,8 +88,9 @@ $busy"
 
 # Keycloak imports clinilink-realm.json only when the realm does not exist yet. These settings are
 # applied to an existing realm too (idempotent): the CliniLink login theme, the languages of the
-# frontend (en, ar), the frontend's address (the logo link on the login page), and the secret of
-# user-auth-service's admin client, taken from user-auth-service/.env (MS1_KC_ADMIN_CLIENT_SECRET).
+# frontend (en, ar), the web client's addresses (sign-in and sign-out redirects for the frontend on
+# :3000, its dev server on :3001 and :5173; PKCE S256; the logo link on the login page), and the
+# secret of user-auth-service's admin client, taken from user-auth-service/.env (MS1_KC_ADMIN_CLIENT_SECRET).
 # Without that last one, changing the secret in .env after the first import makes every admin
 # action of user-auth-service (create, deactivate, reactivate users...) fail with 503.
 sync_keycloak_realm() {
@@ -100,7 +101,11 @@ sync_keycloak_realm() {
     kc update realms/clinilink -s loginTheme=clinilink -s internationalizationEnabled=true \
       -s "supportedLocales=[\"en\",\"ar\"]" -s defaultLocale=en &&
     id=$(kc get clients -r clinilink -q clientId=clinilink-web --fields id --format csv --noquotes) &&
-    kc update "clients/$id" -r clinilink -s baseUrl=http://localhost:3000 &&
+    kc update "clients/$id" -r clinilink -s baseUrl=http://localhost:3000 \
+      -s "redirectUris=[\"http://localhost:3000/*\",\"http://localhost:3001/*\",\"http://localhost:5173/*\"]" \
+      -s "webOrigins=[\"http://localhost:3000\",\"http://localhost:3001\",\"http://localhost:5173\"]" \
+      -s "attributes.\"post.logout.redirect.uris\"=http://localhost:3000/*##http://localhost:3001/*##http://localhost:5173/*" \
+      -s "attributes.\"pkce.code.challenge.method\"=S256" &&
     id=$(kc get clients -r clinilink -q clientId=user-auth-service-admin --fields id --format csv --noquotes) &&
     kc update "clients/$id" -r clinilink -s "secret=$MS1_KC_ADMIN_CLIENT_SECRET"
   ' || warn "could not sync the clinilink realm (Keycloak admin login failed?)"
