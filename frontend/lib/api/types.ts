@@ -213,6 +213,77 @@ export interface StaffMember {
   active: boolean;
 }
 
+// ---------- User & Authentication Service (user-auth-service) ----------
+
+export type AccountStatus = "ACTIVE" | "DEACTIVATED" | "PENDING";
+
+/** A user account as user-auth-service stores it (its UserProfileResponse). */
+export interface UserAccount {
+  id: string;
+  email: string;
+  firstName: string;
+  lastName: string;
+  phone: string | null;
+  /** ISO date, "1990-05-17". */
+  dateOfBirth: string | null;
+  role: Role;
+  status: AccountStatus;
+  /** Optimistic lock: send it back with a change, a stale value gives 409 VERSION_CONFLICT. */
+  version: number;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface UserPage {
+  items: UserAccount[];
+  page: number;
+  limit: number;
+  total: number;
+  totalPages: number;
+}
+
+export interface UserSearch {
+  /** Matches email, first name or last name. */
+  q?: string;
+  role?: Role;
+  status?: AccountStatus;
+  page?: number;
+  limit?: number;
+}
+
+/** The fields a user may change on their own profile (the email cannot change). */
+export interface ProfileInput {
+  firstName: string;
+  lastName: string;
+  phone: string | null;
+  dateOfBirth: string | null;
+}
+
+/** An account an administrator creates; the person gets an email to set their password. */
+export interface NewAccount {
+  email: string;
+  firstName: string;
+  lastName: string;
+  role: Role;
+  phone: string | null;
+  dateOfBirth: string | null;
+}
+
+export type AssignmentKind = "DOCTOR" | "FACILITY";
+
+/** A doctor or facility (ids owned by doctor-availability-service) a staff member works for. */
+export interface AssignmentTarget {
+  kind: AssignmentKind;
+  id: string;
+}
+
+export interface StaffAssignments {
+  staffUserId: string;
+  targets: AssignmentTarget[];
+  /** 0 = never assigned. */
+  version: number;
+}
+
 export interface AdminOverview {
   appointmentsToday: number;
   patientsWaiting: number;
