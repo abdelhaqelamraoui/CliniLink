@@ -2,6 +2,8 @@ import Link from "next/link";
 import type { ReactNode } from "react";
 import type { Locale } from "@/i18n/config";
 import type { Dictionary } from "@/i18n/dictionaries/en";
+import type { Role } from "@/lib/api/types";
+import { canManageUsers } from "@/lib/api/users";
 import { fullName, type Session } from "@/lib/session";
 import { AccountButton } from "../account/account-button";
 import {
@@ -14,7 +16,7 @@ import { SideNav, type NavItem } from "./side-nav";
 
 export type ShellArea = "patient" | "doctor" | "admin";
 
-function navItems(area: ShellArea, base: string, t: Dictionary["shell"]["nav"]): NavItem[] {
+function navItems(area: ShellArea, base: string, t: Dictionary["shell"]["nav"], role: Role): NavItem[] {
   if (area === "patient") {
     const n = t.patient;
     return [
@@ -40,7 +42,8 @@ function navItems(area: ShellArea, base: string, t: Dictionary["shell"]["nav"]):
     { href: `${base}/admin/queues`, label: n.queues, icon: <QueueIcon /> },
     { href: `${base}/admin/doctors`, label: n.doctors, icon: <StethoscopeIcon /> },
     { href: `${base}/admin/facilities`, label: n.facilities, icon: <BuildingIcon /> },
-    { href: `${base}/admin/users`, label: n.users, icon: <UsersIcon /> },
+    // Accounts: administrators only (STAFF may not read them).
+    ...(canManageUsers(role) ? [{ href: `${base}/admin/users`, label: n.users, icon: <UsersIcon /> }] : []),
   ];
 }
 
@@ -74,7 +77,7 @@ export function AppShell({ locale, area, session, t, children }: {
           </div>
         </div>
         <p className="hidden px-6 pb-2 text-xs font-semibold uppercase tracking-wider text-slate-400 lg:block">{t.shell.areas[area]}</p>
-        <SideNav items={navItems(area, base, t.shell.nav)} label={t.shell.mainMenu} />
+        <SideNav items={navItems(area, base, t.shell.nav, session.user.role)} label={t.shell.mainMenu} />
         <div className="mt-auto hidden space-y-4 border-t border-slate-100 p-4 lg:block">
           <AccountButton variant="full" session={session} locale={locale} nameLabel={area === "doctor" ? `Dr. ${name}` : name} t={profileText} />
           <div className="flex items-center justify-between gap-2">

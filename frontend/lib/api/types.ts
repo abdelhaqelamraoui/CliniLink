@@ -203,16 +203,6 @@ export interface RatingInput {
 
 // ---------- Back-office ----------
 
-export interface StaffMember {
-  id: string;
-  firstName: string;
-  lastName: string;
-  email: string;
-  role: Role;
-  facilityName: string;
-  active: boolean;
-}
-
 // ---------- User & Authentication Service (user-auth-service) ----------
 
 export type AccountStatus = "ACTIVE" | "DEACTIVATED" | "PENDING";

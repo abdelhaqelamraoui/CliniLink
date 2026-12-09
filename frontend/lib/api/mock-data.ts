@@ -14,7 +14,6 @@ import type {
   Facility,
   MedicalReport,
   Resource,
-  StaffMember,
   User,
   WorkingDay,
 } from "./types";
@@ -253,14 +252,6 @@ export const reports: MedicalReport[] = [
 ];
 
 // ---------- back-office ----------
-
-export const staff: StaffMember[] = [
-  { id: "00000000-0000-4000-8000-000000000003", firstName: "Hugo", lastName: "Bernard", email: "hugo.bernard@example.com", role: "STAFF", facilityName: "Clinique Pau Centre", active: true },
-  { id: "00000000-0000-4000-8000-000000000004", firstName: "Inès", lastName: "Fabre", email: "ines.fabre@example.com", role: "ADMIN", facilityName: "Clinique Pau Centre", active: true },
-  { id: "00000000-0000-4000-8000-004000000003", firstName: "Mounir", lastName: "Ziani", email: "mounir.ziani@example.com", role: "STAFF", facilityName: "Hôpital de Bayonne", active: true },
-  { id: "00000000-0000-4000-8000-004000000004", firstName: "Sophie", lastName: "Lambert", email: "sophie.lambert@example.com", role: "STAFF", facilityName: "Centre Médical Tarbes", active: false },
-  { id: "00000000-0000-4000-8000-004000000005", firstName: "Admin", lastName: "CliniLink", email: "root@example.com", role: "SUPER_ADMIN", facilityName: "—", active: true },
-];
 
 export const overview: AdminOverview = {
   appointmentsToday: 86,

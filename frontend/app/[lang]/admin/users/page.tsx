@@ -1,17 +1,28 @@
 import { UsersTable } from "@/components/admin/users-table";
-import { PageHeader } from "@/components/ui";
-import { getDictionary } from "@/i18n/get-dictionary";
-import { listStaff } from "@/lib/api/admin";
+import { Notice, PageHeader } from "@/components/ui";
+import { getDictionary, getLocale } from "@/i18n/get-dictionary";
+import { canManageUsers, searchUsers } from "@/lib/api/users";
 import { getSession } from "@/lib/auth/session";
 import { clientSession } from "@/lib/session";
 
 export default async function UsersPage() {
-  const [t, session] = await Promise.all([getDictionary(), getSession("admin")]);
-  const staff = await listStaff(session);
+  const [locale, t, session] = await Promise.all([getLocale(), getDictionary(), getSession("admin")]);
+  const u = t.admin.users;
+  // STAFF share the back-office but may not read other accounts (user-auth-service answers 403).
+  if (!canManageUsers(session.user.role)) {
+    return (
+      <>
+        <PageHeader title={u.title} subtitle={u.subtitle} />
+        <Notice tone="amber">{u.adminsOnly}</Notice>
+      </>
+    );
+  }
+  const initial = await searchUsers(session);
   return (
     <>
-      <PageHeader title={t.admin.users.title} subtitle={t.admin.users.subtitle} />
-      <UsersTable initial={staff} session={clientSession(session)} t={{ users: t.admin.users, roles: t.roles, common: t.common }} />
+      <PageHeader title={u.title} subtitle={u.subtitle} />
+      <UsersTable initial={initial} session={clientSession(session)} locale={locale}
+        t={{ users: u, roles: t.roles, accountStatus: t.accountStatus, common: t.common }} />
     </>
   );
 }
