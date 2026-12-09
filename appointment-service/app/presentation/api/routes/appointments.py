@@ -1,0 +1,131 @@
+
+from uuid import UUID
+
+from fastapi import APIRouter, Depends, status
+
+from app.application.dto.get_appointment_request import (
+    GetAppointmentRequest,
+)
+from app.application.use_cases.cancel_appointment import (
+    CancelAppointmentUseCase,
+)
+from app.application.use_cases.create_appointment import (
+    CreateAppointmentUseCase,
+)
+from app.application.use_cases.get_appointment import (
+    GetAppointmentUseCase,
+)
+from app.application.use_cases.reschedule_appointment import (
+    RescheduleAppointmentUseCase,
+)
+from app.presentation.api.mappers.appointment_mapper import (
+    to_cancel_appointment_request,
+    to_create_appointment_request,
+    to_reschedule_appointment_request,
+)
+from app.presentation.api.schemas.appointment_request import (
+    CancelAppointmentAPIRequest,
+    CreateAppointmentAPIRequest,
+    RescheduleAppointmentAPIRequest,
+)
+from app.presentation.api.schemas.appointment_response import (
+    AppointmentResponse,
+)
+from app.presentation.dependencies.use_cases import (
+    get_appointment_use_case,
+    get_cancel_appointment_use_case,
+    get_create_appointment_use_case,
+    get_reschedule_appointment_use_case,
+)
+
+
+router = APIRouter(
+    prefix="/api/v1/appointments",
+    tags=["Appointments"],
+)
+
+
+@router.post(
+    "",
+    response_model=AppointmentResponse,
+    status_code=status.HTTP_201_CREATED,
+)
+def create_appointment(
+    request: CreateAppointmentAPIRequest,
+    use_case: CreateAppointmentUseCase = Depends(
+        get_create_appointment_use_case
+    ),
+) -> AppointmentResponse:
+    """Create an appointment after checking doctor availability."""
+
+    application_request = to_create_appointment_request(request)
+    appointment = use_case.execute(application_request)
+
+    return AppointmentResponse.model_validate(appointment)
+
+
+@router.get(
+    "/{appointment_id}",
+    response_model=AppointmentResponse,
+    status_code=status.HTTP_200_OK,
+)
+def get_appointment(
+    appointment_id: UUID,
+    use_case: GetAppointmentUseCase = Depends(
+        get_appointment_use_case
+    ),
+) -> AppointmentResponse:
+    """Retrieve a single appointment by its ID."""
+
+    application_request = GetAppointmentRequest(
+        appointment_id=appointment_id
+    )
+    appointment = use_case.execute(application_request)
+
+    return AppointmentResponse.model_validate(appointment)
+
+
+@router.post(
+    "/{appointment_id}/cancel",
+    response_model=AppointmentResponse,
+    status_code=status.HTTP_200_OK,
+)
+def cancel_appointment(
+    appointment_id: UUID,
+    request: CancelAppointmentAPIRequest,
+    use_case: CancelAppointmentUseCase = Depends(
+        get_cancel_appointment_use_case
+    ),
+) -> AppointmentResponse:
+    """Cancel an existing reserved appointment."""
+
+    application_request = to_cancel_appointment_request(
+        appointment_id,
+        request,
+    )
+    appointment = use_case.execute(application_request)
+
+    return AppointmentResponse.model_validate(appointment)
+
+
+@router.put(
+    "/{appointment_id}/reschedule",
+    response_model=AppointmentResponse,
+    status_code=status.HTTP_200_OK,
+)
+def reschedule_appointment(
+    appointment_id: UUID,
+    request: RescheduleAppointmentAPIRequest,
+    use_case: RescheduleAppointmentUseCase = Depends(
+        get_reschedule_appointment_use_case
+    ),
+) -> AppointmentResponse:
+    """Reschedule an existing appointment after checking availability."""
+
+    application_request = to_reschedule_appointment_request(
+        appointment_id,
+        request,
+    )
+    appointment = use_case.execute(application_request)
+
+    return AppointmentResponse.model_validate(appointment)

@@ -1,0 +1,124 @@
+from fastapi import Depends
+
+from app.application.interfaces.availability_service import (
+    AvailabilityService,
+)
+from app.application.interfaces.unit_of_work import UnitOfWork
+from app.application.use_cases.cancel_appointment import (
+    CancelAppointmentUseCase,
+)
+from app.application.use_cases.complete_appointment import (
+    CompleteAppointmentUseCase,
+)
+from app.application.use_cases.create_appointment import (
+    CreateAppointmentUseCase,
+)
+from app.application.use_cases.expire_appointments import (
+    ExpireAppointmentsUseCase,
+)
+from app.application.use_cases.get_appointment import (
+    GetAppointmentUseCase,
+)
+from app.application.use_cases.get_doctor_daily_appointments import (
+    GetDoctorDailyAppointmentsUseCase,
+)
+from app.application.use_cases.get_patient_appointments import (
+    GetPatientAppointmentsUseCase,
+)
+from app.application.use_cases.reschedule_appointment import (
+    RescheduleAppointmentUseCase,
+)
+from app.domain.repositories.appointment_repository import (
+    AppointmentRepository,
+)
+from app.presentation.dependencies.appointment_repository import (
+    get_appointment_repository,
+)
+from app.presentation.dependencies.availability_service import (
+    get_availability_service,
+)
+from app.presentation.dependencies.unit_of_work import (
+    get_unit_of_work,
+)
+
+
+def get_create_appointment_use_case(
+    unit_of_work: UnitOfWork = Depends(get_unit_of_work),
+    availability_service: AvailabilityService = Depends(
+        get_availability_service
+    ),
+) -> CreateAppointmentUseCase:
+    """Provide the appointment creation use case."""
+
+    return CreateAppointmentUseCase(
+        unit_of_work,
+        availability_service,
+    )
+
+
+def get_cancel_appointment_use_case(
+    unit_of_work: UnitOfWork = Depends(get_unit_of_work),
+) -> CancelAppointmentUseCase:
+    """Provide the appointment cancellation use case."""
+
+    return CancelAppointmentUseCase(unit_of_work)
+
+
+def get_reschedule_appointment_use_case(
+    unit_of_work: UnitOfWork = Depends(get_unit_of_work),
+    availability_service: AvailabilityService = Depends(
+        get_availability_service
+    ),
+) -> RescheduleAppointmentUseCase:
+    """Provide the appointment rescheduling use case."""
+
+    return RescheduleAppointmentUseCase(
+        unit_of_work,
+        availability_service,
+    )
+
+
+def get_complete_appointment_use_case(
+    unit_of_work: UnitOfWork = Depends(get_unit_of_work),
+) -> CompleteAppointmentUseCase:
+    """Provide the appointment completion use case."""
+
+    return CompleteAppointmentUseCase(unit_of_work)
+
+
+def get_expire_appointments_use_case(
+    unit_of_work: UnitOfWork = Depends(get_unit_of_work),
+) -> ExpireAppointmentsUseCase:
+    """Provide the appointment expiration use case."""
+
+    return ExpireAppointmentsUseCase(unit_of_work)
+
+
+def get_appointment_use_case(
+    repository: AppointmentRepository = Depends(
+        get_appointment_repository
+    ),
+) -> GetAppointmentUseCase:
+    """Provide the single appointment retrieval use case."""
+
+    return GetAppointmentUseCase(repository)
+
+
+def get_patient_appointments_use_case(
+    repository: AppointmentRepository = Depends(
+        get_appointment_repository
+    ),
+) -> GetPatientAppointmentsUseCase:
+    """Provide the patient appointments retrieval use case."""
+
+    return GetPatientAppointmentsUseCase(repository)
+
+
+def get_doctor_daily_appointments_use_case(
+    repository: AppointmentRepository = Depends(
+        get_appointment_repository
+    ),
+) -> GetDoctorDailyAppointmentsUseCase:
+    """Provide the doctor daily appointments retrieval use case."""
+
+    return GetDoctorDailyAppointmentsUseCase(repository)
