@@ -69,6 +69,16 @@ export async function createResource(input: Omit<Resource, "id" | "status">): Pr
   return mock({ ...input, id: crypto.randomUUID(), status: "AVAILABLE" as const });
 }
 
+/** TODO(api): apiFetch<Resource>(`/resources/${id}`, { method: "PATCH", body: input, token }) */
+export async function updateResource(current: Resource, input: Partial<Omit<Resource, "id">>): Promise<Resource> {
+  return mock({ ...current, ...input });
+}
+
+/** TODO(api): apiFetch<void>(`/resources/${id}`, { method: "DELETE", token }) */
+export async function deleteResource(id: string): Promise<void> {
+  await mock(id);
+}
+
 /** Cities that have at least one active doctor, for the search filter. */
 export async function listCities(): Promise<string[]> {
   return apiFetch<string[]>("/doctors/cities");

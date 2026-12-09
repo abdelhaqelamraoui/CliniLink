@@ -51,3 +51,6 @@ docker-compose*.yml
 # OS files
 .DS_Store
 *.pem
+
+# Design reference (separate Vite app), not part of the image
+base-react-shadcn-template/

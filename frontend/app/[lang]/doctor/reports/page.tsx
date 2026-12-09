@@ -1,6 +1,8 @@
 import { ReportForm } from "@/components/doctor/report-form";
 import { ReportIcon } from "@/components/icons";
-import { Card, CardHeader, EmptyState, PageHeader } from "@/components/ui";
+import { EmptyState } from "@/components/common/empty-state";
+import { PageHeader } from "@/components/common/page-header";
+import { Card, CardHeader, CardTitle } from "@/components/ui/card";
 import { getDictionary, getLocale } from "@/i18n/get-dictionary";
 import { listDoctorAppointments } from "@/lib/api/appointments";
 import { todayIso } from "@/lib/api/mock-data";
@@ -22,21 +24,21 @@ export default async function DoctorReportsPage({ searchParams }: PageProps<"/[l
   return (
     <>
       <PageHeader title={r.title} subtitle={r.subtitle} />
-      <div className="grid gap-6 lg:grid-cols-5">
+      <div className="grid items-start gap-4 lg:grid-cols-5">
         <div className="lg:col-span-3">
           <ReportForm appointments={pending} preselected={preselected} session={clientSession(session)} t={{ reports: r, common: t.common }} />
         </div>
-        <Card className="lg:col-span-2">
-          <CardHeader title={r.recent} />
+        <Card className="overflow-hidden lg:col-span-2">
+          <CardHeader><CardTitle>{r.recent}</CardTitle></CardHeader>
           {reports.length === 0 ? (
-            <EmptyState icon={<ReportIcon className="size-6" />} title={r.empty} />
+            <EmptyState size="sm" icon={<ReportIcon />} title={r.empty} />
           ) : (
-            <ul className="divide-y divide-slate-100">
+            <ul className="divide-y divide-divider">
               {reports.map((rep) => (
-                <li key={rep.id} className="px-5 py-4">
-                  <p className="font-medium text-slate-900">{rep.patientName}</p>
-                  <p className="text-sm text-slate-500">{formatDate(locale, rep.date)}</p>
-                  <p className="mt-1 text-sm text-slate-700" lang="en">{rep.diagnosis}</p>
+                <li key={rep.id} className="px-4 py-3">
+                  <p className="font-medium">{rep.patientName}</p>
+                  <p className="text-xs text-fg-3">{formatDate(locale, rep.date)}</p>
+                  <p className="mt-1 text-ui text-fg-2" lang="en">{rep.diagnosis}</p>
                 </li>
               ))}
             </ul>

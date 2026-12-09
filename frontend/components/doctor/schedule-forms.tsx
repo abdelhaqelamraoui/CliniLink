@@ -7,11 +7,18 @@ import { addAbsence, deleteAbsence, saveWorkingHours, savePrice } from "@/lib/ap
 import type { Absence, WorkingDay } from "@/lib/api/types";
 import { errorMessage } from "@/lib/errors";
 import { formatDate } from "@/lib/format";
-import { Button, Card, CardHeader, EmptyState, Field, Input, Notice } from "../ui";
-import { CalendarIcon, ClockIcon, XIcon } from "../icons";
+import { Button } from "@/components/ui/button";
+import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { Checkbox } from "@/components/ui/checkbox";
+import { Input } from "@/components/ui/input";
+import { EmptyState } from "../common/empty-state";
+import { Field } from "../common/field";
+import { Notice } from "../common/notice";
+import { IconAction, RowActions } from "../common/row-actions";
+import { CalendarIcon, ClockIcon, TrashIcon } from "../icons";
 
 type Text = { schedule: Dictionary["doctor"]["schedule"]; weekdays: string[]; common: Dictionary["common"] };
-type Status = { tone: "emerald" | "rose"; text: string } | null;
+type Status = { tone: "success" | "destructive"; text: string } | null;
 
 function useSave(t: Text) {
   const [busy, setBusy] = useState(false);
@@ -21,9 +28,9 @@ function useSave(t: Text) {
     setStatus(null);
     try {
       await action();
-      setStatus({ tone: "emerald", text: t.common.saved });
+      setStatus({ tone: "success", text: t.common.saved });
     } catch (e) {
-      setStatus({ tone: "rose", text: errorMessage(e, t.common.errors) });
+      setStatus({ tone: "destructive", text: errorMessage(e, t.common.errors) });
     } finally {
       setBusy(false);
     }
@@ -39,28 +46,30 @@ export function WorkingHoursForm({ doctorId, initial, t }: { doctorId: string; i
 
   return (
     <Card>
-      <CardHeader title={s.hours} icon={<ClockIcon className="size-5" />} />
-      <form className="space-y-3 p-5" onSubmit={(e) => { e.preventDefault(); save(() => saveWorkingHours(doctorId, days)); }}>
-        {days.map((d) => (
-          <div key={d.weekday} className="flex flex-wrap items-center gap-3">
-            <label className="flex w-36 items-center gap-2 text-sm font-medium text-slate-800">
-              <input type="checkbox" checked={d.enabled} onChange={(e) => update(d.weekday, { enabled: e.target.checked })} className="size-4 accent-teal-600" />
-              {t.weekdays[d.weekday - 1]}
-            </label>
-            {d.enabled ? (
-              <div className="flex items-center gap-2" dir="ltr">
-                <Input type="time" value={d.start} onChange={(e) => update(d.weekday, { start: e.target.value })} aria-label={`${t.weekdays[d.weekday - 1]} ${s.from}`} className="w-28" />
-                <span className="text-slate-400">–</span>
-                <Input type="time" value={d.end} onChange={(e) => update(d.weekday, { end: e.target.value })} aria-label={`${t.weekdays[d.weekday - 1]} ${s.to}`} className="w-28" />
-              </div>
-            ) : (
-              <span className="text-sm text-slate-400">{s.closed}</span>
-            )}
-          </div>
-        ))}
-        <div className="flex items-center gap-3 pt-2">
+      <CardHeader><ClockIcon /><CardTitle>{s.hours}</CardTitle></CardHeader>
+      <form onSubmit={(e) => { e.preventDefault(); save(() => saveWorkingHours(doctorId, days)); }}>
+        <ul className="divide-y divide-divider">
+          {days.map((d) => (
+            <li key={d.weekday} className="flex min-h-12 flex-wrap items-center gap-3 px-4 py-2">
+              <label className="flex w-36 cursor-pointer items-center gap-2.5 font-medium">
+                <Checkbox checked={d.enabled} onCheckedChange={(checked) => update(d.weekday, { enabled: checked === true })} />
+                {t.weekdays[d.weekday - 1]}
+              </label>
+              {d.enabled ? (
+                <div className="flex items-center gap-2" dir="ltr">
+                  <Input type="time" value={d.start} onChange={(e) => update(d.weekday, { start: e.target.value })} aria-label={`${t.weekdays[d.weekday - 1]} ${s.from}`} className="w-28 tabular-nums" />
+                  <span className="text-fg-4">–</span>
+                  <Input type="time" value={d.end} onChange={(e) => update(d.weekday, { end: e.target.value })} aria-label={`${t.weekdays[d.weekday - 1]} ${s.to}`} className="w-28 tabular-nums" />
+                </div>
+              ) : (
+                <span className="text-fg-4">{s.closed}</span>
+              )}
+            </li>
+          ))}
+        </ul>
+        <div className="flex flex-wrap items-center gap-3 border-t px-4 py-3">
           <Button type="submit" disabled={busy}>{busy ? t.common.saving : s.saveHours}</Button>
-          {status && <Notice tone={status.tone}>{status.text}</Notice>}
+          {status && <Notice tone={status.tone} className="w-auto flex-1">{status.text}</Notice>}
         </div>
       </form>
     </Card>
@@ -77,26 +86,26 @@ export function AbsencesEditor({ doctorId, initial, locale, t }: { doctorId: str
 
   return (
     <Card>
-      <CardHeader title={s.absences} icon={<CalendarIcon className="size-5" />} />
-      <div className="space-y-4 p-5">
-        <p className="text-sm text-slate-600">{s.absencesHint}</p>
+      <CardHeader><CalendarIcon /><CardTitle>{s.absences}</CardTitle></CardHeader>
+      <CardContent className="flex flex-col gap-3.5">
+        <p className="text-ui text-fg-2">{s.absencesHint}</p>
         {items.length === 0 ? (
-          <EmptyState title={s.noAbsences} />
+          <div className="rounded-md border border-dashed"><EmptyState size="sm" icon={<CalendarIcon />} title={s.noAbsences} /></div>
         ) : (
-          <ul className="space-y-2">
+          <ul className="divide-y divide-divider rounded-md border">
             {items.map((a) => (
-              <li key={a.id} className="flex items-center gap-3 rounded-xl bg-slate-50 px-4 py-3 text-sm">
-                <span className="font-medium text-slate-900">{formatDate(locale, a.from)} → {formatDate(locale, a.to)}</span>
-                <span className="text-slate-600">{a.reason}</span>
-                <button type="button" aria-label={t.common.remove} className="ms-auto rounded-full p-1 text-slate-400 hover:bg-white hover:text-rose-600"
-                  onClick={() => save(async () => { await deleteAbsence(doctorId, a.id); setItems((p) => p.filter((x) => x.id !== a.id)); })}>
-                  <XIcon className="size-4" />
-                </button>
+              <li key={a.id} className="flex items-center gap-3 px-3 py-2">
+                <span className="font-medium">{formatDate(locale, a.from)} → {formatDate(locale, a.to)}</span>
+                <span className="text-fg-2">{a.reason}</span>
+                <RowActions className="ms-auto">
+                  <IconAction label={t.common.remove} icon={<TrashIcon />} tone="danger"
+                    onClick={() => save(async () => { await deleteAbsence(doctorId, a.id); setItems((p) => p.filter((x) => x.id !== a.id)); })} />
+                </RowActions>
               </li>
             ))}
           </ul>
         )}
-        <form className="grid gap-3 border-t border-slate-100 pt-4 sm:grid-cols-3"
+        <form className="grid gap-3 border-t pt-3.5 sm:grid-cols-3"
           onSubmit={(e) => {
             e.preventDefault();
             save(async () => {
@@ -108,12 +117,12 @@ export function AbsencesEditor({ doctorId, initial, locale, t }: { doctorId: str
           <Field label={s.absenceFrom}><Input type="date" required value={from} onChange={(e) => setFrom(e.target.value)} /></Field>
           <Field label={s.absenceTo}><Input type="date" required min={from} value={to} onChange={(e) => setTo(e.target.value)} /></Field>
           <Field label={s.absenceReason}><Input required value={reason} onChange={(e) => setReason(e.target.value)} maxLength={100} /></Field>
-          <div className="flex items-center gap-3 sm:col-span-3">
-            <Button type="submit" variant="secondary" disabled={busy}>{s.addAbsence}</Button>
-            {status && <Notice tone={status.tone}>{status.text}</Notice>}
+          <div className="flex flex-wrap items-center gap-3 sm:col-span-3">
+            <Button type="submit" variant="outline" disabled={busy}>{s.addAbsence}</Button>
+            {status && <Notice tone={status.tone} className="w-auto flex-1">{status.text}</Notice>}
           </div>
         </form>
-      </div>
+      </CardContent>
     </Card>
   );
 }
@@ -124,16 +133,18 @@ export function PriceForm({ doctorId, initial, t }: { doctorId: string; initial:
   const s = t.schedule;
   return (
     <Card>
-      <CardHeader title={s.price} />
-      <form className="space-y-4 p-5" onSubmit={(e) => { e.preventDefault(); save(() => savePrice(doctorId, Number(price))); }}>
-        <Field label={`${s.price} (€)`} hint={s.priceHint}>
-          <Input type="number" min={0} max={500} step={1} required value={price} onChange={(e) => setPrice(e.target.value)} className="w-32" dir="ltr" />
-        </Field>
-        <div className="flex items-center gap-3">
-          <Button type="submit" disabled={busy}>{busy ? t.common.saving : s.savePrice}</Button>
-          {status && <Notice tone={status.tone}>{status.text}</Notice>}
-        </div>
-      </form>
+      <CardHeader><CardTitle>{s.price}</CardTitle></CardHeader>
+      <CardContent>
+        <form className="flex flex-col gap-3.5" onSubmit={(e) => { e.preventDefault(); save(() => savePrice(doctorId, Number(price))); }}>
+          <Field label={`${s.price} (€)`} hint={s.priceHint}>
+            <Input type="number" min={0} max={500} step={1} required value={price} onChange={(e) => setPrice(e.target.value)} className="w-32 tabular-nums" dir="ltr" />
+          </Field>
+          <div className="flex flex-wrap items-center gap-3">
+            <Button type="submit" disabled={busy}>{busy ? t.common.saving : s.savePrice}</Button>
+            {status && <Notice tone={status.tone} className="w-auto flex-1">{status.text}</Notice>}
+          </div>
+        </form>
+      </CardContent>
     </Card>
   );
 }

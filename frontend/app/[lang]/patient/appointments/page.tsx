@@ -1,6 +1,8 @@
 import { AppointmentList } from "@/components/patient/appointment-list";
 import { SearchIcon } from "@/components/icons";
-import { ButtonLink, PageHeader } from "@/components/ui";
+import Link from "next/link";
+import { PageHeader } from "@/components/common/page-header";
+import { Button } from "@/components/ui/button";
 import { getDictionary, getLocale } from "@/i18n/get-dictionary";
 import { listMyAppointments } from "@/lib/api/appointments";
 import { todayIso } from "@/lib/api/mock-data";
@@ -14,7 +16,7 @@ export default async function AppointmentsPage() {
   return (
     <>
       <PageHeader title={a.title} subtitle={a.subtitle}
-        actions={<ButtonLink href={`/${locale}/patient/doctors`}><SearchIcon className="size-4" />{a.bookNew}</ButtonLink>} />
+        actions={<Button asChild><Link href={`/${locale}/patient/doctors`}><SearchIcon />{a.bookNew}</Link></Button>} />
       <AppointmentList initial={appointments} today={todayIso()} session={clientSession(session)} locale={locale}
         t={{ specialties: t.specialties, appointmentStatus: t.appointmentStatus, common: t.common, appointments: a }} />
     </>

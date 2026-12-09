@@ -18,6 +18,8 @@ const eslintConfig = defineConfig([
     "out/**",
     "build/**",
     "next-env.d.ts",
+    // Design reference (Vite app), not part of this project.
+    "base-react-shadcn-template/**",
   ]),
 ]);
 

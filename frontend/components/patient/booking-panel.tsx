@@ -8,7 +8,13 @@ import type { Appointment, BookingRequest, Doctor, Slot } from "@/lib/api/types"
 import { errorCode, errorMessage } from "@/lib/errors";
 import { formatDate, formatPrice, formatTime } from "@/lib/format";
 import type { Session } from "@/lib/session";
-import { Button, ButtonLink, Card, CardHeader, Field, Notice, Textarea } from "../ui";
+import Link from "next/link";
+import { Button } from "@/components/ui/button";
+import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { Textarea } from "@/components/ui/textarea";
+import { cn } from "@/lib/utils";
+import { Field } from "../common/field";
+import { Notice } from "../common/notice";
 import { AlertIcon, CalendarIcon, CheckIcon } from "../icons";
 
 type Text = { doctor: Dictionary["patient"]["doctor"]; common: Dictionary["common"] };
@@ -82,14 +88,14 @@ export function BookingPanel({ doctor, slots, session, locale, t }: {
   if (state.kind === "confirmed") {
     const a = state.appointment;
     return (
-      <Card className="p-6 text-center">
-        <span className="mx-auto grid size-14 place-items-center rounded-full bg-emerald-100 text-emerald-700"><CheckIcon className="size-7" /></span>
-        <h2 className="mt-4 text-xl font-semibold text-slate-900">{d.bookedTitle}</h2>
-        <p className="mt-1 font-medium text-slate-800">
-          {formatDate(locale, a.start, "long")} · <span dir="ltr">{formatTime(a.start)}</span>
+      <Card className="items-center px-6 py-10 text-center">
+        <span className="grid size-12 place-items-center rounded-full bg-[color-mix(in_srgb,var(--green)_12%,transparent)] text-success"><CheckIcon className="size-6" /></span>
+        <h2 className="mt-4 text-lg font-semibold">{d.bookedTitle}</h2>
+        <p className="mt-1 font-medium">
+          {formatDate(locale, a.start, "long")} · <span dir="ltr" className="tabular-nums">{formatTime(a.start)}</span>
         </p>
-        <p className="mt-2 text-sm text-slate-600">{d.bookedText}</p>
-        <ButtonLink href={`/${locale}/patient/appointments`} className="mt-5">{d.viewAppointments}</ButtonLink>
+        <p className="mt-1.5 max-w-sm text-ui text-fg-2">{d.bookedText}</p>
+        <Button asChild className="mt-5"><Link href={`/${locale}/patient/appointments`}>{d.viewAppointments}</Link></Button>
       </Card>
     );
   }
@@ -98,60 +104,56 @@ export function BookingPanel({ doctor, slots, session, locale, t }: {
 
   return (
     <Card>
-      <CardHeader title={d.chooseSlot} icon={<CalendarIcon className="size-5" />} />
-      <div className="space-y-5 p-5">
-        <div className="-mx-1 flex gap-2 overflow-x-auto px-1 pb-1" role="tablist">
+      <CardHeader><CalendarIcon /><CardTitle>{d.chooseSlot}</CardTitle></CardHeader>
+      <CardContent className="flex flex-col gap-4">
+        <div className="-mx-1 flex gap-1.5 overflow-x-auto px-1 pb-1" role="tablist">
           {days.map((iso) => (
-            <button
+            <Button
               key={iso}
-              type="button"
               role="tab"
               aria-selected={iso === day}
+              variant={iso === day ? "default" : "outline"}
+              className="shrink-0"
               onClick={() => { setDay(iso); setSelected(null); }}
-              className={`shrink-0 rounded-xl border px-3 py-2 text-center text-sm transition ${
-                iso === day ? "border-teal-600 bg-teal-600 text-white" : "border-slate-200 text-slate-700 hover:border-teal-300"
-              }`}
             >
               {formatDate(locale, iso)}
-            </button>
+            </Button>
           ))}
         </div>
 
         {daySlots.some((s) => s.available) ? (
-          <div className="grid grid-cols-3 gap-2 sm:grid-cols-4" dir="ltr">
+          <div className="grid grid-cols-3 gap-1.5 sm:grid-cols-5" dir="ltr">
             {daySlots.map((s) => {
               const free = s.available && !taken.has(s.start);
               return (
-                <button
+                <Button
                   key={s.start}
-                  type="button"
+                  variant="outline"
                   disabled={!free || busy}
                   aria-pressed={selected === s.start}
                   onClick={() => choose(s.start)}
-                  className={`rounded-lg border px-2 py-2 text-sm font-medium tabular-nums transition disabled:cursor-not-allowed ${
-                    selected === s.start
-                      ? "border-teal-600 bg-teal-50 text-teal-800 ring-2 ring-teal-600/20"
-                      : free
-                        ? "border-slate-200 text-slate-800 hover:border-teal-400"
-                        : "border-slate-100 bg-slate-50 text-slate-300 line-through"
-                  }`}
+                  className={cn(
+                    "tabular-nums",
+                    selected === s.start && "border-primary bg-[color-mix(in_srgb,var(--primary)_10%,transparent)] text-primary ring-[3px] ring-ring/15 hover:bg-[color-mix(in_srgb,var(--primary)_14%,transparent)]",
+                    !free && "bg-surface-2 text-fg-4 line-through",
+                  )}
                 >
                   {formatTime(s.start)}
-                </button>
+                </Button>
               );
             })}
           </div>
         ) : (
-          <p className="text-sm text-slate-500">{d.noSlots}</p>
+          <p className="text-fg-3">{d.noSlots}</p>
         )}
 
-        {state.kind === "taken" && <Notice tone="amber" title={d.takenTitle}>{t.common.errors.SLOT_TAKEN}</Notice>}
-        {state.kind === "notFound" && <Notice tone="sky">{d.notFound}</Notice>}
-        {state.kind === "error" && <Notice tone="rose">{state.message}</Notice>}
+        {state.kind === "taken" && <Notice tone="warning" title={d.takenTitle}>{t.common.errors.SLOT_TAKEN}</Notice>}
+        {state.kind === "notFound" && <Notice tone="info">{d.notFound}</Notice>}
+        {state.kind === "error" && <Notice tone="destructive">{state.message}</Notice>}
         {(state.kind === "timeout" || state.kind === "checking") && (
-          <div className="rounded-xl border border-amber-200 bg-amber-50 p-4 text-sm text-amber-900" role="status">
-            <p className="flex items-center gap-2 font-semibold"><AlertIcon className="size-4" />{d.timeoutTitle}</p>
-            <p className="mt-1">{d.timeoutText}</p>
+          <div className="rounded-md bg-[color-mix(in_srgb,var(--amber)_12%,transparent)] p-3 text-ui" role="status">
+            <p className="flex items-center gap-2 font-semibold"><AlertIcon className="size-4 text-warning" />{d.timeoutTitle}</p>
+            <p className="mt-1 text-fg-2">{d.timeoutText}</p>
             <Button size="sm" className="mt-3" onClick={checkStatus} disabled={state.kind === "checking"}>
               {state.kind === "checking" ? d.checking : d.checkStatus}
             </Button>
@@ -159,15 +161,15 @@ export function BookingPanel({ doctor, slots, session, locale, t }: {
         )}
 
         {selected && state.kind !== "timeout" && state.kind !== "checking" && (
-          <div className="space-y-4 border-t border-slate-100 pt-5">
-            <div className="flex items-center justify-between rounded-xl bg-slate-50 px-4 py-3">
+          <div className="flex flex-col gap-3.5 border-t pt-4">
+            <div className="flex items-center justify-between rounded-md border bg-sunken px-3 py-2.5">
               <div>
-                <p className="text-xs text-slate-500">{d.summary}</p>
-                <p className="font-semibold text-slate-900">
-                  {formatDate(locale, selected, "long")} · <span dir="ltr">{formatTime(selected)}</span>
+                <p className="text-xs text-fg-3">{d.summary}</p>
+                <p className="font-medium">
+                  {formatDate(locale, selected, "long")} · <span dir="ltr" className="tabular-nums">{formatTime(selected)}</span>
                 </p>
               </div>
-              <p className="text-lg font-bold text-slate-900">{formatPrice(locale, doctor.price)}</p>
+              <p className="text-lg font-semibold tabular-nums">{formatPrice(locale, doctor.price)}</p>
             </div>
             <Field label={d.reason}>
               <Textarea value={reason} onChange={(e) => setReason(e.target.value)} placeholder={d.reasonPlaceholder} maxLength={200} rows={2} />
@@ -177,8 +179,7 @@ export function BookingPanel({ doctor, slots, session, locale, t }: {
             </Button>
           </div>
         )}
-      </div>
+      </CardContent>
     </Card>
   );
 }
-

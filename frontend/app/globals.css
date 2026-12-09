@@ -1,35 +1,280 @@
 @import "tailwindcss";
+@import "tw-animate-css";
 
+@custom-variant dark (&:is(.dark *));
+
+/*
+ * CliniLink design tokens, mapped onto the shadcn/ui variables.
+ * A clinical palette: a calm teal as the brand colour (trust, care), deep navy for text and dark
+ * bands, cool blue-grey neutrals. Every text colour meets WCAG AA on the surfaces it sits on.
+ */
 :root {
   color-scheme: light;
-  --background: #ffffff;
-  --foreground: #0f172a;
+  --radius: 12px; /* sm 8px · md 10px · lg 12px · xl 16px */
+
+  --background: #f7f9fb;
+  --foreground: #0f1d2b;
+  --card: #ffffff;
+  --card-foreground: #0f1d2b;
+  --popover: #ffffff;
+  --popover-foreground: #0f1d2b;
+  --primary: #0b7a83; /* brand teal, 5.1:1 on white */
+  --primary-hover: #08646c;
+  --primary-foreground: #ffffff;
+  --brand-navy: #0c2a43; /* dark bands, headings accent */
+  --brand-mint: #5fd4c4; /* highlights on navy */
+  --secondary: #eef3f6;
+  --secondary-foreground: #0f1d2b;
+  --muted: #eef3f6;
+  --muted-foreground: #556677;
+  --accent: #eef3f6; /* hover background */
+  --accent-foreground: #0f1d2b;
+  --destructive: #c0392b;
+  --border: #e1e8ee;
+  --input: #cdd7df;
+  --ring: #0b7a83;
+
+  /* Extra surfaces and text levels */
+  --surface-2: #f2f6f9;
+  --surface-3: #e7eef3;
+  --sunken: #f4f7fa;
+  --divider: #edf2f6;
+  --border-strong: #cdd7df;
+  --text-2: #3d4f61;
+  --text-3: #556677;
+  --text-4: #7d8c9a;
+  --overlay: rgba(12, 28, 44, 0.38);
+
+  /* Status colours */
+  --green: #1d7a4c;
+  --amber: #96600a;
+  --red: #c0392b;
+  --blue: #2563c4;
+  --violet: #6d4fc2;
+  --teal: #0b7a83;
+  --rose: #be3f6c;
+  --orange: #c05a1f;
+  --gray: #7d8c9a;
+
+  --shadow-sm: 0 1px 2px rgba(15, 29, 43, 0.06);
+  --shadow-card: 0 1px 3px rgba(15, 29, 43, 0.05), 0 0 0 1px var(--border);
+  --shadow-pop: 0 18px 40px -12px rgba(15, 29, 43, 0.22), 0 4px 10px -4px rgba(15, 29, 43, 0.08), 0 0 0 1px var(--border);
+
+  --sidebar: #f1f5f8;
+  --sidebar-foreground: #3d4f61;
+  --sidebar-primary: #0b7a83;
+  --sidebar-primary-foreground: #ffffff;
+  --sidebar-accent: #e4ecf1;
+  --sidebar-accent-foreground: #0f1d2b;
+  --sidebar-border: #e1e8ee;
+  --sidebar-ring: #0b7a83;
+}
+
+.dark {
+  color-scheme: dark;
+  --background: #0b1824;
+  --foreground: #e8eff5;
+  --card: #10202e;
+  --card-foreground: #e8eff5;
+  --popover: #10202e;
+  --popover-foreground: #e8eff5;
+  --primary: #4fc8c0;
+  --primary-hover: #6fd6cf;
+  --primary-foreground: #06232a;
+  --secondary: #172a3a;
+  --secondary-foreground: #e8eff5;
+  --muted: #172a3a;
+  --muted-foreground: #98a9b8;
+  --accent: #172a3a;
+  --accent-foreground: #e8eff5;
+  --destructive: #f0806f;
+  --border: #1d3243;
+  --input: #2a4155;
+  --ring: #4fc8c0;
+  --surface-2: #142636;
+  --surface-3: #1b2f40;
+  --sunken: #091520;
+  --divider: #162a3a;
+  --border-strong: #2a4155;
+  --text-2: #bccad6;
+  --text-3: #98a9b8;
+  --text-4: #6d8193;
+  --overlay: rgba(0, 0, 0, 0.6);
+  --green: #5cc290;
+  --amber: #e0ad4f;
+  --red: #f0806f;
+  --blue: #74a7f0;
+  --violet: #a78df0;
+  --teal: #4fc8c0;
+  --rose: #ec8cae;
+  --orange: #eb9660;
+  --gray: #8a9cac;
+  --shadow-sm: 0 1px 2px rgba(0, 0, 0, 0.35);
+  --shadow-card: 0 0 0 1px var(--border);
+  --shadow-pop: 0 18px 44px -10px rgba(0, 0, 0, 0.65), 0 0 0 1px var(--border-strong);
+  --sidebar: #08131d;
+  --sidebar-foreground: #bccad6;
+  --sidebar-primary: #4fc8c0;
+  --sidebar-primary-foreground: #06232a;
+  --sidebar-accent: #1b2f40;
+  --sidebar-accent-foreground: #e8eff5;
+  --sidebar-border: #1d3243;
+  --sidebar-ring: #4fc8c0;
 }
 
 @theme inline {
+  --font-sans: var(--font-geist), ui-sans-serif, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+  --font-mono: var(--font-geist-mono), ui-monospace, SFMono-Regular, Menlo, monospace;
+  --font-arabic: var(--font-noto-arabic), var(--font-geist), system-ui, sans-serif;
+  --font-arabic-display: var(--font-noto-kufi), var(--font-noto-arabic), system-ui, sans-serif;
+
+  /* Type scale: 12 / 13 / 14 (ui) / 15 (body) / 16.5 / 18.5 / 21 / 26 px, then Tailwind's 3xl and up */
+  --text-2xs: 12px;
+  --text-2xs--line-height: 1.4;
+  --text-xs: 13px;
+  --text-xs--line-height: 1.45;
+  --text-ui: 14px;
+  --text-ui--line-height: 1.45;
+  --text-sm: 15px;
+  --text-sm--line-height: 1.55;
+  --text-base: 16.5px;
+  --text-base--line-height: 1.6;
+  --text-lg: 18.5px;
+  --text-lg--line-height: 1.5;
+  --text-xl: 21px;
+  --text-xl--line-height: 1.35;
+  --text-2xl: 26px;
+  --text-2xl--line-height: 1.25;
+
+  --radius-sm: calc(var(--radius) - 4px);
+  --radius-md: calc(var(--radius) - 2px);
+  --radius-lg: var(--radius);
+  --radius-xl: calc(var(--radius) + 4px);
+
   --color-background: var(--background);
   --color-foreground: var(--foreground);
-  --font-sans: var(--font-geist), system-ui, sans-serif;
-  --font-arabic: var(--font-plex-arabic), var(--font-geist), system-ui, sans-serif;
+  --color-card: var(--card);
+  --color-card-foreground: var(--card-foreground);
+  --color-popover: var(--popover);
+  --color-popover-foreground: var(--popover-foreground);
+  --color-primary: var(--primary);
+  --color-primary-foreground: var(--primary-foreground);
+  --color-primary-hover: var(--primary-hover);
+  --color-navy: var(--brand-navy);
+  --color-mint: var(--brand-mint);
+  --color-secondary: var(--secondary);
+  --color-secondary-foreground: var(--secondary-foreground);
+  --color-muted: var(--muted);
+  --color-muted-foreground: var(--muted-foreground);
+  --color-accent: var(--accent);
+  --color-accent-foreground: var(--accent-foreground);
+  --color-destructive: var(--destructive);
+  --color-border: var(--border);
+  --color-input: var(--input);
+  --color-ring: var(--ring);
+
+  --color-surface: var(--card);
+  --color-surface-2: var(--surface-2);
+  --color-surface-3: var(--surface-3);
+  --color-sunken: var(--sunken);
+  --color-divider: var(--divider);
+  --color-border-strong: var(--border-strong);
+  --color-fg-2: var(--text-2);
+  --color-fg-3: var(--text-3);
+  --color-fg-4: var(--text-4);
+  --color-overlay: var(--overlay);
+
+  --color-success: var(--green);
+  --color-warning: var(--amber);
+  --color-danger: var(--red);
+  --color-info: var(--blue);
+  --color-violet: var(--violet);
+  --color-teal: var(--teal);
+  --color-rose: var(--rose);
+  --color-orange: var(--orange);
+  --color-gray: var(--gray);
+
+  --shadow-xs: var(--shadow-sm);
+  --shadow-card: var(--shadow-card);
+  --shadow-pop: var(--shadow-pop);
+
+  --color-sidebar: var(--sidebar);
+  --color-sidebar-foreground: var(--sidebar-foreground);
+  --color-sidebar-primary: var(--sidebar-primary);
+  --color-sidebar-primary-foreground: var(--sidebar-primary-foreground);
+  --color-sidebar-accent: var(--sidebar-accent);
+  --color-sidebar-accent-foreground: var(--sidebar-accent-foreground);
+  --color-sidebar-border: var(--sidebar-border);
+  --color-sidebar-ring: var(--sidebar-ring);
 }
 
-html {
-  scroll-behavior: smooth;
+@layer base {
+  * {
+    @apply border-border outline-ring/50;
+  }
+  html {
+    scroll-behavior: smooth;
+  }
+  body {
+    @apply bg-background text-sm text-foreground;
+    font-family: var(--font-sans);
+    font-feature-settings: "ss01", "cv11";
+    -webkit-font-smoothing: antialiased;
+  }
+  html[lang="ar"] body {
+    font-family: var(--font-arabic);
+    line-height: 1.7;
+  }
+  /* Arabic headings in Noto Kufi Arabic: geometric, like Geist; Arabic has no letter case or tracking. */
+  html[lang="ar"] :is(h1, h2, h3, .font-display) {
+    font-family: var(--font-arabic-display);
+    letter-spacing: 0 !important;
+  }
+  ::selection {
+    background: color-mix(in srgb, var(--primary) 22%, transparent);
+  }
+  input,
+  textarea {
+    caret-color: var(--primary);
+  }
+  kbd {
+    @apply inline-flex h-[18px] min-w-[18px] items-center justify-center rounded-sm border border-b-[1.5px] bg-card px-[5px] font-mono text-[11px] leading-none text-fg-2;
+  }
+  ::-webkit-scrollbar {
+    width: 10px;
+    height: 10px;
+  }
+  ::-webkit-scrollbar-thumb {
+    background: var(--border-strong);
+    border-radius: 10px;
+    border: 3px solid transparent;
+    background-clip: padding-box;
+  }
+  ::-webkit-scrollbar-thumb:hover {
+    background-color: var(--text-4);
+  }
+  ::-webkit-scrollbar-track {
+    background: transparent;
+  }
+  /* Anchored sections stop below the sticky header */
+  section[id] {
+    scroll-margin-top: 5rem;
+  }
 }
 
-body {
-  background: var(--background);
-  color: var(--foreground);
-  font-family: var(--font-sans);
+/* The template's entry animation for page content. */
+@keyframes rise-in {
+  from {
+    opacity: 0;
+    transform: translateY(8px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
 }
-
-html[lang="ar"] body {
-  font-family: var(--font-arabic);
-}
-
-/* Anchored sections stop below the sticky header */
-section[id] {
-  scroll-margin-top: 5rem;
+@utility animate-rise {
+  animation: rise-in 0.32s cubic-bezier(0.23, 1, 0.32, 1) both;
 }
 
 @media (prefers-reduced-motion: reduce) {

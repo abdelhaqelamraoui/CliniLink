@@ -1,6 +1,10 @@
 import { PatientQueue } from "@/components/queue/patient-queue";
 import { QueueIcon } from "@/components/icons";
-import { ButtonLink, Card, EmptyState, PageHeader } from "@/components/ui";
+import Link from "next/link";
+import { EmptyState } from "@/components/common/empty-state";
+import { PageHeader } from "@/components/common/page-header";
+import { Button } from "@/components/ui/button";
+import { Card } from "@/components/ui/card";
 import { getDictionary, getLocale } from "@/i18n/get-dictionary";
 import { getDoctorQueue, getMyQueues, getResourceQueue } from "@/lib/api/queues";
 import { formatDate } from "@/lib/format";
@@ -25,11 +29,11 @@ export default async function MyQueuePage() {
       <PageHeader title={q.title} subtitle={q.subtitle} />
       {queues.length === 0 ? (
         <Card>
-          <EmptyState icon={<QueueIcon className="size-6" />} title={q.empty}
-            action={<ButtonLink href={`/${locale}/patient/appointments`} size="sm" variant="secondary">{t.shell.nav.patient.appointments}</ButtonLink>} />
+          <EmptyState icon={<QueueIcon />} title={q.empty}
+            action={<Button asChild size="sm" variant="outline"><Link href={`/${locale}/patient/appointments`}>{t.shell.nav.patient.appointments}</Link></Button>} />
         </Card>
       ) : (
-        <div className="grid gap-6 lg:grid-cols-2">
+        <div className="grid items-start gap-4 lg:grid-cols-2">
           {queues.map(({ mine: m, snapshot, title }) => (
             <PatientQueue key={m.queue_id} title={`${title} · ${formatDate(locale, m.date)}`} initial={snapshot} myEntryId={m.entry.entry_id}
               locale={locale} t={{ queue: q, entryStatus: t.entryStatus, live: t.screen.live }} />

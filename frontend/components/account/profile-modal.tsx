@@ -9,8 +9,13 @@ import type { ProfileInput, UserAccount } from "@/lib/api/types";
 import { errorMessage } from "@/lib/errors";
 import { formatDate } from "@/lib/format";
 import type { Session } from "@/lib/session";
-import { Badge, Button, Field, Input, Notice } from "../ui";
-import { Modal } from "../ui/modal";
+import { Badge } from "@/components/ui/badge";
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { Field } from "../common/field";
+import { Modal } from "../common/modal";
+import { Notice } from "../common/notice";
+import { accountTone } from "../common/status";
 import { LogOutIcon } from "../icons";
 
 export type ProfileText = {
@@ -38,7 +43,7 @@ export function ProfileModal({ onClose, session, locale, t }: {
   const [form, setForm] = useState<ProfileInput>({ firstName: "", lastName: "", phone: "", dateOfBirth: "" });
   // The error itself, translated when shown (so the effect below does not depend on the texts).
   const [loadError, setLoadError] = useState<unknown>(null);
-  const [status, setStatus] = useState<{ tone: "emerald" | "rose"; text: string } | null>(null);
+  const [status, setStatus] = useState<{ tone: "success" | "destructive"; text: string } | null>(null);
   const [saving, setSaving] = useState(false);
   const p = t.profile;
 
@@ -65,10 +70,10 @@ export function ProfileModal({ onClose, session, locale, t }: {
     try {
       const updated = await updateMyProfile(stableSession, form, account.version);
       setAccount(updated);
-      setStatus({ tone: "emerald", text: p.saved });
+      setStatus({ tone: "success", text: p.saved });
       router.refresh(); // the menu shows the new name
     } catch (e) {
-      setStatus({ tone: "rose", text: errorMessage(e, t.common.errors) });
+      setStatus({ tone: "destructive", text: errorMessage(e, t.common.errors) });
     } finally {
       setSaving(false);
     }
@@ -82,28 +87,28 @@ export function ProfileModal({ onClose, session, locale, t }: {
         <>
           <form action="/api/auth/logout" method="post" className="me-auto">
             <input type="hidden" name="all_sessions" value="true" />
-            <Button type="submit" variant="ghost" size="sm" title={p.signOutEverywhereHint}>
-              <LogOutIcon className="size-4 rtl:-scale-x-100" />
+            <Button type="submit" variant="ghost-destructive" title={p.signOutEverywhereHint}>
+              <LogOutIcon className="rtl:-scale-x-100" />
               {p.signOutEverywhere}
             </Button>
           </form>
-          <Button variant="secondary" onClick={onClose}>{t.common.cancel}</Button>
+          <Button variant="outline" onClick={onClose}>{t.common.cancel}</Button>
           <Button type="submit" form={FORM_ID} disabled={saving}>{saving ? t.common.saving : t.common.save}</Button>
         </>
       )}>
-      {loadError != null && <Notice tone="rose">{errorMessage(loadError, t.common.errors)}</Notice>}
-      {!account && loadError == null && <p className="text-sm text-slate-500">{t.common.loading}</p>}
+      {loadError != null && <Notice tone="destructive">{errorMessage(loadError, t.common.errors)}</Notice>}
+      {!account && loadError == null && <p className="text-fg-3">{t.common.loading}</p>}
       {account && (
-        <form id={FORM_ID} onSubmit={save} className="space-y-4">
+        <form id={FORM_ID} onSubmit={save} className="flex flex-col gap-5 py-1">
           <div className="flex flex-wrap items-center gap-2">
-            <Badge tone="blue">{t.roles[account.role]}</Badge>
-            <Badge tone={account.status === "ACTIVE" ? "emerald" : "amber"}>{t.accountStatus[account.status]}</Badge>
-            <span className="text-xs text-slate-500">{p.memberSince} {formatDate(locale, account.createdAt.slice(0, 10), "long")}</span>
+            <Badge variant="accent">{t.roles[account.role]}</Badge>
+            <Badge variant={accountTone[account.status]}>{t.accountStatus[account.status]}</Badge>
+            <span className="text-xs text-fg-3">{p.memberSince} {formatDate(locale, account.createdAt.slice(0, 10), "long")}</span>
           </div>
           <Field label={p.email} hint={p.emailHint}>
             <Input value={account.email} readOnly disabled dir="ltr" />
           </Field>
-          <div className="grid gap-4 sm:grid-cols-2">
+          <div className="grid gap-x-4 gap-y-5 sm:grid-cols-2">
             <Field label={p.firstName}>
               <Input required maxLength={100} value={form.firstName} autoComplete="given-name"
                 onChange={(e) => setForm({ ...form, firstName: e.target.value })} />

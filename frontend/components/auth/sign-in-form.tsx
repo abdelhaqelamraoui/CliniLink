@@ -1,7 +1,9 @@
 import Link from "next/link";
+import { Button } from "@/components/ui/button";
 import type { Locale } from "@/i18n/config";
 import type { Dictionary } from "@/i18n/dictionaries/en";
-import { buttonClass, Notice } from "../ui";
+import { ArrowIcon, LockIcon } from "../icons";
+import { Notice } from "../common/notice";
 
 export type SignInError = keyof Dictionary["auth"]["signInErrors"];
 
@@ -12,14 +14,22 @@ export type SignInError = keyof Dictionary["auth"]["signInErrors"];
 export function SignInForm({ locale, t, returnTo, error }: { locale: Locale; t: Dictionary["auth"]; returnTo?: string; error?: SignInError }) {
   const login = `/api/auth/login${returnTo ? `?returnTo=${encodeURIComponent(returnTo)}` : ""}`;
   return (
-    <div className="space-y-4">
-      {error && <Notice tone="rose">{t.signInErrors[error]}</Notice>}
+    <div className="flex flex-col gap-5">
+      {error && <Notice tone="destructive">{t.signInErrors[error]}</Notice>}
       {/* A plain link: /api/auth/login is a redirect, not a page Next.js should prefetch. */}
-      <a href={login} className={buttonClass({ size: "lg" }, "w-full")}>{t.signIn}</a>
-      <p className="text-center text-sm text-slate-600">
-        {t.noAccount} <Link href={`/${locale}/sign-up`} className="font-semibold text-teal-700 hover:text-teal-900">{t.createAccount}</Link>
+      <Button asChild size="lg" className="group w-full">
+        <a href={login}>
+          {t.signIn}
+          <ArrowIcon className="transition-transform group-hover:translate-x-0.5 rtl:-scale-x-100 rtl:group-hover:-translate-x-0.5" />
+        </a>
+      </Button>
+      <p className="flex items-center justify-center gap-2 text-xs text-fg-3">
+        <LockIcon className="size-3.5" />
+        {t.keycloakNote}
       </p>
-      <p className="text-center text-xs text-slate-400">{t.keycloakNote}</p>
+      <p className="border-t pt-5 text-center text-ui text-fg-2">
+        {t.noAccount} <Link href={`/${locale}/sign-up`} className="font-semibold text-primary hover:underline">{t.createAccount}</Link>
+      </p>
     </div>
   );
 }

@@ -7,14 +7,22 @@ import { setDoctorActive } from "@/lib/api/doctors";
 import type { Doctor } from "@/lib/api/types";
 import { errorMessage } from "@/lib/errors";
 import { formatPrice, formatRating, initials } from "@/lib/format";
-import { Avatar, Badge, Button, Notice, Table, td, th } from "../ui";
+import { Badge } from "@/components/ui/badge";
+import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
+import { ConfirmDialog } from "../common/confirm-dialog";
+import { Notice } from "../common/notice";
+import { IconAction, RowActions } from "../common/row-actions";
+import { PersonAvatar } from "../common/person-avatar";
+import { EyeIcon, EyeOffIcon, MonitorIcon, StarIcon } from "../icons";
 
-type Text = { doctors: Dictionary["admin"]["doctors"]; specialties: Dictionary["specialties"]; errors: Dictionary["common"]["errors"] };
+type Text = { doctors: Dictionary["admin"]["doctors"]; specialties: Dictionary["specialties"]; common: Dictionary["common"] };
 
-export function DoctorsTable({ initial, locale, t }: { initial: Doctor[]; locale: Locale; t: Text }) {
+/** Every doctor, listed or hidden. Administrators show and hide them in the patients' search. */
+export function DoctorsTable({ initial, locale, canEdit, t }: { initial: Doctor[]; locale: Locale; canEdit: boolean; t: Text }) {
   const [items, setItems] = useState(initial);
   const [busy, setBusy] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const [hiding, setHiding] = useState<Doctor | null>(null);
   const d = t.doctors;
 
   async function toggle(doc: Doctor) {
@@ -23,8 +31,9 @@ export function DoctorsTable({ initial, locale, t }: { initial: Doctor[]; locale
     try {
       const updated = await setDoctorActive(doc.id, !doc.active);
       setItems((prev) => prev.map((x) => (x.id === doc.id ? updated : x)));
+      setHiding(null);
     } catch (e) {
-      setError(errorMessage(e, t.errors));
+      setError(errorMessage(e, t.common.errors));
     } finally {
       setBusy(null);
     }
@@ -32,32 +41,44 @@ export function DoctorsTable({ initial, locale, t }: { initial: Doctor[]; locale
 
   return (
     <>
-      {error && <div className="p-4"><Notice tone="rose">{error}</Notice></div>}
-      <Table>
-        <thead className="border-b border-slate-100 bg-slate-50/60">
-          <tr><th className={th}>{d.name}</th><th className={th}>{d.specialty}</th><th className={th}>{d.facility}</th><th className={th}>{d.price}</th><th className={th}>{d.rating}</th><th className={th}>{d.status}</th><th className={th}><span className="sr-only">Actions</span></th></tr>
-        </thead>
-        <tbody className="divide-y divide-slate-100">
+      {error && <div className="p-4 pb-0"><Notice tone="destructive">{error}</Notice></div>}
+      <Table className="min-w-[44rem]">
+        <TableHeader>
+          <TableRow>
+            <TableHead>{d.name}</TableHead><TableHead>{d.specialty}</TableHead><TableHead>{d.facility}</TableHead>
+            <TableHead>{d.price}</TableHead><TableHead>{d.rating}</TableHead><TableHead>{d.status}</TableHead>
+            <TableHead className="text-end">{t.common.actions}</TableHead>
+          </TableRow>
+        </TableHeader>
+        <TableBody>
           {items.map((doc) => {
             const name = `Dr. ${doc.firstName} ${doc.lastName}`;
             return (
-              <tr key={doc.id}>
-                <td className={td}><span className="flex items-center gap-3"><Avatar initials={initials(name)} className="size-8 text-xs" /><span className="font-medium text-slate-900">{name}</span></span></td>
-                <td className={td}>{t.specialties[doc.specialty]}</td>
-                <td className={td}>{doc.facilityName}</td>
-                <td className={`${td} tabular-nums`}>{formatPrice(locale, doc.price)}</td>
-                <td className={`${td} tabular-nums`}>★ {formatRating(locale, doc.rating)}</td>
-                <td className={td}><Badge tone={doc.active ? "emerald" : "slate"}>{doc.active ? d.active : d.inactive}</Badge></td>
-                <td className={`${td} text-end`}>
-                  <Button size="sm" variant={doc.active ? "ghost" : "secondary"} disabled={busy === doc.id} onClick={() => toggle(doc)}>
-                    {doc.active ? d.deactivate : d.activate}
-                  </Button>
-                </td>
-              </tr>
+              <TableRow key={doc.id}>
+                <TableCell><span className="flex items-center gap-2.5"><PersonAvatar initials={initials(name)} size="sm" /><span className="font-medium">{name}</span></span></TableCell>
+                <TableCell className="text-fg-2">{t.specialties[doc.specialty]}</TableCell>
+                <TableCell className="text-fg-2">{doc.facilityName}</TableCell>
+                <TableCell className="tabular-nums">{formatPrice(locale, doc.price)}</TableCell>
+                <TableCell className="tabular-nums"><span className="inline-flex items-center gap-1"><StarIcon className="size-3.5 fill-warning text-warning" />{formatRating(locale, doc.rating)}</span></TableCell>
+                <TableCell><Badge variant={doc.active ? "green" : "default"}>{doc.active ? d.active : d.inactive}</Badge></TableCell>
+                <TableCell>
+                  <RowActions>
+                    <IconAction label={d.screen} icon={<MonitorIcon />} href={`/${locale}/screen/doctors/${doc.id}`} external />
+                    {canEdit && (doc.active
+                      ? <IconAction label={d.hide} icon={<EyeOffIcon />} tone="danger" disabled={busy === doc.id} onClick={() => setHiding(doc)} />
+                      : <IconAction label={d.show} icon={<EyeIcon />} tone="success" disabled={busy === doc.id} onClick={() => toggle(doc)} />)}
+                  </RowActions>
+                </TableCell>
+              </TableRow>
             );
           })}
-        </tbody>
+        </TableBody>
       </Table>
+      {hiding && (
+        <ConfirmDialog title={d.hideTitle} text={<><strong className="text-foreground">Dr. {hiding.firstName} {hiding.lastName}</strong> · {d.hideText}</>}
+          confirmLabel={d.hide} cancelLabel={t.common.cancel} closeLabel={t.common.close} busy={busy === hiding.id}
+          onConfirm={() => toggle(hiding)} onClose={() => setHiding(null)} />
+      )}
     </>
   );
 }

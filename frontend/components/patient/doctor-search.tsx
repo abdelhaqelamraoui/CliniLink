@@ -6,7 +6,13 @@ import type { Locale } from "@/i18n/config";
 import type { Dictionary } from "@/i18n/dictionaries/en";
 import type { Doctor, SpecialtyCode } from "@/lib/api/types";
 import { fill, formatDate, formatPrice, formatRating, formatTime, initials } from "@/lib/format";
-import { Avatar, Button, ButtonLink, Card, EmptyState, Input, Select, Stars } from "../ui";
+import { Button } from "@/components/ui/button";
+import { Card } from "@/components/ui/card";
+import { Input } from "@/components/ui/input";
+import { NativeSelect, NativeSelectOption } from "@/components/ui/native-select";
+import { EmptyState } from "../common/empty-state";
+import { PersonAvatar } from "../common/person-avatar";
+import { Stars } from "../common/stars";
 import { ClockIcon, MapPinIcon, SearchIcon } from "../icons";
 
 type Text = Pick<Dictionary, "specialties" | "common"> & { search: Dictionary["patient"]["search"] };
@@ -41,69 +47,72 @@ export function DoctorSearch({ doctors, cities, locale, t }: { doctors: Doctor[]
 
   const reset = () => { setQuery(""); setSpecialty(""); setCity(""); setMaxPrice(""); setMinRating(""); };
 
+  const select = "w-full";
   return (
-    <div className="space-y-6">
-      <Card className="grid gap-3 p-4 sm:grid-cols-2 lg:grid-cols-6">
+    <div className="space-y-4">
+      <div className="grid gap-2 sm:grid-cols-2 lg:grid-cols-6">
         <div className="relative sm:col-span-2">
-          <SearchIcon className="pointer-events-none absolute start-3 top-1/2 size-4 -translate-y-1/2 text-slate-400" />
-          <Input type="search" value={query} onChange={(e) => setQuery(e.target.value)} placeholder={s.placeholder} aria-label={s.placeholder} className="ps-9" />
+          <SearchIcon className="pointer-events-none absolute start-2.5 top-1/2 size-3.5 -translate-y-1/2 text-fg-3" />
+          <Input type="search" value={query} onChange={(e) => setQuery(e.target.value)} placeholder={s.placeholder} aria-label={s.placeholder} className="ps-8" />
         </div>
-        <Select value={specialty} onChange={(e) => setSpecialty(e.target.value)} aria-label={s.specialty}>
-          <option value="">{s.specialty}: {t.common.any}</option>
-          {(Object.keys(t.specialties) as SpecialtyCode[]).map((code) => <option key={code} value={code}>{t.specialties[code]}</option>)}
-        </Select>
-        <Select value={city} onChange={(e) => setCity(e.target.value)} aria-label={s.city}>
-          <option value="">{s.city}: {t.common.any}</option>
-          {cities.map((c) => <option key={c} value={c}>{c}</option>)}
-        </Select>
-        <Select value={maxPrice} onChange={(e) => setMaxPrice(e.target.value)} aria-label={s.maxPrice}>
-          <option value="">{s.maxPrice}: {t.common.any}</option>
-          {PRICES.map((p) => <option key={p} value={p}>≤ {formatPrice(locale, p)}</option>)}
-        </Select>
-        <Select value={minRating} onChange={(e) => setMinRating(e.target.value)} aria-label={s.minRating}>
-          <option value="">{s.minRating}: {t.common.any}</option>
-          {RATINGS.map((r) => <option key={r} value={r}>{fill(s.ratingAtLeast, { n: formatRating(locale, r) })}</option>)}
-        </Select>
-      </Card>
+        <NativeSelect wrapperClassName={select} value={specialty} onChange={(e) => setSpecialty(e.target.value)} aria-label={s.specialty}>
+          <NativeSelectOption value="">{s.specialty}: {t.common.any}</NativeSelectOption>
+          {(Object.keys(t.specialties) as SpecialtyCode[]).map((code) => <NativeSelectOption key={code} value={code}>{t.specialties[code]}</NativeSelectOption>)}
+        </NativeSelect>
+        <NativeSelect wrapperClassName={select} value={city} onChange={(e) => setCity(e.target.value)} aria-label={s.city}>
+          <NativeSelectOption value="">{s.city}: {t.common.any}</NativeSelectOption>
+          {cities.map((c) => <NativeSelectOption key={c} value={c}>{c}</NativeSelectOption>)}
+        </NativeSelect>
+        <NativeSelect wrapperClassName={select} value={maxPrice} onChange={(e) => setMaxPrice(e.target.value)} aria-label={s.maxPrice}>
+          <NativeSelectOption value="">{s.maxPrice}: {t.common.any}</NativeSelectOption>
+          {PRICES.map((p) => <NativeSelectOption key={p} value={p}>≤ {formatPrice(locale, p)}</NativeSelectOption>)}
+        </NativeSelect>
+        <NativeSelect wrapperClassName={select} value={minRating} onChange={(e) => setMinRating(e.target.value)} aria-label={s.minRating}>
+          <NativeSelectOption value="">{s.minRating}: {t.common.any}</NativeSelectOption>
+          {RATINGS.map((r) => <NativeSelectOption key={r} value={r}>{fill(s.ratingAtLeast, { n: formatRating(locale, r) })}</NativeSelectOption>)}
+        </NativeSelect>
+      </div>
 
-      <p className="text-sm font-medium text-slate-600" aria-live="polite">{fill(s.results, { n: results.length })}</p>
+      <p className="text-ui text-fg-3" aria-live="polite">{fill(s.results, { n: results.length })}</p>
 
       {results.length === 0 ? (
-        <Card><EmptyState icon={<SearchIcon className="size-6" />} title={s.noResults} action={<Button variant="secondary" size="sm" onClick={reset}>{s.reset}</Button>} /></Card>
+        <Card><EmptyState icon={<SearchIcon />} title={s.noResults} action={<Button variant="outline" size="sm" onClick={reset}>{s.reset}</Button>} /></Card>
       ) : (
-        <ul className="grid gap-4 md:grid-cols-2">
+        <ul className="grid gap-3 md:grid-cols-2">
           {results.map((d) => {
             const href = `/${locale}/patient/doctors/${d.id}`;
             const name = `Dr. ${d.firstName} ${d.lastName}`;
             return (
               <li key={d.id}>
-                <Card className="flex h-full flex-col p-5 transition hover:border-teal-300 hover:shadow-md hover:shadow-slate-900/5">
-                  <div className="flex items-start gap-4">
-                    <Avatar initials={initials(name)} className="size-14 text-lg" />
+                <Card className="h-full gap-3 p-3.5 transition-[border-color,box-shadow,transform] duration-200 hover:-translate-y-0.5 hover:border-border-strong hover:shadow-[0_4px_12px_-6px_rgba(0,0,0,0.1)] motion-reduce:hover:translate-y-0">
+                  <div className="flex items-start gap-3">
+                    <PersonAvatar initials={initials(name)} size="lg" />
                     <div className="min-w-0 flex-1">
-                      <Link href={href} className="font-semibold text-slate-900 hover:text-teal-700">{name}</Link>
-                      <p className="text-sm text-teal-700">{t.specialties[d.specialty]}</p>
-                      <p className="mt-1 flex items-center gap-1.5 text-sm text-slate-600">
+                      <Link href={href} className="font-medium hover:text-primary">{name}</Link>
+                      <p className="text-ui text-primary">{t.specialties[d.specialty]}</p>
+                      <p className="mt-1 flex items-center gap-1.5 text-ui text-fg-2">
                         <Stars value={d.rating} />
                         <span className="font-medium tabular-nums">{formatRating(locale, d.rating)}</span>
-                        <span className="text-slate-400">({fill(t.common.reviews, { n: d.ratingCount })})</span>
+                        <span className="text-fg-4">({fill(t.common.reviews, { n: d.ratingCount })})</span>
                       </p>
                     </div>
                     <div className="text-end">
-                      <p className="text-lg font-bold text-slate-900">{formatPrice(locale, d.price)}</p>
-                      <p className="text-xs text-slate-500">{t.common.perVisit}</p>
+                      <p className="text-base font-semibold tabular-nums">{formatPrice(locale, d.price)}</p>
+                      <p className="text-xs text-fg-3">{t.common.perVisit}</p>
                     </div>
                   </div>
-                  <div className="mt-4 space-y-1.5 text-sm text-slate-600">
-                    <p className="flex items-center gap-2"><MapPinIcon className="size-4 text-slate-400" />{d.facilityName} · {d.city}</p>
+                  <div className="space-y-1 text-ui text-fg-2">
+                    <p className="flex items-center gap-2"><MapPinIcon className="size-3.5 text-fg-4" />{d.facilityName} · {d.city}</p>
                     <p className="flex items-center gap-2">
-                      <ClockIcon className="size-4 text-slate-400" />
+                      <ClockIcon className="size-3.5 text-fg-4" />
                       {d.nextAvailable ? (
-                        <>{s.nextAvailable}: <span className="font-medium text-slate-900">{formatDate(locale, d.nextAvailable)} · <span dir="ltr">{formatTime(d.nextAvailable)}</span></span></>
+                        <>{s.nextAvailable}: <span className="font-medium text-foreground">{formatDate(locale, d.nextAvailable)} · <span dir="ltr" className="tabular-nums">{formatTime(d.nextAvailable)}</span></span></>
                       ) : s.noAvailability}
                     </p>
                   </div>
-                  <ButtonLink href={href} className="mt-5 self-start" size="sm">{s.book}</ButtonLink>
+                  <div className="mt-auto flex border-t border-divider pt-3">
+                    <Button asChild size="sm"><Link href={href}>{s.book}</Link></Button>
+                  </div>
                 </Card>
               </li>
             );

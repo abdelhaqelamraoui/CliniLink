@@ -1,11 +1,12 @@
 /*
  * CliniLink login theme: Keycloak's pages with the frontend's look.
- * Colours, radii and fonts follow the frontend (Tailwind: teal-600 primary, slate text, rounded-xl
- * fields, rounded-full buttons, rounded-3xl card on a teal-to-sky gradient).
+ * Same tokens as frontend/app/globals.css (teal brand, navy, cool neutrals, 15px body text) and the
+ * same layout as frontend/components/auth/auth-layout.tsx (form on one side, brand panel on the other).
+ * Fonts are the frontend's own: Geist, and Google's Noto Sans Arabic / Noto Kufi Arabic for Arabic.
  * Loaded after keycloak.v2's PatternFly 5 styles, so it only overrides them.
  */
 
-/* ---- fonts: the frontend's own files (Geist, IBM Plex Sans Arabic), served by Keycloak ---- */
+/* ---- fonts, served by Keycloak (the same files next/font self-hosts for the frontend) ---- */
 
 @font-face {
   font-family: "Geist";
@@ -26,86 +27,73 @@
     U+1E00-1E9F, U+1EF2-1EFF, U+2020, U+20A0-20AB, U+20AD-20C4, U+2113, U+2C60-2C7F, U+A720-A7FF;
 }
 @font-face {
-  font-family: "IBM Plex Sans Arabic";
+  font-family: "Noto Sans Arabic";
   font-style: normal;
-  font-weight: 400;
+  font-weight: 100 900;
   font-display: swap;
-  src: url("../fonts/plex-arabic-400.woff2") format("woff2");
-  unicode-range: U+0600-06FF, U+0750-077F, U+0870-08FF, U+200C-200E, U+FB50-FDFF, U+FE70-FEFC;
+  src: url("../fonts/noto-sans-arabic.woff2") format("woff2");
+  unicode-range: U+0600-06FF, U+0750-077F, U+0870-0891, U+0897-08E1, U+08E3-08FF, U+200C-200E, U+2010-2011, U+204F, U+2E41, U+FB50-FDFF, U+FE70-FE74, U+FE76-FEFC;
 }
 @font-face {
-  font-family: "IBM Plex Sans Arabic";
+  font-family: "Noto Kufi Arabic";
   font-style: normal;
-  font-weight: 500;
+  font-weight: 100 900;
   font-display: swap;
-  src: url("../fonts/plex-arabic-500.woff2") format("woff2");
-  unicode-range: U+0600-06FF, U+0750-077F, U+0870-08FF, U+200C-200E, U+FB50-FDFF, U+FE70-FEFC;
-}
-@font-face {
-  font-family: "IBM Plex Sans Arabic";
-  font-style: normal;
-  font-weight: 600;
-  font-display: swap;
-  src: url("../fonts/plex-arabic-600.woff2") format("woff2");
-  unicode-range: U+0600-06FF, U+0750-077F, U+0870-08FF, U+200C-200E, U+FB50-FDFF, U+FE70-FEFC;
-}
-@font-face {
-  font-family: "IBM Plex Sans Arabic";
-  font-style: normal;
-  font-weight: 700;
-  font-display: swap;
-  src: url("../fonts/plex-arabic-700.woff2") format("woff2");
-  unicode-range: U+0600-06FF, U+0750-077F, U+0870-08FF, U+200C-200E, U+FB50-FDFF, U+FE70-FEFC;
+  src: url("../fonts/noto-kufi-arabic.woff2") format("woff2");
+  unicode-range: U+0600-06FF, U+0750-077F, U+0870-0891, U+0897-08E1, U+08E3-08FF, U+200C-200E, U+2010-2011, U+204F, U+2E41, U+FB50-FDFF, U+FE70-FE74, U+FE76-FEFC;
 }
 
-/* ---- palette (Tailwind values used by the frontend) and PatternFly tokens mapped onto it ---- */
+/* ---- tokens (frontend/app/globals.css) and PatternFly tokens mapped onto them ---- */
 
 :root {
   color-scheme: light;
 
-  --cl-teal-50: #f0fdfa;
-  --cl-teal-300: #5eead4;
-  --cl-teal-500: #14b8a6;
-  --cl-teal-600: #0d9488;
-  --cl-teal-700: #0f766e;
-  --cl-teal-800: #115e59;
-  --cl-teal-900: #134e4a;
-  --cl-sky-50: #f0f9ff;
-  --cl-slate-50: #f8fafc;
-  --cl-slate-200: #e2e8f0;
-  --cl-slate-300: #cbd5e1;
-  --cl-slate-400: #94a3b8;
-  --cl-slate-500: #64748b;
-  --cl-slate-600: #475569;
-  --cl-slate-700: #334155;
-  --cl-slate-900: #0f172a;
-  --cl-rose-50: #fff1f2;
-  --cl-rose-200: #fecdd3;
-  --cl-rose-600: #e11d48;
-  --cl-rose-900: #881337;
+  --cl-bg: #f7f9fb;
+  --cl-surface: #ffffff;
+  --cl-surface-2: #f2f6f9;
+  --cl-sunken: #f4f7fa;
+  --cl-text: #0f1d2b;
+  --cl-text-2: #3d4f61;
+  --cl-text-3: #556677;
+  --cl-text-4: #7d8c9a;
+  --cl-border: #e1e8ee;
+  --cl-border-strong: #cdd7df;
+  --cl-primary: #0b7a83;
+  --cl-primary-hover: #08646c;
+  --cl-navy: #0c2a43;
+  --cl-mint: #5fd4c4;
+  --cl-ring: rgb(11 122 131 / 0.25);
+  --cl-red: #c0392b;
+  --cl-green: #1d7a4c;
+  --cl-amber: #96600a;
+  --cl-blue: #2563c4;
+  --cl-shadow-sm: 0 1px 2px rgba(15, 29, 43, 0.06);
 
   --cl-font: "Geist", system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
-  --cl-font-arabic: "IBM Plex Sans Arabic", "Geist", system-ui, sans-serif;
+  --cl-font-display: var(--cl-font);
 
   --pf-v5-global--FontFamily--text: var(--cl-font);
-  --pf-v5-global--FontFamily--heading: var(--cl-font);
+  --pf-v5-global--FontFamily--heading: var(--cl-font-display);
   --pf-v5-global--FontFamily--sans-serif: var(--cl-font);
-  --pf-v5-global--Color--100: var(--cl-slate-900);
-  --pf-v5-global--Color--200: var(--cl-slate-600);
-  --pf-v5-global--primary-color--100: var(--cl-teal-600);
-  --pf-v5-global--primary-color--200: var(--cl-teal-700);
-  --pf-v5-global--link--Color: var(--cl-teal-700);
-  --pf-v5-global--link--Color--hover: var(--cl-teal-900);
-  --pf-v5-global--BorderColor--100: var(--cl-slate-300);
-  --pf-v5-global--danger-color--100: var(--cl-rose-600);
-  --pf-v5-global--BackgroundColor--100: #fff;
+  --pf-v5-global--FontSize--md: 15px;
+  --pf-v5-global--FontSize--sm: 14px;
+  --pf-v5-global--Color--100: var(--cl-text);
+  --pf-v5-global--Color--200: var(--cl-text-2);
+  --pf-v5-global--primary-color--100: var(--cl-primary);
+  --pf-v5-global--primary-color--200: var(--cl-primary-hover);
+  --pf-v5-global--link--Color: var(--cl-primary);
+  --pf-v5-global--link--Color--hover: var(--cl-primary-hover);
+  --pf-v5-global--BorderColor--100: var(--cl-border-strong);
+  --pf-v5-global--danger-color--100: var(--cl-red);
+  --pf-v5-global--BackgroundColor--100: var(--cl-surface);
 }
 
 html[lang="ar"] {
-  --cl-font: var(--cl-font-arabic);
+  --cl-font: "Noto Sans Arabic", "Geist", system-ui, sans-serif;
+  --cl-font-display: "Noto Kufi Arabic", "Noto Sans Arabic", system-ui, sans-serif;
 }
 
-/* ---- page ---- */
+/* ---- page: the form side and the brand panel ---- */
 
 html,
 body.cl-body {
@@ -114,415 +102,508 @@ body.cl-body {
 
 body.cl-body {
   margin: 0;
-  background: linear-gradient(to bottom right, var(--cl-teal-50), #fff, var(--cl-sky-50)) fixed;
-  color: var(--cl-slate-900);
+  background: var(--cl-surface);
+  color: var(--cl-text);
   font-family: var(--cl-font);
+  font-size: 15px;
+  line-height: 1.55;
   -webkit-font-smoothing: antialiased;
+}
+html[lang="ar"] body.cl-body {
+  line-height: 1.7;
+}
+
+.cl-page {
+  display: grid;
+  min-height: 100dvh;
+}
+@media (min-width: 1024px) {
+  .cl-page {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1.05fr);
+  }
+}
+
+.cl-form-side {
+  display: flex;
+  flex-direction: column;
+  background: var(--cl-surface);
 }
 
 .cl-header {
   display: flex;
   align-items: center;
+  justify-content: space-between;
   gap: 1rem;
-  max-width: 72rem;
-  height: 4rem;
-  margin: 0 auto;
-  padding: 0 1rem;
+  padding: 20px 24px;
+}
+@media (min-width: 640px) {
+  .cl-header {
+    padding: 20px 40px;
+  }
 }
 
 .cl-brand {
   display: inline-flex;
   align-items: center;
-  gap: 0.625rem;
-  color: var(--cl-slate-900);
+  gap: 0.5rem;
+  border-radius: 8px;
+  color: var(--cl-navy);
   text-decoration: none;
 }
 .cl-brand:hover {
   text-decoration: none;
 }
+.cl-brand:focus-visible {
+  outline: none;
+  box-shadow: 0 0 0 3px var(--cl-ring);
+}
 .cl-brand-mark {
-  width: 2.25rem;
-  height: 2.25rem;
+  width: 28px;
+  height: 28px;
   flex-shrink: 0;
 }
 .cl-brand-text {
   font-family: "Geist", system-ui, sans-serif;
-  font-size: 1.25rem;
-  font-weight: 600;
-  letter-spacing: -0.025em;
-  color: var(--cl-slate-900);
+  font-size: 16.5px;
+  font-weight: 700;
+  letter-spacing: -0.02em;
+  color: var(--cl-navy);
 }
 .cl-brand-text span {
-  color: var(--cl-teal-600);
+  color: var(--cl-primary);
 }
 
+/* The language switch: the frontend's outline button. */
 .cl-languages {
   display: flex;
   gap: 0.5rem;
-  margin-inline-start: auto;
 }
 .cl-language {
   display: inline-flex;
   align-items: center;
   gap: 0.375rem;
-  padding: 0.375rem 0.75rem;
-  border: 1px solid var(--cl-slate-200);
-  border-radius: 9999px;
-  font-size: 0.875rem;
+  height: 32px;
+  padding: 0 0.75rem;
+  border: 1px solid var(--cl-border-strong);
+  border-radius: 10px;
+  background: var(--cl-surface);
+  box-shadow: var(--cl-shadow-sm);
+  font-size: 13px;
   font-weight: 500;
-  color: var(--cl-slate-700);
+  color: var(--cl-text);
   text-decoration: none;
-  transition: border-color 0.15s, background-color 0.15s, color 0.15s;
+  transition: background-color 0.15s;
 }
 .cl-language:hover {
-  border-color: var(--cl-teal-300);
-  background: var(--cl-teal-50);
-  color: var(--cl-teal-800);
+  background: var(--cl-surface-2);
+  color: var(--cl-text);
   text-decoration: none;
 }
 .cl-language:focus-visible {
-  outline: 2px solid var(--cl-teal-600);
-  outline-offset: 2px;
+  outline: none;
+  box-shadow: 0 0 0 3px var(--cl-ring);
 }
 .cl-language svg {
-  width: 1rem;
-  height: 1rem;
+  width: 16px;
+  height: 16px;
+  color: var(--cl-text-3);
 }
 .cl-language[lang="ar"] {
-  font-family: var(--cl-font-arabic);
+  font-family: "Noto Sans Arabic", sans-serif;
 }
 
 .cl-main {
-  display: grid;
-  gap: 2rem;
-  max-width: 28rem;
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  justify-content: center;
+  gap: 1.5rem;
+  width: 100%;
+  max-width: 400px;
+  box-sizing: border-box;
   margin: 0 auto;
-  padding: 2.5rem 1rem;
+  padding: 1.5rem 1.5rem 4rem;
+  animation: cl-rise 0.35s cubic-bezier(0.2, 0.7, 0.2, 1) both;
 }
-.cl-main--split {
-  max-width: 64rem;
-}
-
-@media (min-width: 640px) {
-  .cl-header {
-    padding: 0 1.5rem;
-  }
+@media (min-width: 448px) {
   .cl-main {
-    padding: 2.5rem 1.5rem;
-  }
-}
-@media (min-width: 1024px) {
-  .cl-main {
-    padding-top: 4rem;
-    padding-bottom: 4rem;
-  }
-  .cl-main--split {
-    grid-template-columns: 1fr 1fr;
-    align-items: start;
+    padding-inline: 0;
   }
 }
 
-/* ---- card (the form) ---- */
+@keyframes cl-rise {
+  from {
+    opacity: 0;
+    transform: translateY(8px);
+  }
+}
+
+/* ---- title (the frontend's h1: 30px bold navy) ---- */
+
+.cl-title.pf-v5-c-login__main-header {
+  display: block;
+  padding: 0;
+  border: 0; /* keycloak.v2 draws a blue bar on top of the header */
+}
+.cl-title .pf-v5-c-title,
+.cl-title .pf-v5-c-title.pf-m-3xl {
+  margin: 0;
+  font-family: var(--cl-font-display);
+  font-size: 30px;
+  line-height: 1.2;
+  font-weight: 700;
+  letter-spacing: -0.03em;
+  color: var(--cl-navy);
+}
+html[lang="ar"] .cl-title .pf-v5-c-title {
+  letter-spacing: normal;
+  line-height: 1.4;
+}
+
+/* ---- the form: sits straight on the white side, like the frontend ---- */
 
 .cl-card.pf-v5-c-login__main {
   grid-area: auto;
   width: 100%;
+  box-sizing: border-box;
   margin: 0;
-  padding: 1.5rem;
-  border: 1px solid var(--cl-slate-200);
-  border-radius: 1.5rem;
-  background: #fff;
-  box-shadow: 0 20px 25px -5px rgb(15 23 42 / 0.05), 0 8px 10px -6px rgb(15 23 42 / 0.05);
-}
-@media (min-width: 640px) {
-  .cl-card.pf-v5-c-login__main {
-    padding: 2rem;
-  }
+  padding: 0;
+  border: 0;
+  background: transparent;
+  box-shadow: none;
 }
 
-.cl-card .pf-v5-c-login__main-header,
 .cl-card .pf-v5-c-login__main-body,
 .cl-card .pf-v5-c-login__main-footer {
   padding: 0;
 }
-.cl-card .pf-v5-c-login__main-header {
-  display: block;
-  margin-bottom: 1.5rem;
-  border-top: 0; /* keycloak.v2 draws a blue bar on top of the card */
-}
-.cl-card .pf-v5-c-title.pf-m-3xl {
-  font-size: 1.5rem;
-  line-height: 2rem;
-  font-weight: 600;
-  letter-spacing: -0.025em;
-  color: var(--cl-slate-900);
-}
-html[lang="ar"] .cl-card .pf-v5-c-title.pf-m-3xl {
-  letter-spacing: normal;
+.cl-card .pf-v5-c-login__main-footer:empty {
+  display: none;
 }
 
-/* ---- form fields ---- */
+/* ---- form fields: the frontend's Input, a little taller on the sign-in page ---- */
 
 .cl-card .pf-v5-c-form {
-  gap: 1rem;
+  gap: 1.125rem;
+}
+.cl-card .pf-v5-c-form__group {
+  gap: 0.5rem;
 }
 .cl-card .pf-v5-c-form__label,
 .cl-card .pf-v5-c-form__label-text {
-  font-size: 0.875rem;
+  font-size: 14px;
   font-weight: 500;
-  color: var(--cl-slate-700);
+  color: var(--cl-text);
+}
+.cl-card .pf-v5-c-form__label-required {
+  color: var(--cl-red);
 }
 
 /* PatternFly draws field borders with ::before / ::after (a coloured bottom line): replaced by a
-   plain rounded border and a soft focus ring, like the frontend's fields. */
+   plain border and a soft focus ring, like the frontend's fields. */
 .cl-card .pf-v5-c-form-control::before,
 .cl-card .pf-v5-c-form-control::after,
 .cl-card .pf-v5-c-input-group .pf-v5-c-button.pf-m-control::after {
   display: none;
 }
 .cl-card .pf-v5-c-form-control {
-  border: 1px solid var(--cl-slate-300);
-  border-radius: 0.75rem;
-  background: #fff;
-  box-shadow: 0 1px 2px 0 rgb(0 0 0 / 0.05);
-  font-size: 0.875rem;
-  color: var(--cl-slate-900);
+  min-height: 44px;
+  border: 1px solid var(--cl-border-strong);
+  border-radius: 10px;
+  background: var(--cl-surface);
+  box-shadow: var(--cl-shadow-sm);
+  font-size: 15px;
+  color: var(--cl-text);
   transition: border-color 0.15s, box-shadow 0.15s;
 }
 .cl-card .pf-v5-c-form-control:focus-within {
-  border-color: var(--cl-teal-500);
-  box-shadow: 0 0 0 3px rgb(20 184 166 / 0.2);
+  border-color: var(--cl-primary);
+  box-shadow: 0 0 0 3px var(--cl-ring);
 }
 .cl-card .pf-v5-c-form-control.pf-m-error {
-  border-color: var(--cl-rose-600);
+  border-color: var(--cl-red);
 }
 .cl-card .pf-v5-c-form-control.pf-m-error:focus-within {
-  box-shadow: 0 0 0 3px rgb(225 29 72 / 0.15);
+  box-shadow: 0 0 0 3px rgb(192 57 43 / 0.2);
 }
 .cl-card .pf-v5-c-form-control > input,
 .cl-card .pf-v5-c-form-control > select,
 .cl-card .pf-v5-c-form-control > textarea {
-  padding: 0.5rem 0.75rem;
+  padding: 0.5rem 0.875rem;
   border: 0;
-  border-radius: 0.75rem;
+  border-radius: 10px;
   outline: none;
   background: transparent;
+  font-size: 15px;
 }
 .cl-card .pf-v5-c-form-control > input::placeholder {
-  color: var(--cl-slate-400);
+  color: var(--cl-text-4);
 }
 .cl-card .pf-v5-c-form-control.pf-m-readonly {
-  background: var(--cl-slate-50);
+  background: var(--cl-sunken);
 }
 
-/* Password (and "restart login") fields: input + button drawn as one rounded field. */
+/* Password (and "restart login") fields: input + button drawn as one field. */
 .cl-card .pf-v5-c-input-group {
-  border: 1px solid var(--cl-slate-300);
-  border-radius: 0.75rem;
-  background: #fff;
-  box-shadow: 0 1px 2px 0 rgb(0 0 0 / 0.05);
+  border: 1px solid var(--cl-border-strong);
+  border-radius: 10px;
+  background: var(--cl-surface);
+  box-shadow: var(--cl-shadow-sm);
   transition: border-color 0.15s, box-shadow 0.15s;
 }
 .cl-card .pf-v5-c-input-group:focus-within {
-  border-color: var(--cl-teal-500);
-  box-shadow: 0 0 0 3px rgb(20 184 166 / 0.2);
+  border-color: var(--cl-primary);
+  box-shadow: 0 0 0 3px var(--cl-ring);
 }
 .cl-card .pf-v5-c-input-group:has(.pf-m-error) {
-  border-color: var(--cl-rose-600);
+  border-color: var(--cl-red);
 }
 .cl-card .pf-v5-c-input-group .pf-v5-c-form-control,
 .cl-card .pf-v5-c-input-group .pf-v5-c-form-control:focus-within {
+  min-height: 42px;
   border: 0;
   box-shadow: none;
   background: transparent;
 }
 .cl-card .pf-v5-c-input-group .pf-v5-c-button.pf-m-control {
   border: 0;
-  border-radius: 0.75rem;
+  border-radius: 10px;
   background: transparent;
-  color: var(--cl-slate-500);
+  color: var(--cl-text-3);
 }
 .cl-card .pf-v5-c-input-group .pf-v5-c-button.pf-m-control:hover {
-  color: var(--cl-teal-700);
+  color: var(--cl-text);
 }
 
 .cl-card .pf-v5-c-check__input {
-  accent-color: var(--cl-teal-600);
+  accent-color: var(--cl-primary);
 }
 .cl-card .pf-v5-c-check__label {
-  font-size: 0.875rem;
-  color: var(--cl-slate-700);
+  font-size: 14px;
+  color: var(--cl-text-2);
 }
 
+.cl-card .pf-v5-c-helper-text__item-text,
+.cl-card .pf-v5-c-helper-text__item-text.pf-m-error {
+  font-size: 13px;
+}
 .cl-card .pf-v5-c-helper-text__item-text.pf-m-error,
 .cl-card .kc-feedback-text.pf-m-error {
-  color: var(--cl-rose-600);
-  font-size: 0.8125rem;
+  color: var(--cl-red);
 }
 
-/* ---- buttons: rounded-full, like the frontend's buttonClass ---- */
+/* ---- buttons: the frontend's Button (10px radius, 44px for the main action) ---- */
 
 .cl-card .pf-v5-c-button {
-  --pf-v5-c-button--BorderRadius: 9999px;
-  --pf-v5-c-button--after--BorderRadius: 9999px;
-  border-radius: 9999px;
+  --pf-v5-c-button--BorderRadius: 10px;
+  --pf-v5-c-button--after--BorderRadius: 10px;
+  border-radius: 10px;
+  font-size: 14px;
   font-weight: 600;
-  transition: background-color 0.15s, border-color 0.15s, color 0.15s;
+  transition: background-color 0.15s, border-color 0.15s, color 0.15s, box-shadow 0.15s;
 }
 .cl-card .pf-v5-c-button.pf-m-primary {
-  --pf-v5-c-button--m-primary--BackgroundColor: var(--cl-teal-600);
-  --pf-v5-c-button--m-primary--hover--BackgroundColor: var(--cl-teal-700);
-  --pf-v5-c-button--m-primary--focus--BackgroundColor: var(--cl-teal-700);
-  --pf-v5-c-button--m-primary--active--BackgroundColor: var(--cl-teal-800);
-  padding: 0.625rem 1.25rem;
-  font-size: 1rem;
-  box-shadow: 0 1px 2px 0 rgb(0 0 0 / 0.05);
+  --pf-v5-c-button--m-primary--BackgroundColor: var(--cl-primary);
+  --pf-v5-c-button--m-primary--hover--BackgroundColor: var(--cl-primary-hover);
+  --pf-v5-c-button--m-primary--focus--BackgroundColor: var(--cl-primary-hover);
+  --pf-v5-c-button--m-primary--active--BackgroundColor: var(--cl-primary-hover);
+  min-height: 44px;
+  margin-top: 0.25rem;
+  padding: 0 1.25rem;
+  font-size: 15px;
+  box-shadow: 0 8px 20px -8px rgb(11 122 131 / 0.7);
 }
 .cl-card .pf-v5-c-button.pf-m-secondary {
-  --pf-v5-c-button--m-secondary--Color: var(--cl-slate-900);
-  --pf-v5-c-button--m-secondary--BackgroundColor: #fff;
-  --pf-v5-c-button--m-secondary--after--BorderColor: var(--cl-slate-300);
-  --pf-v5-c-button--m-secondary--hover--Color: var(--cl-slate-900);
-  --pf-v5-c-button--m-secondary--hover--BackgroundColor: var(--cl-slate-50);
-  --pf-v5-c-button--m-secondary--hover--after--BorderColor: var(--cl-slate-300);
+  --pf-v5-c-button--m-secondary--Color: var(--cl-text);
+  --pf-v5-c-button--m-secondary--BackgroundColor: var(--cl-surface);
+  --pf-v5-c-button--m-secondary--after--BorderColor: var(--cl-border-strong);
+  --pf-v5-c-button--m-secondary--hover--Color: var(--cl-text);
+  --pf-v5-c-button--m-secondary--hover--BackgroundColor: var(--cl-surface-2);
+  --pf-v5-c-button--m-secondary--hover--after--BorderColor: var(--cl-border-strong);
+  min-height: 40px;
+  box-shadow: var(--cl-shadow-sm);
 }
 .cl-card .pf-v5-c-button.pf-m-link {
-  --pf-v5-c-button--m-link--Color: var(--cl-teal-700);
-  --pf-v5-c-button--m-link--hover--Color: var(--cl-teal-900);
+  --pf-v5-c-button--m-link--Color: var(--cl-primary);
+  --pf-v5-c-button--m-link--hover--Color: var(--cl-primary-hover);
 }
 .cl-card .pf-v5-c-button:focus-visible {
-  outline: 2px solid var(--cl-teal-600);
-  outline-offset: 2px;
+  outline: none;
+  box-shadow: 0 0 0 3px var(--cl-ring);
 }
 
 .cl-card a:not(.pf-v5-c-button) {
-  color: var(--cl-teal-700);
+  color: var(--cl-primary);
   font-weight: 600;
   text-decoration: none;
 }
 .cl-card a:not(.pf-v5-c-button):hover {
-  color: var(--cl-teal-900);
+  color: var(--cl-primary-hover);
+  text-decoration: underline;
 }
 
-/* ---- messages (like the frontend's Notice) ---- */
+/* ---- messages: the frontend's Alert (tinted background, coloured text) ---- */
 
 .cl-card .pf-v5-c-alert {
   --pf-v5-c-alert--BoxShadow: none;
   --pf-v5-c-alert--PaddingTop: 0.75rem;
-  --pf-v5-c-alert--PaddingRight: 1rem;
+  --pf-v5-c-alert--PaddingRight: 0.875rem;
   --pf-v5-c-alert--PaddingBottom: 0.75rem;
-  --pf-v5-c-alert--PaddingLeft: 1rem;
-  border: 1px solid #bae6fd;
-  border-radius: 0.75rem;
-  background: var(--cl-sky-50);
-  color: #0c4a6e;
-  font-size: 0.875rem;
+  --pf-v5-c-alert--PaddingLeft: 0.875rem;
+  margin-bottom: 1.125rem;
+  border: 1px solid color-mix(in srgb, var(--cl-blue) 22%, transparent);
+  border-radius: 10px;
+  background: color-mix(in srgb, var(--cl-blue) 7%, var(--cl-surface));
+  color: var(--cl-blue);
+  font-size: 14px;
 }
 .cl-card .pf-v5-c-alert::before {
   display: none;
 }
 .cl-card .pf-v5-c-alert.pf-m-danger {
-  border-color: var(--cl-rose-200);
-  background: var(--cl-rose-50);
-  color: var(--cl-rose-900);
+  border-color: color-mix(in srgb, var(--cl-red) 22%, transparent);
+  background: color-mix(in srgb, var(--cl-red) 7%, var(--cl-surface));
+  color: var(--cl-red);
 }
 .cl-card .pf-v5-c-alert.pf-m-success {
-  border-color: #a7f3d0;
-  background: #ecfdf5;
-  color: #064e3b;
+  border-color: color-mix(in srgb, var(--cl-green) 22%, transparent);
+  background: color-mix(in srgb, var(--cl-green) 7%, var(--cl-surface));
+  color: var(--cl-green);
 }
 .cl-card .pf-v5-c-alert.pf-m-warning {
-  border-color: #fde68a;
-  background: #fffbeb;
-  color: #78350f;
+  border-color: color-mix(in srgb, var(--cl-amber) 22%, transparent);
+  background: color-mix(in srgb, var(--cl-amber) 7%, var(--cl-surface));
+  color: var(--cl-amber);
+}
+.cl-card .pf-v5-c-alert__icon {
+  color: inherit;
 }
 .cl-card .pf-v5-c-alert__title {
   font-weight: 500;
   color: inherit;
 }
 
-/* "No account yet? Register" under the form, as on the frontend's sign-in page. */
+/* "No account yet? Create an account" under the form, as on the frontend's sign-in page. */
 .cl-card #kc-info {
-  margin-top: 1rem;
-  padding: 0;
+  margin-top: 1.25rem;
+  padding: 1.25rem 0 0;
+  border-top: 1px solid var(--cl-border);
   background: none;
   text-align: center;
-  font-size: 0.875rem;
-  color: var(--cl-slate-600);
+  font-size: 14px;
+  color: var(--cl-text-2);
 }
 .cl-card .pf-v5-c-login__main-footer-band {
   border: 0;
   padding: 0;
 }
 
-/* ---- presentation panel, next to the card on wide screens ---- */
+/* ---- brand panel (wide screens only) ---- */
 
 .cl-aside {
-  align-self: center;
+  display: none;
 }
-.cl-badge {
-  display: inline-block;
-  margin: 0;
-  padding: 0.25rem 0.75rem;
-  border: 1px solid #99f6e4;
-  border-radius: 9999px;
-  background: var(--cl-teal-50);
-  font-size: 0.875rem;
-  font-weight: 500;
-  color: var(--cl-teal-800);
+@media (min-width: 1024px) {
+  .cl-aside {
+    position: relative;
+    isolation: isolate;
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
+    overflow: hidden;
+    padding: 4rem;
+    background: linear-gradient(135deg, var(--cl-navy), #0b4a63 55%, var(--cl-primary));
+    color: #fff;
+  }
+}
+@media (min-width: 1280px) {
+  .cl-aside {
+    padding: 5rem;
+  }
+}
+.cl-aside::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  background-image: radial-gradient(rgba(255, 255, 255, 0.12) 1px, transparent 1px);
+  background-size: 22px 22px;
+  -webkit-mask-image: linear-gradient(to bottom, black, transparent);
+  mask-image: linear-gradient(to bottom, black, transparent);
+}
+.cl-aside-watermark {
+  position: absolute;
+  z-index: -1;
+  inset-inline-end: -6rem;
+  bottom: -6rem;
+  width: 26rem;
+  height: 26rem;
+  opacity: 0.08;
+  transform: rotate(12deg);
+}
+.cl-aside-content {
+  max-width: 28rem;
+}
+.cl-aside-mark {
+  width: 56px;
+  height: 56px;
+  filter: drop-shadow(0 8px 16px rgb(0 0 0 / 0.25));
 }
 .cl-aside-title {
-  margin: 1rem 0 0;
-  font-size: 1.875rem;
-  line-height: 2.25rem;
-  font-weight: 600;
-  letter-spacing: -0.025em;
-  color: var(--cl-slate-900);
+  margin: 2.5rem 0 0;
+  font-family: var(--cl-font-display);
+  font-size: 36px;
+  line-height: 1.2;
+  font-weight: 700;
+  letter-spacing: -0.03em;
 }
 html[lang="ar"] .cl-aside-title {
   letter-spacing: normal;
-  line-height: 2.75rem;
+  line-height: 1.5;
 }
 .cl-aside-title span {
-  color: var(--cl-teal-600);
+  color: var(--cl-mint);
 }
 .cl-aside-text {
-  margin: 0.75rem 0 0;
-  line-height: 1.625;
-  color: var(--cl-slate-600);
+  margin: 1.25rem 0 0;
+  font-size: 18.5px;
+  line-height: 1.6;
+  color: rgb(255 255 255 / 0.75);
 }
 .cl-points {
   display: grid;
-  gap: 0.75rem;
-  margin: 1.5rem 0 0;
+  gap: 1rem;
+  margin: 2.5rem 0 0;
   padding: 0;
   list-style: none;
 }
 .cl-points li {
   display: flex;
   align-items: center;
-  gap: 0.75rem;
-  font-weight: 500;
-  color: var(--cl-slate-700);
+  gap: 0.875rem;
+  font-size: 16.5px;
+  color: rgb(255 255 255 / 0.9);
+}
+.cl-points span {
+  display: grid;
+  flex-shrink: 0;
+  place-items: center;
+  width: 32px;
+  height: 32px;
+  border-radius: 9999px;
+  background: rgb(255 255 255 / 0.1);
+  box-shadow: inset 0 0 0 1px rgb(255 255 255 / 0.15);
+  color: var(--cl-mint);
 }
 .cl-points svg {
-  flex-shrink: 0;
-  width: 1.75rem;
-  height: 1.75rem;
-  padding: 0.25rem;
-  border-radius: 0.5rem;
-  background: var(--cl-teal-50);
-  color: var(--cl-teal-700);
-}
-
-/* On small screens the form comes first and the panel is hidden: the card is what matters. */
-@media (max-width: 1023px) {
-  .cl-aside {
-    display: none;
-  }
+  width: 16px;
+  height: 16px;
 }
 
 @media (prefers-reduced-motion: reduce) {
+  .cl-main {
+    animation: none;
+  }
   *,
   *::before,
   *::after {

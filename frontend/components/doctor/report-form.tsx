@@ -7,7 +7,12 @@ import type { Appointment } from "@/lib/api/types";
 import { errorMessage } from "@/lib/errors";
 import { formatTime } from "@/lib/format";
 import type { Session } from "@/lib/session";
-import { Button, Card, CardHeader, Field, Notice, Select, Textarea } from "../ui";
+import { Button } from "@/components/ui/button";
+import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { NativeSelect, NativeSelectOption } from "@/components/ui/native-select";
+import { Textarea } from "@/components/ui/textarea";
+import { Field } from "../common/field";
+import { Notice } from "../common/notice";
 import { ReportIcon } from "../icons";
 
 type Text = { reports: Dictionary["doctor"]["reports"]; common: Dictionary["common"] };
@@ -23,7 +28,7 @@ export function ReportForm({ appointments, preselected, session, t }: {
   const [prescription, setPrescription] = useState("");
   const [notes, setNotes] = useState("");
   const [busy, setBusy] = useState(false);
-  const [status, setStatus] = useState<{ tone: "emerald" | "rose"; text: string } | null>(null);
+  const [status, setStatus] = useState<{ tone: "success" | "destructive"; text: string } | null>(null);
   const r = t.reports;
 
   async function submit(e: React.FormEvent) {
@@ -32,10 +37,10 @@ export function ReportForm({ appointments, preselected, session, t }: {
     setStatus(null);
     try {
       await createReport(session, { appointmentId, diagnosis, prescription, notes });
-      setStatus({ tone: "emerald", text: r.written });
+      setStatus({ tone: "success", text: r.written });
       setDiagnosis(""); setPrescription(""); setNotes(""); setAppointmentId("");
     } catch (err) {
-      setStatus({ tone: "rose", text: errorMessage(err, t.common.errors) });
+      setStatus({ tone: "destructive", text: errorMessage(err, t.common.errors) });
     } finally {
       setBusy(false);
     }
@@ -43,22 +48,24 @@ export function ReportForm({ appointments, preselected, session, t }: {
 
   return (
     <Card>
-      <CardHeader title={r.newReport} icon={<ReportIcon className="size-5" />} />
-      <form className="space-y-4 p-5" onSubmit={submit}>
-        <Field label={r.appointment}>
-          <Select required value={appointmentId} onChange={(e) => setAppointmentId(e.target.value)}>
-            <option value="" disabled>{r.selectAppointment}</option>
-            {appointments.map((a) => <option key={a.id} value={a.id}>{formatTime(a.start)} · {a.patientName}</option>)}
-          </Select>
-        </Field>
-        <Field label={r.diagnosis}><Textarea required value={diagnosis} onChange={(e) => setDiagnosis(e.target.value)} rows={3} /></Field>
-        <Field label={r.prescription}><Textarea value={prescription} onChange={(e) => setPrescription(e.target.value)} rows={3} /></Field>
-        <Field label={r.notes}><Textarea value={notes} onChange={(e) => setNotes(e.target.value)} rows={2} /></Field>
-        <div className="flex flex-wrap items-center gap-3">
-          <Button type="submit" disabled={busy}>{busy ? t.common.saving : r.submit}</Button>
-          {status && <Notice tone={status.tone}>{status.text}</Notice>}
-        </div>
-      </form>
+      <CardHeader><ReportIcon /><CardTitle>{r.newReport}</CardTitle></CardHeader>
+      <CardContent>
+        <form className="flex flex-col gap-3.5" onSubmit={submit}>
+          <Field label={r.appointment}>
+            <NativeSelect wrapperClassName="w-full" required value={appointmentId} onChange={(e) => setAppointmentId(e.target.value)}>
+              <NativeSelectOption value="" disabled>{r.selectAppointment}</NativeSelectOption>
+              {appointments.map((a) => <NativeSelectOption key={a.id} value={a.id}>{formatTime(a.start)} · {a.patientName}</NativeSelectOption>)}
+            </NativeSelect>
+          </Field>
+          <Field label={r.diagnosis}><Textarea required value={diagnosis} onChange={(e) => setDiagnosis(e.target.value)} rows={3} /></Field>
+          <Field label={r.prescription}><Textarea value={prescription} onChange={(e) => setPrescription(e.target.value)} rows={3} /></Field>
+          <Field label={r.notes}><Textarea value={notes} onChange={(e) => setNotes(e.target.value)} rows={2} /></Field>
+          <div className="flex flex-wrap items-center gap-3">
+            <Button type="submit" disabled={busy}>{busy ? t.common.saving : r.submit}</Button>
+            {status && <Notice tone={status.tone} className="w-auto flex-1">{status.text}</Notice>}
+          </div>
+        </form>
+      </CardContent>
     </Card>
   );
 }

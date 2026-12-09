@@ -1,5 +1,5 @@
 import { QueueManager } from "@/components/queue/queue-manager";
-import { PageHeader } from "@/components/ui";
+import { PageHeader } from "@/components/common/page-header";
 import { getDictionary, getLocale } from "@/i18n/get-dictionary";
 import { getDoctorQueue } from "@/lib/api/queues";
 import { formatDate } from "@/lib/format";

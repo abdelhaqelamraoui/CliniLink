@@ -6,8 +6,12 @@ import { assignableRoles, createUser } from "@/lib/api/users";
 import type { NewAccount, UserAccount } from "@/lib/api/types";
 import { errorMessage } from "@/lib/errors";
 import type { Session } from "@/lib/session";
-import { Button, Field, Input, Notice, Select } from "../ui";
-import { Modal } from "../ui/modal";
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { NativeSelect, NativeSelectOption } from "@/components/ui/native-select";
+import { Field } from "../common/field";
+import { Modal } from "../common/modal";
+import { Notice } from "../common/notice";
 
 export type CreateUserText = {
   create: Dictionary["admin"]["createUser"];
@@ -65,24 +69,24 @@ export function CreateUserModal({ session, t, onClose, onCreated }: {
         <Button onClick={onClose}>{t.common.close}</Button>
       ) : (
         <>
-          <Button variant="secondary" onClick={onClose}>{t.common.cancel}</Button>
+          <Button variant="outline" onClick={onClose}>{t.common.cancel}</Button>
           <Button type="submit" form={FORM_ID} disabled={busy}>{busy ? c.creating : c.submit}</Button>
         </>
       )}>
       {created ? (
-        <div className="space-y-3">
-          <Notice tone="emerald" title={c.done}>
+        <div className="flex flex-col gap-3">
+          <Notice tone="success" title={c.done}>
             {created.account.firstName} {created.account.lastName} · <span dir="ltr">{created.account.email}</span> · {t.roles[created.account.role]}
           </Notice>
-          <Notice tone={created.setupEmailSent ? "sky" : "amber"}>{created.setupEmailSent ? c.emailSent : c.emailNotSent}</Notice>
+          <Notice tone={created.setupEmailSent ? "info" : "warning"}>{created.setupEmailSent ? c.emailSent : c.emailNotSent}</Notice>
         </div>
       ) : (
-        <form id={FORM_ID} onSubmit={submit} className="space-y-4">
+        <form id={FORM_ID} onSubmit={submit} className="flex flex-col gap-3.5">
           <Field label={t.users.email}>
             <Input type="email" required maxLength={254} dir="ltr" autoComplete="off" value={form.email}
               onChange={(e) => set({ email: e.target.value })} />
           </Field>
-          <div className="grid gap-4 sm:grid-cols-2">
+          <div className="grid gap-3.5 sm:grid-cols-2">
             <Field label={c.firstName}>
               <Input required maxLength={100} autoComplete="off" value={form.firstName} onChange={(e) => set({ firstName: e.target.value })} />
             </Field>
@@ -90,9 +94,9 @@ export function CreateUserModal({ session, t, onClose, onCreated }: {
               <Input required maxLength={100} autoComplete="off" value={form.lastName} onChange={(e) => set({ lastName: e.target.value })} />
             </Field>
             <Field label={t.users.role} hint={session.user.role === "SUPER_ADMIN" ? undefined : c.adminLimits}>
-              <Select value={form.role} onChange={(e) => set({ role: e.target.value as NewAccount["role"] })}>
-                {roles.map((r) => <option key={r} value={r}>{t.roles[r]}</option>)}
-              </Select>
+              <NativeSelect wrapperClassName="w-full" value={form.role} onChange={(e) => set({ role: e.target.value as NewAccount["role"] })}>
+                {roles.map((r) => <NativeSelectOption key={r} value={r}>{t.roles[r]}</NativeSelectOption>)}
+              </NativeSelect>
             </Field>
             <Field label={t.users.phone} hint={c.optional}>
               <Input type="tel" maxLength={32} dir="ltr" autoComplete="off" value={form.phone ?? ""} onChange={(e) => set({ phone: e.target.value })} />
@@ -101,8 +105,8 @@ export function CreateUserModal({ session, t, onClose, onCreated }: {
               <Input type="date" max={new Date().toISOString().slice(0, 10)} value={form.dateOfBirth ?? ""} onChange={(e) => set({ dateOfBirth: e.target.value })} />
             </Field>
           </div>
-          <p className="text-xs text-slate-500">{c.emailExplained}</p>
-          {error && <Notice tone="rose">{error}</Notice>}
+          <p className="text-xs text-fg-3">{c.emailExplained}</p>
+          {error && <Notice tone="destructive">{error}</Notice>}
         </form>
       )}
     </Modal>

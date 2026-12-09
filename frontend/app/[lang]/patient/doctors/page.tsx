@@ -1,5 +1,5 @@
 import { DoctorSearch } from "@/components/patient/doctor-search";
-import { PageHeader } from "@/components/ui";
+import { PageHeader } from "@/components/common/page-header";
 import { getDictionary, getLocale } from "@/i18n/get-dictionary";
 import { listCities, searchDoctors } from "@/lib/api/doctors";
 

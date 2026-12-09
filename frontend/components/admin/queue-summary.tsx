@@ -3,7 +3,9 @@ import type { Locale } from "@/i18n/config";
 import type { Dictionary } from "@/i18n/dictionaries/en";
 import type { QueueSnapshot } from "@/lib/api/types";
 import { fill, formatTime } from "@/lib/format";
-import { Badge, Card, buttonClass } from "../ui";
+import { Badge } from "@/components/ui/badge";
+import { Button } from "@/components/ui/button";
+import { Card } from "@/components/ui/card";
 import { BuildingIcon, MonitorIcon, StethoscopeIcon } from "../icons";
 
 /**
@@ -23,23 +25,25 @@ export function QueueSummary({ queue, name, locale, t }: {
   const owner = queue.doctor_id ?? queue.resource_id;
   const Icon = queue.type === "DOCTOR" ? StethoscopeIcon : BuildingIcon;
   return (
-    <Card className="flex flex-col p-5">
-      <div className="flex items-center gap-3">
-        <span className="grid size-10 place-items-center rounded-xl bg-teal-50 text-teal-700"><Icon className="size-5" /></span>
-        <p className="min-w-0 flex-1 truncate font-semibold text-slate-900">{name}</p>
-        <Badge tone={queue.waiting_count > 2 ? "amber" : "teal"}>{fill(t.waiting, { n: queue.waiting_count })}</Badge>
+    <Card className="gap-3.5 p-3.5 transition-[border-color,box-shadow] hover:border-border-strong hover:shadow-[0_4px_12px_-6px_rgba(0,0,0,0.1)]">
+      <div className="flex items-center gap-2.5">
+        <span className="grid size-7 shrink-0 place-items-center rounded-md bg-[color-mix(in_srgb,var(--primary)_12%,transparent)] text-primary"><Icon className="size-4" /></span>
+        <p className="min-w-0 flex-1 truncate font-medium">{name}</p>
+        <Badge variant={queue.waiting_count > 2 ? "amber" : "default"}>{fill(t.waiting, { n: queue.waiting_count })}</Badge>
       </div>
-      <p className="mt-4 text-xs text-slate-500">{t.nowServing}</p>
-      <p className="font-medium text-slate-900">
-        {serving ? <>{serving.patient_name} · <span dir="ltr">{formatTime(serving.scheduled_start)}</span></> : t.nobody}
-      </p>
-      <div className="mt-4 flex gap-2">
+      <div>
+        <p className="text-xs text-fg-3">{t.nowServing}</p>
+        <p className="mt-0.5 font-medium">
+          {serving ? <>{serving.patient_name} · <span dir="ltr" className="tabular-nums">{formatTime(serving.scheduled_start)}</span></> : <span className="text-fg-3">{t.nobody}</span>}
+        </p>
+      </div>
+      <div className="flex gap-1.5 border-t border-divider pt-3">
         {queue.queue_id && (
-          <Link href={`/${locale}/admin/queues/${queue.queue_id}`} className={buttonClass({ size: "sm" })}>{t.manage}</Link>
+          <Button asChild size="sm"><Link href={`/${locale}/admin/queues/${queue.queue_id}`}>{t.manage}</Link></Button>
         )}
-        <Link href={`/${locale}/screen/${queue.type === "DOCTOR" ? "doctors" : "resources"}/${owner}`} target="_blank" className={buttonClass({ size: "sm", variant: "ghost" })}>
-          <MonitorIcon className="size-4" />{t.screen}
-        </Link>
+        <Button asChild size="sm" variant="ghost">
+          <Link href={`/${locale}/screen/${queue.type === "DOCTOR" ? "doctors" : "resources"}/${owner}`} target="_blank"><MonitorIcon />{t.screen}</Link>
+        </Button>
       </div>
     </Card>
   );

@@ -8,8 +8,12 @@ import type { Role, UserAccount } from "@/lib/api/types";
 import { errorMessage } from "@/lib/errors";
 import { formatDate } from "@/lib/format";
 import type { Session } from "@/lib/session";
-import { Badge, Button, Notice, Select } from "../ui";
-import { Modal } from "../ui/modal";
+import { Badge } from "@/components/ui/badge";
+import { Button } from "@/components/ui/button";
+import { NativeSelect, NativeSelectOption } from "@/components/ui/native-select";
+import { Modal } from "../common/modal";
+import { Notice } from "../common/notice";
+import { accountTone } from "../common/status";
 
 export type UsersText = {
   users: Dictionary["admin"]["users"];
@@ -17,8 +21,6 @@ export type UsersText = {
   accountStatus: Dictionary["accountStatus"];
   common: Dictionary["common"];
 };
-
-export const statusTone = { ACTIVE: "emerald", PENDING: "amber", DEACTIVATED: "slate" } as const;
 
 /**
  * One account (user-auth-service /admin/users/{id}): its details, and the actions the signed-in
@@ -82,7 +84,7 @@ export function UserDetailsModal({ account, session, locale, t, onClose, onChang
     [u.dateOfBirth, account.dateOfBirth ? formatDate(locale, account.dateOfBirth, "long") : "—"],
     [u.created, formatDate(locale, account.createdAt.slice(0, 10), "long")],
     [u.updated, formatDate(locale, account.updatedAt.slice(0, 10), "long")],
-    [u.id, <code key="id" className="break-all text-xs text-slate-500" dir="ltr">{account.id}</code>],
+    [u.id, <code key="id" className="font-mono text-xs break-all text-fg-3" dir="ltr">{account.id}</code>],
   ];
 
   return (
@@ -90,56 +92,56 @@ export function UserDetailsModal({ account, session, locale, t, onClose, onChang
       footer={
         <>
           {account.role === "STAFF" && manageable && (
-            <Button variant="secondary" className="me-auto" onClick={() => onAssign(account)}>{u.assignments}</Button>
+            <Button variant="outline" className="me-auto" onClick={() => onAssign(account)}>{u.assignments}</Button>
           )}
           {manageable && !confirming && (
-            <Button variant={active ? "danger" : "secondary"} onClick={() => (active ? setConfirming(true) : toggle())} disabled={busy}>
+            <Button variant={active ? "ghost-destructive" : "outline"} onClick={() => (active ? setConfirming(true) : toggle())} disabled={busy}>
               {active ? u.deactivate : u.reactivate}
             </Button>
           )}
-          <Button variant="secondary" onClick={onClose}>{t.common.close}</Button>
+          <Button variant="outline" onClick={onClose}>{t.common.close}</Button>
         </>
       }>
-      <div className="space-y-4">
+      <div className="flex flex-col gap-3.5">
         <div className="flex flex-wrap items-center gap-2">
-          <Badge tone="blue">{t.roles[account.role]}</Badge>
-          <Badge tone={statusTone[account.status]}>{t.accountStatus[account.status]}</Badge>
-          {isSelf && <Badge tone="teal">{u.you}</Badge>}
+          <Badge variant="accent">{t.roles[account.role]}</Badge>
+          <Badge variant={accountTone[account.status]}>{t.accountStatus[account.status]}</Badge>
+          {isSelf && <Badge variant="outline">{u.you}</Badge>}
         </div>
-        <dl className="divide-y divide-slate-100 rounded-2xl border border-slate-200 text-sm">
+        <dl className="divide-y divide-divider rounded-md border">
           {rows.map(([label, value]) => (
-            <div key={label} className="grid grid-cols-3 gap-3 px-4 py-2.5">
-              <dt className="text-slate-500">{label}</dt>
-              <dd className="col-span-2 text-slate-900">{value}</dd>
+            <div key={label} className="grid grid-cols-3 gap-3 px-3 py-2">
+              <dt className="text-fg-3">{label}</dt>
+              <dd className="col-span-2">{value}</dd>
             </div>
           ))}
         </dl>
         {manageable && (
-          <div className="rounded-2xl border border-slate-200 p-4">
-            <label htmlFor="user-role" className="text-sm font-medium text-slate-700">{u.changeRole}</label>
+          <div className="rounded-md border bg-sunken p-3">
+            <label htmlFor="user-role" className="text-ui font-medium">{u.changeRole}</label>
             <div className="mt-2 flex flex-wrap gap-2">
-              <Select id="user-role" className="w-auto flex-1" value={role}
+              <NativeSelect id="user-role" wrapperClassName="flex-1" value={role}
                 onChange={(e) => { setRole(e.target.value as Role); setRoleSaved(false); }}>
-                {roleChoices.map((r) => <option key={r} value={r}>{t.roles[r]}</option>)}
-              </Select>
-              <Button variant="secondary" onClick={saveRole} disabled={busy || role === account.role}>{u.saveRole}</Button>
+                {roleChoices.map((r) => <NativeSelectOption key={r} value={r}>{t.roles[r]}</NativeSelectOption>)}
+              </NativeSelect>
+              <Button variant="outline" onClick={saveRole} disabled={busy || role === account.role}>{u.saveRole}</Button>
             </div>
-            <p className="mt-2 text-xs text-slate-500">{roleSaved ? u.roleSaved : u.roleHint}</p>
+            <p className="mt-2 text-xs text-fg-3">{roleSaved ? u.roleSaved : u.roleHint}</p>
           </div>
         )}
-        {account.status === "PENDING" && <Notice tone="amber">{u.pendingHint}</Notice>}
-        {!manageable && !isSelf && <p className="text-xs text-slate-500">{u.cannotManage}</p>}
+        {account.status === "PENDING" && <Notice tone="warning">{u.pendingHint}</Notice>}
+        {!manageable && !isSelf && <p className="text-xs text-fg-3">{u.cannotManage}</p>}
         {confirming && (
-          <div role="alertdialog" aria-label={u.deactivateTitle} className="rounded-2xl border border-rose-200 bg-rose-50 p-4">
-            <p className="font-semibold text-rose-900">{u.deactivateTitle}</p>
-            <p className="mt-1 text-sm text-rose-900/80">{u.deactivateText}</p>
+          <div role="alertdialog" aria-label={u.deactivateTitle} className="rounded-md bg-[color-mix(in_srgb,var(--red)_10%,transparent)] p-3">
+            <p className="font-semibold text-danger">{u.deactivateTitle}</p>
+            <p className="mt-1 text-ui text-fg-2">{u.deactivateText}</p>
             <div className="mt-3 flex flex-wrap gap-2">
-              <Button variant="danger" size="sm" onClick={toggle} disabled={busy}>{u.deactivate}</Button>
+              <Button variant="destructive" size="sm" onClick={toggle} disabled={busy}>{u.deactivate}</Button>
               <Button variant="ghost" size="sm" onClick={() => setConfirming(false)} disabled={busy}>{t.common.cancel}</Button>
             </div>
           </div>
         )}
-        {error && <Notice tone="rose">{error}</Notice>}
+        {error && <Notice tone="destructive">{error}</Notice>}
       </div>
     </Modal>
   );

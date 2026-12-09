@@ -3,40 +3,89 @@
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import type { ReactNode } from "react";
+import {
+  SidebarMenu, SidebarMenuButton, SidebarMenuItem, SidebarMenuSub, SidebarMenuSubButton, SidebarMenuSubItem, useSidebar,
+} from "@/components/ui/sidebar";
 
 export interface NavItem {
   href: string;
   label: string;
   icon: ReactNode;
+  /** Sub-pages listed under the item (each matches its own path exactly). */
+  children?: Omit<NavItem, "children">[];
 }
 
-/** Area navigation: vertical on large screens, a scrollable tab bar on small ones. */
+/** The area's home ("/en/patient") is active only on itself; other items also on their sub-pages. */
+function activeIndex(items: NavItem[], pathname: string) {
+  return items.findIndex((item, i) => (i === 0 ? pathname === item.href : pathname === item.href || pathname.startsWith(`${item.href}/`)));
+}
+
+/** Area navigation in the sidebar (a sheet on small screens, closed after a choice). */
 export function SideNav({ items, label }: { items: NavItem[]; label: string }) {
   const pathname = usePathname();
-  // The area's home ("/en/patient") is active only on itself; other items also on their sub-pages.
-  const isActive = (href: string, i: number) => (i === 0 ? pathname === href : pathname === href || pathname.startsWith(`${href}/`));
+  const { isMobile, setOpenMobile } = useSidebar();
+  const active = activeIndex(items, pathname);
+  const close = () => isMobile && setOpenMobile(false);
 
   return (
     <nav aria-label={label}>
-      <ul className="flex gap-1 overflow-x-auto px-4 pb-2 lg:flex-col lg:overflow-visible lg:px-3 lg:pb-0">
+      <SidebarMenu className="gap-px">
         {items.map((item, i) => {
-          const active = isActive(item.href, i);
+          const isActive = i === active;
+          const child = item.children?.find((c) => c.href === pathname);
           return (
-            <li key={item.href} className="shrink-0">
-              <Link
-                href={item.href}
-                aria-current={active ? "page" : undefined}
-                className={`flex items-center gap-3 rounded-xl px-3 py-2 text-sm font-medium transition focus-visible:outline-2 focus-visible:outline-teal-600 ${
-                  active ? "bg-teal-50 text-teal-800" : "text-slate-600 hover:bg-slate-100 hover:text-slate-900"
-                }`}
-              >
-                <span className={`[&>svg]:size-5 ${active ? "text-teal-600" : "text-slate-400"}`}>{item.icon}</span>
-                {item.label}
-              </Link>
-            </li>
+            <SidebarMenuItem key={item.href}>
+              <SidebarMenuButton asChild isActive={isActive && !item.children}>
+                <Link href={item.children ? item.children[0].href : item.href}
+                  aria-current={isActive && !item.children ? "page" : undefined} onClick={close}
+                  className={isActive && item.children ? "font-semibold text-foreground" : undefined}>
+                  {item.icon}
+                  <span>{item.label}</span>
+                </Link>
+              </SidebarMenuButton>
+              {item.children && (
+                <SidebarMenuSub>
+                  {item.children.map((c) => (
+                    <SidebarMenuSubItem key={c.href}>
+                      <SidebarMenuSubButton asChild isActive={c === child}>
+                        <Link href={c.href} aria-current={c === child ? "page" : undefined} onClick={close}>
+                          {c.icon}
+                          <span>{c.label}</span>
+                        </Link>
+                      </SidebarMenuSubButton>
+                    </SidebarMenuSubItem>
+                  ))}
+                </SidebarMenuSub>
+              )}
+            </SidebarMenuItem>
           );
         })}
-      </ul>
+      </SidebarMenu>
     </nav>
+  );
+}
+
+/** Breadcrumb of the top bar: area, then the current section (and sub-page). */
+export function Crumbs({ area, items }: { area: string; items: NavItem[] }) {
+  const pathname = usePathname();
+  const current = items[activeIndex(items, pathname)];
+  const child = current?.children?.find((c) => c.href === pathname);
+  const sep = <span aria-hidden="true" className="text-xs text-fg-4 max-sm:hidden">/</span>;
+  return (
+    <div className="flex min-w-0 items-center gap-2 text-ui text-fg-2">
+      <span className="truncate max-sm:hidden">{area}</span>
+      {current && (
+        <>
+          {sep}
+          <span className={child ? "truncate max-sm:hidden" : "truncate font-medium text-foreground"}>{current.label}</span>
+        </>
+      )}
+      {child && (
+        <>
+          {sep}
+          <span className="truncate font-medium text-foreground">{child.label}</span>
+        </>
+      )}
+    </div>
   );
 }

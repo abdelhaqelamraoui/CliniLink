@@ -1,6 +1,10 @@
 import { AgendaTable } from "@/components/doctor/agenda-table";
 import { CalendarIcon, CheckIcon, QueueIcon, UserIcon } from "@/components/icons";
-import { ButtonLink, Card, CardHeader, PageHeader, Stat } from "@/components/ui";
+import Link from "next/link";
+import { PageHeader } from "@/components/common/page-header";
+import { Stat, StatGrid } from "@/components/common/stat";
+import { Button } from "@/components/ui/button";
+import { Card, CardHeader, CardTitle } from "@/components/ui/card";
 import { getDictionary, getLocale } from "@/i18n/get-dictionary";
 import { listDoctorAppointments } from "@/lib/api/appointments";
 import { todayIso } from "@/lib/api/mock-data";
@@ -24,16 +28,16 @@ export default async function DoctorToday() {
       <PageHeader
         title={fill(d.title, { name: `Dr. ${session.user.lastName}` })}
         subtitle={`${d.subtitle} ${formatDate(locale, todayIso(), "long")}`}
-        actions={<ButtonLink href={`/${locale}/doctor/queue`}><QueueIcon className="size-4" />{d.openQueue}</ButtonLink>}
+        actions={<Button asChild><Link href={`/${locale}/doctor/queue`}><QueueIcon />{d.openQueue}</Link></Button>}
       />
-      <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
-        <Stat label={d.stats.appointments} value={active.length} icon={<CalendarIcon className="size-6" />} />
-        <Stat label={d.stats.checkedIn} value={active.filter((a) => a.status === "CHECKED_IN").length} icon={<UserIcon className="size-6" />} tone="sky" />
-        <Stat label={d.stats.waiting} value={queue.waiting_count} icon={<QueueIcon className="size-6" />} tone="amber" />
-        <Stat label={d.stats.done} value={active.filter((a) => a.status === "COMPLETED").length} icon={<CheckIcon className="size-6" />} tone="emerald" />
-      </div>
-      <Card>
-        <CardHeader title={d.agenda} icon={<CalendarIcon className="size-5" />} />
+      <StatGrid>
+        <Stat label={d.stats.appointments} value={active.length} icon={<CalendarIcon />} />
+        <Stat label={d.stats.checkedIn} value={active.filter((a) => a.status === "CHECKED_IN").length} icon={<UserIcon />} />
+        <Stat label={d.stats.waiting} value={queue.waiting_count} icon={<QueueIcon />} />
+        <Stat label={d.stats.done} value={active.filter((a) => a.status === "COMPLETED").length} icon={<CheckIcon />} />
+      </StatGrid>
+      <Card className="overflow-hidden">
+        <CardHeader><CalendarIcon /><CardTitle>{d.agenda}</CardTitle></CardHeader>
         <AgendaTable initial={agenda} session={clientSession(session)} locale={locale}
           t={{ today: d, appointmentStatus: t.appointmentStatus, errors: t.common.errors }} />
       </Card>

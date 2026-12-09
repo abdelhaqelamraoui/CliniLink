@@ -1,18 +1,20 @@
 import Link from "next/link";
 import type { ReactNode } from "react";
-import type { Locale } from "@/i18n/config";
+import { Separator } from "@/components/ui/separator";
+import { Sidebar, SidebarContent, SidebarFooter, SidebarGroup, SidebarGroupLabel, SidebarHeader, SidebarInset, SidebarProvider, SidebarTrigger } from "@/components/ui/sidebar";
+import { localeInfo, type Locale } from "@/i18n/config";
 import type { Dictionary } from "@/i18n/dictionaries/en";
 import type { Role } from "@/lib/api/types";
 import { canManageUsers } from "@/lib/api/users";
 import { fullName, type Session } from "@/lib/session";
 import { AccountButton } from "../account/account-button";
 import {
-  BuildingIcon, CalendarIcon, ChartIcon, ClockIcon, HomeIcon, InfoIcon, LogOutIcon, QueueIcon, ReportIcon,
-  SearchIcon, StethoscopeIcon, UsersIcon,
+  BuildingIcon, CalendarIcon, ChartIcon, ClockIcon, HomeIcon, InfoIcon, QueueIcon, ReportIcon,
+  KeyIcon, SearchIcon, StethoscopeIcon, UserIcon, UsersIcon,
 } from "../icons";
 import { LanguageSwitcher } from "../language-switcher";
 import { Logo } from "../logo";
-import { SideNav, type NavItem } from "./side-nav";
+import { Crumbs, SideNav, type NavItem } from "./side-nav";
 
 export type ShellArea = "patient" | "doctor" | "admin";
 
@@ -43,10 +45,22 @@ function navItems(area: ShellArea, base: string, t: Dictionary["shell"]["nav"], 
     { href: `${base}/admin/doctors`, label: n.doctors, icon: <StethoscopeIcon /> },
     { href: `${base}/admin/facilities`, label: n.facilities, icon: <BuildingIcon /> },
     // Accounts: administrators only (STAFF may not read them).
-    ...(canManageUsers(role) ? [{ href: `${base}/admin/users`, label: n.users, icon: <UsersIcon /> }] : []),
+    ...(canManageUsers(role) ? [{
+      href: `${base}/admin/users`, label: n.users, icon: <UsersIcon />,
+      // Roles & permissions: super administrators only.
+      children: role === "SUPER_ADMIN" ? [
+        { href: `${base}/admin/users`, label: n.usersList, icon: <UserIcon /> },
+        { href: `${base}/admin/users/roles`, label: n.roles, icon: <KeyIcon /> },
+      ] : undefined,
+    }] : []),
   ];
 }
 
+/**
+ * Signed-in layout, after the design template's shell: a sidebar (logo, area menu, account) and a
+ * main panel with a top bar (sidebar toggle, breadcrumb, language). On small screens the sidebar is
+ * a sheet opened from the top bar.
+ */
 export function AppShell({ locale, area, session, t, children }: {
   locale: Locale;
   area: ShellArea;
@@ -58,47 +72,47 @@ export function AppShell({ locale, area, session, t, children }: {
   const base = `/${locale}`;
   const name = fullName(session.user);
   const profileText = { profile: t.profile, accountStatus: t.accountStatus, roles: t.roles, common: t.common };
+  const items = navItems(area, base, t.shell.nav, session.user.role);
+  const rtl = localeInfo[locale].dir === "rtl";
 
   return (
-    <div className="min-h-dvh bg-slate-50 lg:flex">
-      <aside className="sticky top-0 z-20 border-b border-slate-200 bg-white lg:flex lg:h-dvh lg:w-64 lg:shrink-0 lg:flex-col lg:border-e lg:border-b-0">
-        <div className="flex h-16 items-center gap-3 px-4 lg:px-5">
-          <Link href={base} aria-label="CliniLink" className="rounded-lg focus-visible:outline-2 focus-visible:outline-teal-600">
-            <Logo id={`shell-${area}`} />
+    <SidebarProvider className="h-dvh min-h-0 overflow-hidden">
+      <Sidebar side={rtl ? "right" : "left"}>
+        <SidebarHeader>
+          <Link href={base} aria-label="CliniLink"
+            className="flex items-center rounded-md px-1.5 py-1 transition-colors hover:bg-sidebar-accent focus-visible:ring-2 focus-visible:ring-sidebar-ring focus-visible:outline-none">
+            <Logo id={`shell-${area}`} size="sm" />
           </Link>
-          <div className="ms-auto flex items-center gap-2 lg:hidden">
-            <LanguageSwitcher current={locale} label={t.nav.language} />
-            <AccountButton variant="icon" session={session} locale={locale} t={profileText} />
-            <form action="/api/auth/logout" method="post">
-              <button type="submit" aria-label={t.shell.signOut} className="grid size-9 place-items-center rounded-full text-slate-500 hover:bg-slate-100">
-                <LogOutIcon className="size-5 rtl:-scale-x-100" />
-              </button>
-            </form>
-          </div>
-        </div>
-        <p className="hidden px-6 pb-2 text-xs font-semibold uppercase tracking-wider text-slate-400 lg:block">{t.shell.areas[area]}</p>
-        <SideNav items={navItems(area, base, t.shell.nav, session.user.role)} label={t.shell.mainMenu} />
-        <div className="mt-auto hidden space-y-4 border-t border-slate-100 p-4 lg:block">
-          <AccountButton variant="full" session={session} locale={locale} nameLabel={area === "doctor" ? `Dr. ${name}` : name} t={profileText} />
-          <div className="flex items-center justify-between gap-2">
-            <LanguageSwitcher current={locale} label={t.nav.language} />
-            <form action="/api/auth/logout" method="post">
-              <button type="submit" className="inline-flex items-center gap-1.5 rounded-full px-3 py-1.5 text-sm font-medium text-slate-600 hover:bg-slate-100 hover:text-slate-900">
-                <LogOutIcon className="size-4 rtl:-scale-x-100" />
-                {t.shell.signOut}
-              </button>
-            </form>
-          </div>
-        </div>
-      </aside>
+        </SidebarHeader>
+        <SidebarContent className="pt-2">
+          <SidebarGroup>
+            <SidebarGroupLabel>{t.shell.areas[area]}</SidebarGroupLabel>
+            <SideNav items={items} label={t.shell.mainMenu} />
+          </SidebarGroup>
+        </SidebarContent>
+        <SidebarFooter className="border-t border-sidebar-border">
+          <AccountButton session={session} locale={locale} nameLabel={area === "doctor" ? `Dr. ${name}` : name}
+            signOutLabel={t.shell.signOut} t={profileText} />
+        </SidebarFooter>
+      </Sidebar>
 
-      <div className="min-w-0 flex-1">
-        <p className="flex items-center gap-2 border-b border-amber-200 bg-amber-50 px-4 py-2 text-xs font-medium text-amber-900 sm:px-8">
-          <InfoIcon className="size-4 shrink-0" />
-          {t.common.demoBanner}
-        </p>
-        <main className="mx-auto max-w-6xl space-y-8 px-4 py-8 sm:px-8">{children}</main>
-      </div>
-    </div>
+      <SidebarInset className="min-h-0 overflow-hidden">
+        <header className="relative z-10 flex h-14 shrink-0 items-center gap-1.5 border-b bg-card ps-3 pe-3 sm:ps-4">
+          <SidebarTrigger className="text-fg-2 rtl:-scale-x-100" />
+          <Separator orientation="vertical" className="mx-1.5 data-[orientation=vertical]:h-4" />
+          <Crumbs area={t.shell.areas[area]} items={items} />
+          <div className="ms-auto flex items-center gap-1">
+            <LanguageSwitcher current={locale} label={t.nav.language} />
+          </div>
+        </header>
+        <div className="min-h-0 flex-1 overflow-y-auto">
+          <p className="flex items-center gap-2 border-b border-transparent bg-[color-mix(in_srgb,var(--amber)_10%,transparent)] px-4 py-1.5 text-xs font-medium text-warning sm:px-6">
+            <InfoIcon className="size-3.5 shrink-0" />
+            {t.common.demoBanner}
+          </p>
+          <main className="mx-auto w-full max-w-[1160px] animate-rise space-y-6 px-4 pt-7 pb-16 sm:px-6">{children}</main>
+        </div>
+      </SidebarInset>
+    </SidebarProvider>
   );
 }

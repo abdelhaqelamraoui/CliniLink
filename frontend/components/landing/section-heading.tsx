@@ -1,9 +1,17 @@
-export function SectionHeading({ eyebrow, title, subtitle }: { eyebrow: string; title: string; subtitle?: string }) {
+import { cn } from "@/lib/utils";
+
+export function SectionHeading({ eyebrow, title, subtitle, inverted = false }: { eyebrow: string; title: string; subtitle?: string; inverted?: boolean }) {
   return (
     <div className="mx-auto max-w-2xl text-center">
-      <p className="text-sm font-semibold uppercase tracking-wider text-teal-700">{eyebrow}</p>
-      <h2 className="mt-3 text-3xl font-bold tracking-tight text-slate-950 sm:text-4xl">{title}</h2>
-      {subtitle && <p className="mt-4 text-lg leading-8 text-slate-600">{subtitle}</p>}
+      <p className={cn(
+        "inline-flex items-center gap-2 rounded-full px-3 py-1 text-xs font-semibold",
+        inverted ? "bg-white/10 text-mint" : "bg-[color-mix(in_srgb,var(--primary)_9%,transparent)] text-primary",
+      )}>
+        <span className={cn("size-1.5 rounded-full", inverted ? "bg-mint" : "bg-primary")} />
+        {eyebrow}
+      </p>
+      <h2 className={cn("mt-4 text-3xl font-bold tracking-[-0.03em] text-balance sm:text-4xl sm:leading-tight", inverted ? "text-white" : "text-navy")}>{title}</h2>
+      {subtitle && <p className={cn("mt-4 text-base leading-relaxed", inverted ? "text-white/70" : "text-fg-2")}>{subtitle}</p>}
     </div>
   );
 }

@@ -26,6 +26,12 @@ const en = {
     primaryCta: "Find a doctor",
     secondaryCta: "I'm a doctor",
     points: ["No double bookings", "Live queue updates", "Email reminders"],
+    highlights: [
+      { title: "Free for patients", text: "Search, book and follow your queue at no cost." },
+      { title: "Real availability", text: "Slots come straight from each doctor's schedule." },
+      { title: "Secure sign-in", text: "One protected account for every clinic." },
+      { title: "Arabic and English", text: "The whole platform, in your language." },
+    ],
   },
   queueCard: {
     live: "Live",

@@ -1,4 +1,7 @@
+import { Card } from "@/components/ui/card";
 import type { Dictionary } from "@/i18n/dictionaries/en";
+import { cn } from "@/lib/utils";
+import { LiveBadge } from "../common/live-badge";
 import { CalendarIcon, CheckIcon, StethoscopeIcon } from "../icons";
 
 /** Illustration of the live queue a patient sees (mirrors the queue-resource-service data). */
@@ -11,67 +14,63 @@ export function QueueCard({ t }: { t: Dictionary["queueCard"] }) {
   ] as const;
 
   return (
-    <div className="relative mx-auto w-full max-w-md">
-      <div aria-hidden="true" className="absolute -inset-6 -z-10 rounded-[2.5rem] bg-gradient-to-br from-teal-200/60 via-sky-200/40 to-blue-300/50 blur-2xl" />
-
-      <div className="rounded-3xl border border-slate-200 bg-white p-5 pb-12 shadow-xl shadow-slate-900/10 sm:p-6 sm:pb-12">
-        <div className="flex items-center gap-3">
-          <span className="grid size-11 place-items-center rounded-2xl bg-teal-50 text-teal-700">
-            <StethoscopeIcon className="size-6" />
+    <div className="relative mx-auto w-full max-w-md animate-rise [animation-delay:80ms]">
+      <div aria-hidden="true" className="absolute -inset-4 -z-10 rounded-[28px] bg-linear-to-br from-[color-mix(in_srgb,var(--primary)_22%,transparent)] to-[color-mix(in_srgb,var(--brand-mint)_18%,transparent)] blur-2xl" />
+      <Card className="overflow-hidden rounded-2xl shadow-pop">
+        <div className="flex items-center gap-3 border-b px-5 py-4">
+          <span className="grid size-10 place-items-center rounded-full bg-[color-mix(in_srgb,var(--primary)_10%,transparent)] text-primary">
+            <StethoscopeIcon className="size-5" />
           </span>
           <div className="min-w-0">
-            <p className="truncate font-semibold text-slate-900">{t.doctorName}</p>
-            <p className="text-sm text-slate-500">{t.doctorSpecialty}</p>
+            <p className="truncate font-semibold text-navy">{t.doctorName}</p>
+            <p className="text-xs text-fg-3">{t.doctorSpecialty}</p>
           </div>
-          <span className="ms-auto inline-flex items-center gap-1.5 rounded-full bg-emerald-50 px-2.5 py-1 text-xs font-semibold text-emerald-700">
-            <span className="relative flex size-2">
-              <span className="absolute inline-flex size-full animate-ping rounded-full bg-emerald-400 opacity-75" />
-              <span className="relative inline-flex size-2 rounded-full bg-emerald-500" />
-            </span>
-            {t.live}
-          </span>
+          <span className="ms-auto"><LiveBadge label={t.live} /></span>
         </div>
 
-        <div className="mt-5 grid grid-cols-3 gap-2 rounded-2xl bg-slate-50 p-3 text-center">
-          <div>
-            <p className="text-xs text-slate-500">{t.nowServing}</p>
-            <p className="mt-1 text-2xl font-bold tabular-nums text-slate-900">#12</p>
+        <div className="p-5 pb-12">
+          <div className="grid grid-cols-3 overflow-hidden rounded-lg border text-center">
+            <div className="px-2 py-3">
+              <p className="text-xs text-fg-3">{t.nowServing}</p>
+              <p className="mt-1 text-2xl font-semibold tabular-nums">#12</p>
+            </div>
+            <div className="border-x bg-[color-mix(in_srgb,var(--primary)_7%,transparent)] px-2 py-3">
+              <p className="text-xs font-medium text-primary">{t.yourPosition}</p>
+              <p className="mt-1 text-2xl font-semibold tabular-nums text-primary">3</p>
+            </div>
+            <div className="px-2 py-3">
+              <p className="text-xs text-fg-3">{t.estimatedTime}</p>
+              <p className="mt-1 text-2xl font-semibold tabular-nums" dir="ltr">10:30</p>
+            </div>
           </div>
-          <div className="rounded-xl bg-white py-1 shadow-sm ring-1 ring-teal-100">
-            <p className="text-xs font-medium text-teal-700">{t.yourPosition}</p>
-            <p className="mt-1 text-2xl font-bold tabular-nums text-teal-700">3</p>
-          </div>
-          <div>
-            <p className="text-xs text-slate-500">{t.estimatedTime}</p>
-            <p className="mt-1 text-2xl font-bold tabular-nums text-slate-900" dir="ltr">10:30</p>
-          </div>
+          <p className="mt-2 text-center text-xs font-medium text-primary">{t.ahead}</p>
+
+          <ul className="mt-3 space-y-px">
+            {rows.map((r) => (
+              <li
+                key={r.n}
+                className={cn(
+                  "flex h-11 items-center gap-3 rounded-lg px-3",
+                  r.tone === "you" ? "bg-primary text-primary-foreground" : r.tone === "called" ? "bg-[color-mix(in_srgb,var(--blue)_10%,transparent)]" : "text-fg-2",
+                )}
+              >
+                <span className={cn("w-9 font-semibold tabular-nums", r.tone === "you" ? "" : "text-foreground")}>#{r.n}</span>
+                <span className="font-medium">{r.status}</span>
+                <span className={cn("ms-auto tabular-nums", r.tone === "you" ? "text-primary-foreground/80" : "text-fg-3")} dir="ltr">{r.time}</span>
+              </li>
+            ))}
+          </ul>
         </div>
-        <p className="mt-2 text-center text-xs font-medium text-teal-700">{t.ahead}</p>
+      </Card>
 
-        <ul className="mt-4 space-y-2">
-          {rows.map((r) => (
-            <li
-              key={r.n}
-              className={`flex items-center gap-3 rounded-xl px-3 py-2.5 text-sm ${
-                r.tone === "you" ? "bg-teal-600 text-white" : r.tone === "called" ? "bg-sky-50 text-sky-900" : "text-slate-700"
-              }`}
-            >
-              <span className={`w-9 font-semibold tabular-nums ${r.tone === "you" ? "text-white" : "text-slate-900"}`}>#{r.n}</span>
-              <span className="font-medium">{r.status}</span>
-              <span className={`ms-auto tabular-nums ${r.tone === "you" ? "text-teal-50" : "text-slate-500"}`} dir="ltr">{r.time}</span>
-            </li>
-          ))}
-        </ul>
-              </div>
-
-      <div className="absolute -bottom-6 start-[-0.75rem] flex items-center gap-3 rounded-2xl border border-slate-200 bg-white px-4 py-3 shadow-lg shadow-slate-900/10 sm:start-[-2rem]">
-        <span className="grid size-9 place-items-center rounded-full bg-emerald-100 text-emerald-700">
-          <CheckIcon className="size-5" />
+      <div className="absolute -bottom-6 start-[-0.75rem] flex items-center gap-3 rounded-xl bg-card px-4 py-3 shadow-pop sm:start-[-2rem]">
+        <span className="grid size-8 place-items-center rounded-full bg-[color-mix(in_srgb,var(--green)_12%,transparent)] text-success">
+          <CheckIcon className="size-4" />
         </span>
         <div>
-          <p className="text-sm font-semibold text-slate-900">{t.booked}</p>
-          <p className="flex items-center gap-1 text-xs text-slate-500">
-            <CalendarIcon className="size-3.5" />
+          <p className="font-semibold text-navy">{t.booked}</p>
+          <p className="flex items-center gap-1 text-xs text-fg-3">
+            <CalendarIcon className="size-3" />
             {t.bookedDetail}
           </p>
         </div>

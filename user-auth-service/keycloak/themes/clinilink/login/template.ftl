@@ -25,7 +25,8 @@
 
 <#--
   CliniLink login layout: the same look as the frontend's sign-in page (frontend/components/auth/auth-layout.tsx):
-  logo and language switch on top, the form in a white card, a short presentation next to it on wide screens.
+  the form on one side (logo and language switch on top, then the title and the form), a brand panel on the
+  other side on wide screens.
   Based on keycloak.v2's template.ftl (Keycloak 26.8): the <head> is unchanged, only the <body> is CliniLink's.
   Compare with the parent's template.ftl when upgrading Keycloak.
 -->
@@ -154,11 +155,10 @@
     </script>
 </head>
 
-<#-- Pages that start or continue a sign-in or a sign-up get the presentation panel; the others (errors, info, ...) only the card. -->
-<#assign withAside = ["login", "login-username", "login-password", "register", "login-reset-password", "login-verify-email"]?seq_contains(pageId!"")>
 <#assign homeUrl = (client.baseUrl)!"">
 <body id="keycloak-bg" class="cl-body ${properties.kcBodyClass!}" data-page-id="login-${pageId}">
 <div class="cl-page">
+ <div class="cl-form-side">
   <header class="cl-header">
     <#if homeUrl?has_content><a class="cl-brand" href="${homeUrl}" aria-label="CliniLink"><#else><span class="cl-brand"></#if>
       <img class="cl-brand-mark" src="${url.resourcesPath}/img/logo-mark.svg" alt="" width="36" height="36">
@@ -179,11 +179,11 @@
     </#if>
   </header>
 
-  <main class="cl-main<#if withAside> cl-main--split</#if>">
+  <main class="cl-main">
+    <div class="cl-title ${properties.kcLoginMainHeader!}">
+      <h1 class="${properties.kcLoginMainTitle!}" id="kc-page-title"><#nested "header"></h1>
+    </div>
     <div class="cl-card ${properties.kcLoginMain!}">
-      <div class="${properties.kcLoginMainHeader!}">
-        <h1 class="${properties.kcLoginMainTitle!}" id="kc-page-title"><#nested "header"></h1>
-      </div>
       <div class="${properties.kcLoginMainBody!}">
         <#if !(auth?has_content && auth.showUsername() && !auth.showResetCredentials())>
             <#if displayRequiredFields>
@@ -266,23 +266,26 @@
           <@loginFooter.content/>
       </div>
     </div>
-
-    <#if withAside>
-      <aside class="cl-aside">
-        <p class="cl-badge">${msg("clinilinkAsideBadge")}</p>
-        <h2 class="cl-aside-title">${msg("clinilinkAsideTitleStart")} <span>${msg("clinilinkAsideTitleHighlight")}</span></h2>
-        <p class="cl-aside-text">${msg("clinilinkAsideText")}</p>
-        <ul class="cl-points">
-          <#list ["clinilinkAsidePoint1", "clinilinkAsidePoint2", "clinilinkAsidePoint3"] as point>
-            <li>
-              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m5 12.5 4.5 4.5L19 7.5"/></svg>
-              ${msg(point)}
-            </li>
-          </#list>
-        </ul>
-      </aside>
-    </#if>
   </main>
+ </div>
+
+  <#-- The brand panel, as on the frontend's sign-in page (frontend/components/auth/auth-layout.tsx). -->
+  <aside class="cl-aside" aria-hidden="true">
+    <img class="cl-aside-watermark" src="${url.resourcesPath}/img/logo-mark.svg" alt="">
+    <div class="cl-aside-content">
+      <img class="cl-aside-mark" src="${url.resourcesPath}/img/logo-mark.svg" alt="" width="56" height="56">
+      <p class="cl-aside-title">${msg("clinilinkPanelTitle")} <span>${msg("clinilinkPanelHighlight")}</span></p>
+      <p class="cl-aside-text">${msg("clinilinkPanelText")}</p>
+      <ul class="cl-points">
+        <#list ["clinilinkPanelPoint1", "clinilinkPanelPoint2", "clinilinkPanelPoint3"] as point>
+          <li>
+            <span><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M20 6 9 17l-5-5"/></svg></span>
+            ${msg(point)}
+          </li>
+        </#list>
+      </ul>
+    </div>
+  </aside>
 </div>
 </body>
 </html>

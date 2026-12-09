@@ -1,15 +1,15 @@
 import type { Metadata, Viewport } from "next";
-import { Geist, IBM_Plex_Sans_Arabic } from "next/font/google";
+import { Geist, Geist_Mono, Noto_Kufi_Arabic, Noto_Sans_Arabic } from "next/font/google";
+import { Providers } from "@/components/providers";
 import { localeInfo, locales } from "@/i18n/config";
 import { getDictionary, getLocale } from "@/i18n/get-dictionary";
 import "../globals.css";
 
 const geist = Geist({ variable: "--font-geist", subsets: ["latin"] });
-const plexArabic = IBM_Plex_Sans_Arabic({
-  variable: "--font-plex-arabic",
-  subsets: ["arabic"],
-  weight: ["400", "500", "600", "700"],
-});
+const geistMono = Geist_Mono({ variable: "--font-geist-mono", subsets: ["latin"] });
+// Arabic: Noto Sans Arabic for text (clear at small sizes), Noto Kufi Arabic for headings.
+const notoArabic = Noto_Sans_Arabic({ variable: "--font-noto-arabic", subsets: ["arabic"], weight: ["400", "500", "600", "700"] });
+const notoKufi = Noto_Kufi_Arabic({ variable: "--font-noto-kufi", subsets: ["arabic"], weight: ["500", "600", "700"] });
 
 // Only /en and /ar exist; any other first segment is a 404.
 export const dynamicParams = false;
@@ -38,13 +38,16 @@ export async function generateMetadata(): Promise<Metadata> {
   };
 }
 
-export const viewport: Viewport = { themeColor: "#0d9488" };
+export const viewport: Viewport = { themeColor: "#0b7a83" };
 
 export default async function RootLayout({ children }: LayoutProps<"/[lang]">) {
   const locale = await getLocale();
+  const dir = localeInfo[locale].dir;
   return (
-    <html lang={locale} dir={localeInfo[locale].dir} className={`${geist.variable} ${plexArabic.variable} antialiased`}>
-      <body className="flex min-h-dvh flex-col">{children}</body>
+    <html lang={locale} dir={dir} className={`${geist.variable} ${geistMono.variable} ${notoArabic.variable} ${notoKufi.variable} antialiased`}>
+      <body className="flex min-h-dvh flex-col">
+        <Providers dir={dir}>{children}</Providers>
+      </body>
     </html>
   );
 }

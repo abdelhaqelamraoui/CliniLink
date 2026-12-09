@@ -1,20 +1,11 @@
 import type { Locale } from "@/i18n/config";
 import type { Dictionary } from "@/i18n/dictionaries/en";
-import type { Appointment, AppointmentStatus } from "@/lib/api/types";
+import type { Appointment } from "@/lib/api/types";
 import { formatDate, formatTime, initials } from "@/lib/format";
-import { Avatar, Badge, type Tone } from "../ui";
+import { Badge } from "@/components/ui/badge";
+import { PersonAvatar } from "../common/person-avatar";
+import { appointmentTone } from "../common/status";
 import { ClockIcon, MapPinIcon } from "../icons";
-
-export const statusTone: Record<AppointmentStatus, Tone> = {
-  CONFIRMED: "teal",
-  CHECKED_IN: "sky",
-  COMPLETED: "emerald",
-  CANCELLED: "rose",
-  AUTO_CANCELLED_LATE: "rose",
-  CANCELLED_DOCTOR_ABSENT: "rose",
-  NO_SHOW: "amber",
-  EXPIRED: "slate",
-};
 
 /** Doctor, date, place and status of one appointment. */
 export function AppointmentSummary({ a, locale, t }: {
@@ -23,21 +14,21 @@ export function AppointmentSummary({ a, locale, t }: {
   t: Pick<Dictionary, "specialties" | "appointmentStatus">;
 }) {
   return (
-    <div className="flex min-w-0 items-start gap-4">
-      <Avatar initials={initials(a.doctorName)} className="size-12 text-base" />
+    <div className="flex min-w-0 items-start gap-3">
+      <PersonAvatar initials={initials(a.doctorName)} size="lg" />
       <div className="min-w-0 flex-1">
         <div className="flex flex-wrap items-center gap-2">
-          <p className="font-semibold text-slate-900">{a.doctorName}</p>
-          <Badge tone={statusTone[a.status]}>{t.appointmentStatus[a.status]}</Badge>
+          <p className="font-medium">{a.doctorName}</p>
+          <Badge variant={appointmentTone[a.status]}>{t.appointmentStatus[a.status]}</Badge>
         </div>
-        <p className="text-sm text-slate-500">{t.specialties[a.specialty]}</p>
-        <p className="mt-2 flex flex-wrap items-center gap-x-4 gap-y-1 text-sm text-slate-700">
+        <p className="text-ui text-fg-3">{t.specialties[a.specialty]}</p>
+        <p className="mt-1.5 flex flex-wrap items-center gap-x-4 gap-y-1 text-ui text-fg-2">
           <span className="inline-flex items-center gap-1.5">
-            <ClockIcon className="size-4 text-slate-400" />
-            {formatDate(locale, a.start)} · <span dir="ltr">{formatTime(a.start)}</span>
+            <ClockIcon className="size-3.5 text-fg-4" />
+            {formatDate(locale, a.start)} · <span dir="ltr" className="tabular-nums">{formatTime(a.start)}</span>
           </span>
           <span className="inline-flex items-center gap-1.5">
-            <MapPinIcon className="size-4 text-slate-400" />
+            <MapPinIcon className="size-3.5 text-fg-4" />
             {a.facilityName}
           </span>
         </p>

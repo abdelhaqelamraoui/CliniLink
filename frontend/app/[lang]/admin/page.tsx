@@ -1,6 +1,9 @@
 import { QueueSummary, queueKey } from "@/components/admin/queue-summary";
 import { CalendarIcon, ClockIcon, QueueIcon, StethoscopeIcon, XIcon } from "@/components/icons";
-import { ButtonLink, PageHeader, Stat } from "@/components/ui";
+import Link from "next/link";
+import { PageHeader, SectionTitle } from "@/components/common/page-header";
+import { Stat, StatGrid } from "@/components/common/stat";
+import { Button } from "@/components/ui/button";
 import { getDictionary, getLocale } from "@/i18n/get-dictionary";
 import { getOverview } from "@/lib/api/admin";
 import { listQueues } from "@/lib/api/queues";
@@ -18,19 +21,18 @@ export default async function AdminOverview() {
   return (
     <>
       <PageHeader title={o.title} subtitle={o.subtitle} />
-      <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-5">
-        <Stat label={o.stats.appointmentsToday} value={overview.appointmentsToday} icon={<CalendarIcon className="size-6" />} />
-        <Stat label={o.stats.patientsWaiting} value={overview.patientsWaiting} icon={<QueueIcon className="size-6" />} tone="amber" />
-        <Stat label={o.stats.activeDoctors} value={overview.activeDoctors} icon={<StethoscopeIcon className="size-6" />} tone="sky" />
-        <Stat label={o.stats.cancellations} value={overview.cancellationsToday} icon={<XIcon className="size-6" />} tone="rose" />
-        <Stat label={o.stats.avgWait} value={fill(t.common.minutes, { n: overview.averageWaitMinutes })} icon={<ClockIcon className="size-6" />} tone="emerald" />
-      </div>
-      <section className="space-y-4">
-        <div className="flex items-center justify-between">
-          <h2 className="text-lg font-semibold text-slate-900">{o.queuesNow}</h2>
-          <ButtonLink href={`/${locale}/admin/queues`} variant="secondary" size="sm">{o.openBoard}</ButtonLink>
-        </div>
-        <div className="grid gap-4 md:grid-cols-3">
+      <StatGrid>
+        <Stat label={o.stats.appointmentsToday} value={overview.appointmentsToday} icon={<CalendarIcon />} />
+        <Stat label={o.stats.patientsWaiting} value={overview.patientsWaiting} icon={<QueueIcon />} />
+        <Stat label={o.stats.activeDoctors} value={overview.activeDoctors} icon={<StethoscopeIcon />} />
+        <Stat label={o.stats.cancellations} value={overview.cancellationsToday} icon={<XIcon />} />
+        <Stat label={o.stats.avgWait} value={fill(t.common.minutes, { n: overview.averageWaitMinutes })} icon={<ClockIcon />} />
+      </StatGrid>
+      <section className="space-y-3">
+        <SectionTitle action={<Button asChild variant="outline" size="sm"><Link href={`/${locale}/admin/queues`}>{o.openBoard}</Link></Button>}>
+          {o.queuesNow}
+        </SectionTitle>
+        <div className="grid gap-3 md:grid-cols-3">
           {busiest.map((q) => <QueueSummary key={queueKey(q)} queue={q} name={queueOwnerName(q)} locale={locale} t={t.admin.queues} />)}
         </div>
       </section>

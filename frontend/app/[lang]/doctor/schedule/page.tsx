@@ -1,5 +1,5 @@
 import { AbsencesEditor, PriceForm, WorkingHoursForm } from "@/components/doctor/schedule-forms";
-import { PageHeader } from "@/components/ui";
+import { PageHeader } from "@/components/common/page-header";
 import { getDictionary, getLocale } from "@/i18n/get-dictionary";
 import { getWorkingHours, listAbsences } from "@/lib/api/availability";
 import { getDoctor } from "@/lib/api/doctors";
@@ -13,9 +13,9 @@ export default async function SchedulePage() {
   return (
     <>
       <PageHeader title={t.doctor.schedule.title} subtitle={t.doctor.schedule.subtitle} />
-      <div className="grid gap-6 lg:grid-cols-2">
+      <div className="grid items-start gap-4 lg:grid-cols-2">
         <WorkingHoursForm doctorId={id} initial={hours} t={text} />
-        <div className="space-y-6">
+        <div className="space-y-4">
           <PriceForm doctorId={id} initial={doctor?.price ?? 0} t={text} />
           <AbsencesEditor doctorId={id} initial={absences} locale={locale} t={text} />
         </div>

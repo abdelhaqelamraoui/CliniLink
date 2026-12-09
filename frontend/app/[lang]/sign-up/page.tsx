@@ -5,7 +5,7 @@ import { getDictionary, getLocale } from "@/i18n/get-dictionary";
 export default async function SignUpPage() {
   const [locale, t] = await Promise.all([getLocale(), getDictionary()]);
   return (
-    <AuthLayout locale={locale} languageLabel={t.nav.language} title={t.auth.signUpTitle} subtitle={t.auth.signUpSubtitle}>
+    <AuthLayout locale={locale} languageLabel={t.nav.language} title={t.auth.signUpTitle} subtitle={t.auth.signUpSubtitle} panel={t.auth.panel}>
       <SignUpForm locale={locale} t={t.auth} />
     </AuthLayout>
   );

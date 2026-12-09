@@ -1,41 +1,49 @@
 import Link from "next/link";
+import { Button } from "@/components/ui/button";
 import type { Locale } from "@/i18n/config";
 import type { Dictionary } from "@/i18n/dictionaries/en";
-import { ArrowIcon, CheckIcon } from "../icons";
+import { ArrowIcon, CalendarIcon, CheckIcon, LanguagesIcon, ShieldIcon, StethoscopeIcon } from "../icons";
 import { QueueCard } from "./queue-card";
+
+const highlightIcons = [StethoscopeIcon, CalendarIcon, ShieldIcon, LanguagesIcon];
 
 export function Hero({ locale, t, card }: { locale: Locale; t: Dictionary["hero"]; card: Dictionary["queueCard"] }) {
   return (
-    <section className="relative overflow-hidden">
-      <div aria-hidden="true" className="absolute inset-0 -z-10 bg-[radial-gradient(60rem_30rem_at_50%_-10%,theme(colors.teal.50),transparent)]" />
-      <div aria-hidden="true" className="absolute inset-0 -z-10 bg-[linear-gradient(to_right,theme(colors.slate.100)_1px,transparent_1px),linear-gradient(to_bottom,theme(colors.slate.100)_1px,transparent_1px)] bg-[size:3.5rem_3.5rem] [mask-image:radial-gradient(ellipse_at_top,black_30%,transparent_75%)]" />
+    <section className="relative isolate overflow-hidden">
+      {/* Soft teal glow and a faint dot grid behind the hero. */}
+      <div aria-hidden="true" className="absolute inset-0 -z-10 bg-[radial-gradient(60rem_32rem_at_85%_-10%,color-mix(in_srgb,var(--primary)_16%,transparent),transparent_70%),radial-gradient(40rem_24rem_at_0%_10%,color-mix(in_srgb,var(--brand-mint)_14%,transparent),transparent_70%)]" />
+      <div aria-hidden="true" className="absolute inset-0 -z-10 bg-[radial-gradient(var(--border-strong)_1px,transparent_1px)] bg-size-[22px_22px] opacity-50 [mask-image:linear-gradient(to_bottom,black,transparent_85%)]" />
 
-      <div className="mx-auto grid max-w-6xl items-center gap-16 px-4 pb-24 pt-14 sm:px-6 sm:pt-20 lg:grid-cols-[1.1fr_1fr] lg:gap-12 lg:pb-28">
-        <div className="text-center lg:text-start">
-          <p className="inline-flex items-center gap-2 rounded-full border border-teal-200 bg-white/80 px-3 py-1 text-sm font-medium text-teal-800 shadow-sm">
-            <span className="size-1.5 rounded-full bg-teal-500" />
+      <div className="mx-auto grid max-w-6xl items-center gap-16 px-4 pt-16 pb-20 sm:px-6 sm:pt-24 lg:grid-cols-[1.05fr_1fr] lg:gap-14 lg:pb-28">
+        <div className="animate-rise text-center lg:text-start">
+          <p className="inline-flex items-center gap-2 rounded-full border border-[color-mix(in_srgb,var(--primary)_22%,transparent)] bg-card/80 py-1 ps-1 pe-3.5 text-xs font-medium text-fg-2 shadow-xs backdrop-blur">
+            <span className="rounded-full bg-primary px-2 py-0.5 text-2xs font-semibold text-primary-foreground">CliniLink</span>
             {t.badge}
           </p>
-          <h1 className="mt-6 text-4xl font-bold tracking-tight text-slate-950 sm:text-5xl lg:text-6xl lg:leading-[1.08]">
+          <h1 className="mt-7 text-4xl font-bold tracking-[-0.04em] text-balance text-navy sm:text-5xl lg:text-[3.6rem] lg:leading-[1.05]">
             {t.titleStart}{" "}
-            <span className="bg-gradient-to-r from-teal-600 to-blue-600 bg-clip-text text-transparent">{t.titleHighlight}</span>
+            <span className="bg-linear-to-r from-primary to-[#16a39a] bg-clip-text text-transparent rtl:bg-linear-to-l">{t.titleHighlight}</span>
           </h1>
-          <p className="mx-auto mt-6 max-w-xl text-lg leading-8 text-slate-600 lg:mx-0">{t.subtitle}</p>
+          <p className="mx-auto mt-6 max-w-xl text-lg leading-relaxed text-fg-2 lg:mx-0">{t.subtitle}</p>
 
-          <div className="mt-9 flex flex-col items-center gap-3 sm:flex-row sm:justify-center lg:justify-start">
-            <Link href={`/${locale}/patient/doctors`} className="group inline-flex w-full items-center justify-center gap-2 rounded-full bg-teal-600 px-6 py-3 text-base font-semibold text-white shadow-lg shadow-teal-600/25 transition hover:bg-teal-700 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-teal-600 sm:w-auto">
-              {t.primaryCta}
-              <ArrowIcon className="size-5 transition group-hover:translate-x-0.5 rtl:-scale-x-100 rtl:group-hover:-translate-x-0.5" />
-            </Link>
-            <a href="#for-doctors" className="inline-flex w-full items-center justify-center rounded-full border border-slate-300 bg-white px-6 py-3 text-base font-semibold text-slate-800 transition hover:border-slate-400 hover:bg-slate-50 sm:w-auto">
-              {t.secondaryCta}
-            </a>
+          <div className="mt-10 flex flex-col items-center gap-3 sm:flex-row sm:justify-center lg:justify-start">
+            <Button asChild size="lg" className="group w-full shadow-[0_8px_20px_-8px_color-mix(in_srgb,var(--primary)_70%,transparent)] sm:w-auto">
+              <Link href={`/${locale}/patient/doctors`}>
+                {t.primaryCta}
+                <ArrowIcon className="transition-transform group-hover:translate-x-0.5 rtl:-scale-x-100 rtl:group-hover:-translate-x-0.5" />
+              </Link>
+            </Button>
+            <Button asChild size="lg" variant="outline" className="w-full sm:w-auto">
+              <a href="#for-doctors"><StethoscopeIcon />{t.secondaryCta}</a>
+            </Button>
           </div>
 
-          <ul className="mt-9 flex flex-wrap justify-center gap-x-6 gap-y-2 text-sm text-slate-600 lg:justify-start">
+          <ul className="mt-9 flex flex-wrap justify-center gap-x-6 gap-y-2.5 text-ui text-fg-2 lg:justify-start">
             {t.points.map((p) => (
-              <li key={p} className="flex items-center gap-1.5">
-                <CheckIcon className="size-4 text-teal-600" />
+              <li key={p} className="flex items-center gap-2">
+                <span className="grid size-5 place-items-center rounded-full bg-[color-mix(in_srgb,var(--green)_13%,transparent)] text-success">
+                  <CheckIcon className="size-3" strokeWidth={2.6} />
+                </span>
                 {p}
               </li>
             ))}
@@ -43,6 +51,26 @@ export function Hero({ locale, t, card }: { locale: Locale; t: Dictionary["hero"
         </div>
 
         <QueueCard t={card} />
+      </div>
+
+      {/* Highlights strip */}
+      <div className="mx-auto max-w-6xl px-4 pb-16 sm:px-6">
+        <ul className="grid gap-px overflow-hidden rounded-xl border bg-border shadow-card sm:grid-cols-2 lg:grid-cols-4">
+          {t.highlights.map((h, i) => {
+            const Icon = highlightIcons[i % highlightIcons.length];
+            return (
+              <li key={h.title} className="flex items-start gap-3.5 bg-card p-5">
+                <span className="grid size-10 shrink-0 place-items-center rounded-lg bg-[color-mix(in_srgb,var(--primary)_10%,transparent)] text-primary">
+                  <Icon className="size-5" />
+                </span>
+                <div>
+                  <p className="font-semibold text-navy">{h.title}</p>
+                  <p className="mt-0.5 text-ui leading-snug text-fg-3">{h.text}</p>
+                </div>
+              </li>
+            );
+          })}
+        </ul>
       </div>
     </section>
   );

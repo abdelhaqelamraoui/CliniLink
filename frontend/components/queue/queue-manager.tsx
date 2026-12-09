@@ -9,8 +9,13 @@ import { errorMessage } from "@/lib/errors";
 import { fill, formatTime } from "@/lib/format";
 import { ALLOWED_TRANSITIONS } from "@/lib/queue-rules";
 import type { Session } from "@/lib/session";
-import { Badge, Button, Card, CardHeader, EmptyState, Notice, buttonClass } from "../ui";
-import { CheckIcon, MonitorIcon, QueueIcon, StethoscopeIcon } from "../icons";
+import { Badge } from "@/components/ui/badge";
+import { Button } from "@/components/ui/button";
+import { Card, CardAction, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { EmptyState } from "../common/empty-state";
+import { Notice } from "../common/notice";
+import { IconAction } from "../common/row-actions";
+import { CheckIcon, MonitorIcon, QueueIcon, StethoscopeIcon, TrashIcon } from "../icons";
 
 export interface QueueManagerText {
   queue: Dictionary["doctor"]["queue"];
@@ -53,23 +58,23 @@ export function QueueManager({ initial, session, t, screenHref }: {
   const can = (entry: EntryView, status: EntryStatus) => ALLOWED_TRANSITIONS[entry.status].includes(status);
 
   return (
-    <div className="grid gap-6 lg:grid-cols-5">
+    <div className="grid items-start gap-4 lg:grid-cols-5">
       <Card className="lg:col-span-2">
-        <CardHeader title={t.queue.nowServing} icon={<StethoscopeIcon className="size-5" />} />
-        <div className="space-y-3 p-5">
-          {queue.current.length === 0 && <p className="text-sm text-slate-500">{t.queue.nobodyServing}</p>}
+        <CardHeader><StethoscopeIcon /><CardTitle>{t.queue.nowServing}</CardTitle></CardHeader>
+        <CardContent className="flex flex-col gap-3">
+          {queue.current.length === 0 && <p className="text-fg-3">{t.queue.nobodyServing}</p>}
           {queue.current.map((e) => (
-            <div key={e.entry_id} className="rounded-xl border border-teal-200 bg-teal-50/60 p-4">
+            <div key={e.entry_id} className="rounded-md border border-[color-mix(in_srgb,var(--primary)_30%,transparent)] bg-[color-mix(in_srgb,var(--primary)_6%,transparent)] p-3">
               <div className="flex items-center gap-2">
-                <p className="font-semibold text-slate-900">{e.patient_name ?? `#${e.entry_id.slice(-4)}`}</p>
-                <Badge tone={e.status === "CALLED" ? "sky" : "teal"} className="ms-auto">{t.entryStatus[e.status]}</Badge>
+                <p className="font-semibold">{e.patient_name ?? `#${e.entry_id.slice(-4)}`}</p>
+                <Badge variant={e.status === "CALLED" ? "blue" : "accent"} className="ms-auto">{t.entryStatus[e.status]}</Badge>
               </div>
-              <p className="mt-1 text-sm text-slate-600"><span dir="ltr">{formatTime(e.scheduled_start)}</span></p>
-              <div className="mt-3 flex flex-wrap gap-2">
+              <p className="mt-0.5 text-ui text-fg-2"><span dir="ltr" className="tabular-nums">{formatTime(e.scheduled_start)}</span></p>
+              <div className="mt-3 flex flex-wrap gap-1.5">
                 {can(e, "IN_CONSULTATION") && <Button size="sm" disabled={busy !== null} onClick={() => move(e, "IN_CONSULTATION")}>{t.queue.start}</Button>}
-                {can(e, "DONE") && <Button size="sm" disabled={busy !== null} onClick={() => move(e, "DONE")}><CheckIcon className="size-4" />{t.queue.finish}</Button>}
-                {can(e, "WAITING") && <Button size="sm" variant="secondary" disabled={busy !== null} onClick={() => move(e, "WAITING")}>{t.queue.backToWaiting}</Button>}
-                {can(e, "REMOVED") && <Button size="sm" variant="danger" disabled={busy !== null} onClick={() => move(e, "REMOVED")}>{t.queue.remove}</Button>}
+                {can(e, "DONE") && <Button size="sm" disabled={busy !== null} onClick={() => move(e, "DONE")}><CheckIcon />{t.queue.finish}</Button>}
+                {can(e, "WAITING") && <Button size="sm" variant="outline" disabled={busy !== null} onClick={() => move(e, "WAITING")}>{t.queue.backToWaiting}</Button>}
+                {can(e, "REMOVED") && <Button size="sm" variant="ghost-destructive" disabled={busy !== null} onClick={() => move(e, "REMOVED")}>{t.queue.remove}</Button>}
               </div>
             </div>
           ))}
@@ -81,38 +86,36 @@ export function QueueManager({ initial, session, t, screenHref }: {
           >
             {busy === "next" ? t.queue.calling : t.queue.callNext}
           </Button>
-          {error && <Notice tone="rose">{error}</Notice>}
+          {error && <Notice tone="destructive">{error}</Notice>}
           {screenHref && (
-            <Link href={screenHref} target="_blank" className={buttonClass({ variant: "ghost", size: "sm" }, "w-full")}>
-              <MonitorIcon className="size-4" />
-              {t.queue.screen}
-            </Link>
+            <Button asChild variant="ghost" size="sm" className="w-full">
+              <Link href={screenHref} target="_blank"><MonitorIcon />{t.queue.screen}</Link>
+            </Button>
           )}
-        </div>
+        </CardContent>
       </Card>
 
-      <Card className="lg:col-span-3">
-        <CardHeader
-          title={t.queue.waiting}
-          icon={<QueueIcon className="size-5" />}
-          action={<Badge tone="teal">{fill(t.queue.waitingCount, { n: queue.waiting_count })}</Badge>}
-        />
+      <Card className="overflow-hidden lg:col-span-3">
+        <CardHeader>
+          <QueueIcon />
+          <CardTitle>{t.queue.waiting}</CardTitle>
+          <CardAction><Badge>{fill(t.queue.waitingCount, { n: queue.waiting_count })}</Badge></CardAction>
+        </CardHeader>
         {queue.waiting.length === 0 ? (
-          <EmptyState icon={<QueueIcon className="size-6" />} title={t.queue.empty} />
+          <EmptyState icon={<QueueIcon />} title={t.queue.empty} />
         ) : (
-          <ol className="divide-y divide-slate-100">
+          <ol className="divide-y divide-divider">
             {queue.waiting.map((e) => (
-              <li key={e.entry_id} className="flex items-center gap-4 px-5 py-3">
-                <span className="w-8 text-center text-lg font-bold tabular-nums text-slate-400">{e.position}</span>
+              <li key={e.entry_id} className="flex min-h-12 items-center gap-3 px-4 py-2 transition-colors hover:bg-surface-2">
+                <span className="w-7 text-center text-base font-semibold tabular-nums text-fg-4">{e.position}</span>
                 <div className="min-w-0 flex-1">
-                  <p className="truncate font-medium text-slate-900">{e.patient_name ?? `#${e.entry_id.slice(-4)}`}</p>
-                  <p className="text-sm text-slate-500"><span dir="ltr">{formatTime(e.scheduled_start)}</span></p>
+                  <p className="truncate font-medium">{e.patient_name ?? `#${e.entry_id.slice(-4)}`}</p>
+                  <p className="text-xs text-fg-3"><span dir="ltr" className="tabular-nums">{formatTime(e.scheduled_start)}</span></p>
                 </div>
-                <Badge tone={e.checked_in ? "emerald" : "slate"}>{e.checked_in ? t.queue.checkedIn : t.queue.notArrived}</Badge>
+                <Badge variant={e.checked_in ? "green" : "default"}>{e.checked_in ? t.queue.checkedIn : t.queue.notArrived}</Badge>
                 {can(e, "REMOVED") && (
-                  <Button size="sm" variant="ghost" disabled={busy !== null} onClick={() => move(e, "REMOVED")} aria-label={`${t.queue.remove}: ${e.patient_name ?? ""}`}>
-                    {t.queue.remove}
-                  </Button>
+                  <IconAction label={`${t.queue.remove}: ${e.patient_name ?? `#${e.entry_id.slice(-4)}`}`} icon={<TrashIcon />} tone="danger"
+                    disabled={busy !== null} onClick={() => move(e, "REMOVED")} />
                 )}
               </li>
             ))}
