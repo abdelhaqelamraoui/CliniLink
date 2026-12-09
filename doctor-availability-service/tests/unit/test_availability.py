@@ -66,3 +66,16 @@ def test_reject_negative_slot_duration():
             end_time=time(17, 0),
             slot_duration=-30,
         )
+
+
+def test_availability_is_immutable():
+    availability = Availability(
+        id=uuid4(),
+        day=DayOfWeek.MONDAY,
+        start_time=time(9, 0),
+        end_time=time(17, 0),
+        slot_duration=30,
+    )
+
+    with pytest.raises(AttributeError):
+        availability.start_time = time(10, 0)

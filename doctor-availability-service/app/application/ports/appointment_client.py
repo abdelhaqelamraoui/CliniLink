@@ -1,27 +1,28 @@
 from abc import ABC, abstractmethod
-from uuid import UUID
 
-from app.domain.entities.availability import Availability
+from app.application.dto.availability_change import (
+    AvailabilityChangeRequest,
+    AvailabilityChangeResult,
+    ReservedAppointmentsPage,
+    ReservedAppointmentsRequest,
+)
 
 
 class AppointmentClient(ABC):
-    """Port for managing conflicting appointments through MS3."""
+    """Port for communicating with MS3's appointment management service."""
 
     @abstractmethod
-    def cancel_conflicting_appointments(
+    def get_reserved_appointments(
         self,
-        doctor_id: UUID,
-        availability_rules: list[Availability],
-    ) -> list[UUID]:
-        """Cancel confirmed appointments incompatible with the proposed schedule.
+        request: ReservedAppointmentsRequest,
+    ) -> ReservedAppointmentsPage:
+        """Retrieve one page of future RESERVED appointments for a doctor."""
+        raise NotImplementedError
 
-        availability_rules represents the doctor's complete resulting
-        weekly availability, not only the rule being changed.
-
-        Returns the IDs of appointments successfully cancelled.
-        Returns an empty list when no confirmed appointments conflict.
-        Raises an exception if the cancellations cannot be completed.
-
-        MS3 must coordinate this operation safely with concurrent bookings.
-        """
+    @abstractmethod
+    def cancel_appointments(
+        self,
+        request: AvailabilityChangeRequest,
+    ) -> AvailabilityChangeResult:
+        """Request atomic, idempotent cancellation of specified appointments."""
         raise NotImplementedError

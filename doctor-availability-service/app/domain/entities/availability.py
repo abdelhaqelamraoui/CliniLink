@@ -14,7 +14,7 @@ class DayOfWeek(StrEnum):
     SUNDAY = "Sunday"
 
 
-@dataclass(slots=True)
+@dataclass(frozen=True, slots=True)
 class Availability:
     """Doctor working-hours rule based on Figure 3.2."""
 

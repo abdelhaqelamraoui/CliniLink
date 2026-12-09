@@ -1,7 +1,6 @@
 from uuid import UUID
 
 from app.application.ports.absence_repository import AbsenceRepository
-from app.application.ports.appointment_client import AppointmentClient
 from app.application.ports.availability_repository import AvailabilityRepository
 from app.application.ports.doctor_repository import DoctorRepository
 from app.application.ports.event_publisher import EventPublisher
@@ -21,13 +20,11 @@ class DoctorService:
         doctor_repository: DoctorRepository,
         availability_repository: AvailabilityRepository,
         absence_repository: AbsenceRepository,
-        appointment_client: AppointmentClient,
         event_publisher: EventPublisher,
     ) -> None:
         self.doctor_repository = doctor_repository
         self.availability_repository = availability_repository
         self.absence_repository = absence_repository
-        self.appointment_client = appointment_client
         self.event_publisher = event_publisher
 
     def search(self, criteria: DoctorSearchCriteria) -> list[Doctor]:
@@ -39,20 +36,13 @@ class DoctorService:
         doctor_id: UUID,
         slot: Availability,
     ) -> None:
-        """Add a working-hours rule after MS3 handles conflicting appointments."""
+        """Persist a new rule after schedule-change approval."""
         self._get_doctor_or_raise(doctor_id)
 
         current_rules = self.availability_repository.list_by_doctor(doctor_id)
 
         if any(rule.id == slot.id for rule in current_rules):
             raise ValueError("availability rule already exists")
-
-        resulting_rules = [*current_rules, slot]
-
-        self.appointment_client.cancel_conflicting_appointments(
-            doctor_id,
-            resulting_rules,
-        )
 
         self.availability_repository.save(doctor_id, slot)
 
@@ -61,10 +51,8 @@ class DoctorService:
         doctor_id: UUID,
         slot: Availability,
     ) -> None:
-        """Modify a working-hours rule after MS3 handles conflicting appointments."""
+        """Persist a modified rule after schedule-change approval."""
         self._get_doctor_or_raise(doctor_id)
-
-        current_rules = self.availability_repository.list_by_doctor(doctor_id)
 
         existing_rule = self.availability_repository.get_by_id(
             doctor_id,
@@ -73,15 +61,6 @@ class DoctorService:
 
         if existing_rule is None:
             raise LookupError("availability rule not found for this doctor")
-
-        resulting_rules = [
-            slot if rule.id == slot.id else rule for rule in current_rules
-        ]
-
-        self.appointment_client.cancel_conflicting_appointments(
-            doctor_id,
-            resulting_rules,
-        )
 
         self.availability_repository.save(doctor_id, slot)
 

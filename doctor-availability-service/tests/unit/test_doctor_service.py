@@ -5,7 +5,6 @@ from uuid import uuid4
 import pytest
 
 from app.application.ports.absence_repository import AbsenceRepository
-from app.application.ports.appointment_client import AppointmentClient
 from app.application.ports.availability_repository import AvailabilityRepository
 from app.application.ports.doctor_repository import DoctorRepository
 from app.application.ports.event_publisher import EventPublisher
@@ -13,6 +12,7 @@ from app.application.services.doctor_service import DoctorService
 from app.domain.entities.absence import Absence
 from app.domain.entities.availability import Availability, DayOfWeek
 from app.domain.entities.doctor import Doctor
+from app.domain.entities.schedule_version import ScheduleVersion
 from app.domain.events.doctor_absence_recorded import DoctorAbsenceRecorded
 from app.domain.value_objects.doctor_search_criteria import DoctorSearchCriteria
 from app.domain.value_objects.money import Money
@@ -24,6 +24,7 @@ class FakeDoctorRepository(DoctorRepository):
         self.saved_doctors: list[Doctor] = []
         self.search_results: list[Doctor] = []
         self.search_criteria = None
+        self.versions: dict[object, list[ScheduleVersion]] = {}
 
     def get_by_id(self, doctor_id):
         if self.doctor is not None and self.doctor.id == doctor_id:
@@ -42,6 +43,7 @@ class FakeAvailabilityRepository(AvailabilityRepository):
     def __init__(self) -> None:
         self.rules: dict[object, list[Availability]] = {}
         self.saved_rules: list[tuple[object, Availability]] = []
+        self.versions: dict[object, list[ScheduleVersion]] = {}
 
     def get_by_id(self, doctor_id, availability_id):
         return next(
@@ -66,6 +68,37 @@ class FakeAvailabilityRepository(AvailabilityRepository):
         else:
             rules.append(availability)
 
+    def get_schedule_for(self, doctor_id, at):
+        eligible_versions = [
+            version
+            for version in self.versions.get(doctor_id, [])
+            if version.effective_from <= at
+        ]
+
+        if not eligible_versions:
+            return None
+
+        return max(
+            eligible_versions,
+            key=lambda version: version.effective_from,
+        )
+
+    def list_versions(self, doctor_id):
+        return list(self.versions.get(doctor_id, []))
+
+    def activate_version(self, version):
+        versions = self.versions.setdefault(version.doctor_id, [])
+
+        if any(existing.id == version.id for existing in versions):
+            raise ValueError("schedule version already exists")
+
+        if any(
+            existing.effective_from == version.effective_from for existing in versions
+        ):
+            raise ValueError("schedule version already exists for this date")
+
+        versions.append(version)
+
 
 class FakeAbsenceRepository(AbsenceRepository):
     def __init__(self) -> None:
@@ -79,22 +112,6 @@ class FakeAbsenceRepository(AbsenceRepository):
 
     def save(self, doctor_id, absence):
         self.saved_absences.append((doctor_id, absence))
-
-
-class FakeAppointmentClient(AppointmentClient):
-    def __init__(self) -> None:
-        self.received_doctor_id = None
-        self.received_rules = None
-        self.should_fail = False
-        self.calls = []
-
-    def cancel_conflicting_appointments(self, doctor_id, availability_rules):
-        self.calls.append("cancel")
-        self.received_doctor_id = doctor_id
-        self.received_rules = list(availability_rules)
-        if self.should_fail:
-            raise RuntimeError("MS3 cancellation failed")
-        return []
 
 
 class FakeEventPublisher(EventPublisher):
@@ -124,14 +141,12 @@ def setup_service():
     doctor_repository = FakeDoctorRepository(doctor)
     availability_repository = FakeAvailabilityRepository()
     absence_repository = FakeAbsenceRepository()
-    appointment_client = FakeAppointmentClient()
     event_publisher = FakeEventPublisher()
 
     service = DoctorService(
         doctor_repository=doctor_repository,
         availability_repository=availability_repository,
         absence_repository=absence_repository,
-        appointment_client=appointment_client,
         event_publisher=event_publisher,
     )
 
@@ -142,7 +157,6 @@ def setup_service():
         "doctor_repository": doctor_repository,
         "availability_repository": availability_repository,
         "absence_repository": absence_repository,
-        "appointment_client": appointment_client,
         "event_publisher": event_publisher,
         "service": service,
     }
@@ -177,28 +191,15 @@ def test_search_delegates_to_doctor_repository(setup_service):
     assert context["doctor_repository"].search_criteria == criteria
 
 
-def test_define_availability_checks_ms3_before_saving(setup_service):
+def test_define_availability_saves_new_rule(setup_service):
     context = setup_service
     slot = make_availability()
 
     context["service"].define_availability(context["doctor_id"], slot)
 
-    assert context["appointment_client"].received_doctor_id == context["doctor_id"]
-    assert context["appointment_client"].received_rules == [slot]
     assert context["availability_repository"].saved_rules == [
         (context["doctor_id"], slot)
     ]
-
-
-def test_define_availability_does_not_save_if_ms3_fails(setup_service):
-    context = setup_service
-    slot = make_availability()
-    context["appointment_client"].should_fail = True
-
-    with pytest.raises(RuntimeError, match="MS3 cancellation failed"):
-        context["service"].define_availability(context["doctor_id"], slot)
-
-    assert context["availability_repository"].saved_rules == []
 
 
 def test_define_availability_rejects_duplicate_id(setup_service):
@@ -209,14 +210,12 @@ def test_define_availability_rejects_duplicate_id(setup_service):
     with pytest.raises(ValueError, match="already exists"):
         context["service"].define_availability(context["doctor_id"], slot)
 
-    assert context["appointment_client"].calls == []
     assert context["availability_repository"].saved_rules == []
 
 
-def test_modify_availability_sends_complete_updated_schedule(setup_service):
+def test_modify_availability_saves_updated_rule(setup_service):
     context = setup_service
     original = make_availability()
-    other = make_availability(day=DayOfWeek.WEDNESDAY)
     updated = Availability(
         id=original.id,
         day=original.day,
@@ -224,37 +223,13 @@ def test_modify_availability_sends_complete_updated_schedule(setup_service):
         end_time=time(13, 0),
         slot_duration=30,
     )
-    context["availability_repository"].rules[context["doctor_id"]] = [
-        original,
-        other,
-    ]
+    context["availability_repository"].rules[context["doctor_id"]] = [original]
 
     context["service"].modify_availability(context["doctor_id"], updated)
 
-    assert context["appointment_client"].received_rules == [updated, other]
     assert context["availability_repository"].saved_rules == [
         (context["doctor_id"], updated)
     ]
-
-
-def test_modify_availability_does_not_save_if_ms3_fails(setup_service):
-    context = setup_service
-    original = make_availability()
-    context["availability_repository"].rules[context["doctor_id"]] = [original]
-    context["appointment_client"].should_fail = True
-
-    updated = Availability(
-        id=original.id,
-        day=original.day,
-        start_time=time(10, 0),
-        end_time=time(13, 0),
-        slot_duration=30,
-    )
-
-    with pytest.raises(RuntimeError, match="MS3 cancellation failed"):
-        context["service"].modify_availability(context["doctor_id"], updated)
-
-    assert context["availability_repository"].saved_rules == []
 
 
 def test_modify_availability_rejects_unknown_rule(setup_service):
@@ -264,7 +239,6 @@ def test_modify_availability_rejects_unknown_rule(setup_service):
     with pytest.raises(LookupError, match="not found"):
         context["service"].modify_availability(context["doctor_id"], slot)
 
-    assert context["appointment_client"].calls == []
     assert context["availability_repository"].saved_rules == []
 
 

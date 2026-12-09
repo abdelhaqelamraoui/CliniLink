@@ -1,71 +1,126 @@
-from datetime import time
-from inspect import isabstract
-from uuid import UUID, uuid4
+from datetime import UTC, datetime
+from uuid import uuid4
 
+import pytest
+
+from app.application.dto.availability_change import (
+    AppointmentCancellationOutcome,
+    AvailabilityChangeRequest,
+    AvailabilityChangeResult,
+    ReservedAppointment,
+    ReservedAppointmentsPage,
+    ReservedAppointmentsRequest,
+)
 from app.application.ports.appointment_client import AppointmentClient
-from app.domain.entities.availability import Availability, DayOfWeek
 
 
 class FakeAppointmentClient(AppointmentClient):
-    def __init__(self, cancelled_ids: list[UUID]) -> None:
-        self.cancelled_ids = cancelled_ids
-        self.received_doctor_id = None
-        self.received_rules = None
+    """Test implementation of the MS3 appointment client port."""
 
-    def cancel_conflicting_appointments(
+    def __init__(self) -> None:
+        self.reserved_request = None
+        self.cancellation_request = None
+        self.reserved_page = ReservedAppointmentsPage(appointments=())
+        self.cancellation_result = None
+
+    def get_reserved_appointments(
         self,
-        doctor_id: UUID,
-        availability_rules: list[Availability],
-    ) -> list[UUID]:
-        self.received_doctor_id = doctor_id
-        self.received_rules = availability_rules
-        return self.cancelled_ids
+        request: ReservedAppointmentsRequest,
+    ) -> ReservedAppointmentsPage:
+        self.reserved_request = request
+        return self.reserved_page
+
+    def cancel_appointments(
+        self,
+        request: AvailabilityChangeRequest,
+    ) -> AvailabilityChangeResult:
+        self.cancellation_request = request
+        if self.cancellation_result is None:
+            raise RuntimeError("No cancellation result configured")
+        return self.cancellation_result
 
 
 def test_appointment_client_is_abstract() -> None:
-    assert isabstract(AppointmentClient)
+    with pytest.raises(TypeError):
+        AppointmentClient()
 
 
-def test_cancellation_receives_complete_schedule_and_returns_ids() -> None:
+def test_fake_client_retrieves_reserved_appointments() -> None:
     doctor_id = uuid4()
-    cancelled_id = uuid4()
+    appointment_id = uuid4()
+    effective_from = datetime(2027, 1, 15, 9, 0, tzinfo=UTC)
 
-    availability_rules = [
-        Availability(
-            id=uuid4(),
-            day=DayOfWeek.MONDAY,
-            start_time=time(9, 0),
-            end_time=time(12, 0),
-            slot_duration=30,
-        ),
-        Availability(
-            id=uuid4(),
-            day=DayOfWeek.WEDNESDAY,
-            start_time=time(14, 0),
-            end_time=time(18, 0),
-            slot_duration=30,
-        ),
-    ]
-
-    client = FakeAppointmentClient([cancelled_id])
-
-    result = client.cancel_conflicting_appointments(
-        doctor_id,
-        availability_rules,
+    appointment = ReservedAppointment(
+        appointment_id=appointment_id,
+        start_at=effective_from,
+        end_at=datetime(2027, 1, 15, 9, 30, tzinfo=UTC),
+    )
+    expected_page = ReservedAppointmentsPage(
+        appointments=(appointment,),
+        next_cursor="next-page",
     )
 
-    assert client.received_doctor_id == doctor_id
-    assert client.received_rules == availability_rules
-    assert result == [cancelled_id]
+    client = FakeAppointmentClient()
+    client.reserved_page = expected_page
 
-
-def test_cancellation_returns_empty_list_when_no_conflicts() -> None:
-    client = FakeAppointmentClient([])
-    doctor_id = uuid4()
-
-    result = client.cancel_conflicting_appointments(
-        doctor_id,
-        [],
+    request = ReservedAppointmentsRequest(
+        doctor_id=doctor_id,
+        effective_from=effective_from,
     )
 
-    assert result == []
+    result = client.get_reserved_appointments(request)
+
+    assert client.reserved_request == request
+    assert result == expected_page
+    assert result.appointments[0].appointment_id == appointment_id
+    assert result.next_cursor == "next-page"
+
+
+def test_fake_client_cancels_requested_appointments() -> None:
+    operation_id = uuid4()
+    doctor_id = uuid4()
+    appointment_id = uuid4()
+
+    request = AvailabilityChangeRequest(
+        operation_id=operation_id,
+        doctor_id=doctor_id,
+        appointment_ids=(appointment_id,),
+        cancellation_reason="Doctor availability changed",
+    )
+
+    outcome = AppointmentCancellationOutcome(
+        appointment_id=appointment_id,
+        current_status="CANCELLED",
+        cancelled=True,
+    )
+    expected_result = AvailabilityChangeResult(
+        operation_id=operation_id,
+        success=True,
+        outcomes=(outcome,),
+    )
+
+    client = FakeAppointmentClient()
+    client.cancellation_result = expected_result
+
+    result = client.cancel_appointments(request)
+
+    assert client.cancellation_request == request
+    assert result == expected_result
+    assert result.operation_id == operation_id
+
+
+def test_fake_client_reports_cancellation_failure() -> None:
+    request = AvailabilityChangeRequest(
+        operation_id=uuid4(),
+        doctor_id=uuid4(),
+        appointment_ids=(uuid4(),),
+        cancellation_reason="Doctor availability changed",
+    )
+
+    client = FakeAppointmentClient()
+
+    with pytest.raises(
+        RuntimeError,
+        match="No cancellation result configured",
+    ):
+        client.cancel_appointments(request)
