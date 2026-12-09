@@ -53,6 +53,56 @@ async def test_forwarded_headers(client: httpx.AsyncClient, network: FakeNetwork
     assert "te" not in forwarded.headers
 
 
+async def test_identity_headers_come_from_the_token(
+    client: httpx.AsyncClient, network: FakeNetwork, make_token: TokenFactory
+) -> None:
+    user_id = str(uuid.uuid4())
+    token = make_token(sub=user_id, realm_access={"roles": ["STAFF", "PATIENT", "bad,role", 7]})
+    await client.get(
+        "/api/v1/notifications",
+        headers={
+            "Authorization": f"Bearer {token}",
+            "X-User-Id": str(uuid.uuid4()),
+            "X-User-Roles": "SUPER_ADMIN",
+        },
+    )
+    forwarded = network.requests[0]
+    assert forwarded.headers.get_list("x-user-id") == [user_id]
+    assert forwarded.headers.get_list("x-user-roles") == ["PATIENT,STAFF"]
+
+
+async def test_identity_headers_without_roles_claim(
+    client: httpx.AsyncClient, network: FakeNetwork, make_token: TokenFactory
+) -> None:
+    token = make_token()
+    await client.get("/api/v1/notifications", headers={"Authorization": f"Bearer {token}"})
+    assert network.requests[0].headers["x-user-roles"] == ""
+
+
+async def test_client_identity_headers_are_dropped_for_anonymous_callers(
+    client: httpx.AsyncClient, network: FakeNetwork
+) -> None:
+    await client.get(
+        "/api/v1/doctors",
+        headers={"X-User-Id": str(uuid.uuid4()), "X-User-Roles": "ADMIN"},
+    )
+    forwarded = network.requests[0]
+    assert "x-user-id" not in forwarded.headers
+    assert "x-user-roles" not in forwarded.headers
+
+
+async def test_bad_token_on_public_route_sets_no_identity(
+    client: httpx.AsyncClient, network: FakeNetwork
+) -> None:
+    await client.get(
+        "/api/v1/doctors",
+        headers={"Authorization": "Bearer not-a-jwt", "X-User-Id": str(uuid.uuid4())},
+    )
+    forwarded = network.requests[0]
+    assert "authorization" not in forwarded.headers
+    assert "x-user-id" not in forwarded.headers
+
+
 async def test_unknown_route_is_404(client: httpx.AsyncClient) -> None:
     assert_problem(await client.get("/api/v1/unknown"), 404, "NOT_FOUND")
     assert_problem(await client.get("/elsewhere"), 404, "NOT_FOUND")

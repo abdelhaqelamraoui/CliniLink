@@ -24,6 +24,7 @@ from app.config import Settings
 from app.correlation import HEADER_NAME, correlation_id_of
 from app.gateway import admit, log_request
 from app.problems import GatewayError, problem_from_error
+from app.proxy import identity_headers
 from app.routing import API_PREFIX, Service, service_base_url
 
 logger = logging.getLogger(__name__)
@@ -106,6 +107,7 @@ async def websocket_proxy(websocket: WebSocket, path: str) -> None:
         headers = {HEADER_NAME: correlation_id_of(websocket)}
         if authorization and not admission.drop_authorization:
             headers["Authorization"] = authorization
+        headers.update(identity_headers(admission.claims))
         url = upstream_websocket_url(
             settings, service, public_path, websocket.query_params.multi_items()
         )
