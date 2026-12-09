@@ -20,6 +20,7 @@ class CancelAppointmentUseCase:
     def execute(
         self,
         request: CancelAppointmentRequest,
+        commit: bool = True,
     ) -> Appointment:
         """Retrieve, cancel, and save an appointment."""
 
@@ -39,7 +40,9 @@ class CancelAppointmentUseCase:
             )
 
             self.unit_of_work.appointment_repository.save(appointment)
-            self.unit_of_work.commit()
+
+            if commit:
+                self.unit_of_work.commit()
 
             return appointment
 

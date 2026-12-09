@@ -1,4 +1,3 @@
-
 from decimal import Decimal
 from uuid import uuid4
 
@@ -30,9 +29,45 @@ class FakeAppointmentRepository:
         return self.appointments.get(appointment_id)
 
 
+class FakeIdempotencyRepository:
+    def __init__(self):
+        self.records = {}
+
+    def get(self, operation, idempotency_key):
+        return self.records.get((operation, idempotency_key))
+
+    def register(self, operation, idempotency_key, request_hash):
+        self.records[(operation, idempotency_key)] = {
+            "request_hash": request_hash,
+            "response_body": None,
+            "response_status": None,
+        }
+
+    def save_response(
+        self,
+        operation,
+        idempotency_key,
+        response_body,
+        response_status,
+    ):
+        record = self.records[(operation, idempotency_key)]
+        record["response_body"] = response_body
+        record["response_status"] = response_status
+
+
+class IdempotentTestClient(TestClient):
+    def post(self, url, *args, **kwargs):
+        headers = dict(kwargs.pop("headers", {}) or {})
+        headers.setdefault("Idempotency-Key", str(uuid4()))
+        kwargs["headers"] = headers
+
+        return super().post(url, *args, **kwargs)
+
+
 class FakeUnitOfWork:
     def __init__(self, repository):
         self.appointment_repository = repository
+        self.idempotency_repository = FakeIdempotencyRepository()
         self.committed = False
         self.rolled_back = False
 
@@ -73,7 +108,7 @@ def check_in_api_context():
     )
 
     try:
-        with TestClient(app) as client:
+        with IdempotentTestClient(app) as client:
             yield client, repository, unit_of_work, availability_service
     finally:
         app.dependency_overrides.clear()

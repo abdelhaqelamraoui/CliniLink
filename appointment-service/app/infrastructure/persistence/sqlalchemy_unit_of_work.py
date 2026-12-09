@@ -7,6 +7,9 @@ from app.infrastructure.persistence.appointment_repository_impl import (
 from app.infrastructure.persistence.availability_change_operation_repository_impl import (
     SqlAlchemyAvailabilityChangeOperationRepository,
 )
+from app.infrastructure.persistence.idempotency_repository_impl import (
+    SqlAlchemyIdempotencyRepository,
+)
 
 
 class SqlAlchemyUnitOfWork(UnitOfWork):
@@ -18,6 +21,7 @@ class SqlAlchemyUnitOfWork(UnitOfWork):
         self.availability_change_operation_repository = (
             SqlAlchemyAvailabilityChangeOperationRepository(session)
         )
+        self.idempotency_repository = SqlAlchemyIdempotencyRepository(session)
 
     def commit(self) -> None:
         self.session.commit()

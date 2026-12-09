@@ -1,8 +1,8 @@
-
 from datetime import datetime, timezone
 from uuid import UUID
 
-from fastapi import APIRouter, Depends, status
+from fastapi import APIRouter, Depends, Header, status
+from fastapi.responses import Response
 
 from app.application.dto.check_in_appointment_request import (
     CheckInAppointmentRequest,
@@ -30,6 +30,10 @@ from app.application.use_cases.get_appointment import (
 )
 from app.application.use_cases.reschedule_appointment import (
     RescheduleAppointmentUseCase,
+)
+from app.presentation.api.idempotency import (
+    replay_or_register,
+    save_idempotent_response,
 )
 from app.presentation.api.mappers.appointment_mapper import (
     to_cancel_appointment_request,
@@ -60,6 +64,53 @@ router = APIRouter(
 )
 
 
+def _execute_idempotent_write(
+    use_case,
+    operation: str,
+    idempotency_key: UUID,
+    payload: dict,
+    application_request,
+    response_status: int,
+) -> Response | AppointmentResponse:
+    """Execute a write operation and persist its response atomically."""
+
+    unit_of_work = use_case.unit_of_work
+
+    try:
+        replay = replay_or_register(
+            unit_of_work,
+            operation,
+            idempotency_key,
+            payload,
+        )
+
+        if replay is not None:
+            return replay
+
+        appointment = use_case.execute(
+            application_request,
+            commit=False,
+        )
+
+        response = AppointmentResponse.model_validate(appointment)
+
+        save_idempotent_response(
+            unit_of_work,
+            operation,
+            idempotency_key,
+            response.model_dump(mode="json"),
+            response_status,
+        )
+
+        unit_of_work.commit()
+
+        return response
+
+    except Exception:
+        unit_of_work.rollback()
+        raise
+
+
 @router.post(
     "",
     response_model=AppointmentResponse,
@@ -67,16 +118,23 @@ router = APIRouter(
 )
 def create_appointment(
     request: CreateAppointmentAPIRequest,
+    idempotency_key: UUID = Header(alias="Idempotency-Key"),
     use_case: CreateAppointmentUseCase = Depends(
         get_create_appointment_use_case
     ),
-) -> AppointmentResponse:
+) -> Response | AppointmentResponse:
     """Create an appointment after checking doctor availability."""
 
     application_request = to_create_appointment_request(request)
-    appointment = use_case.execute(application_request)
 
-    return AppointmentResponse.model_validate(appointment)
+    return _execute_idempotent_write(
+        use_case=use_case,
+        operation="appointments.create",
+        idempotency_key=idempotency_key,
+        payload=request.model_dump(mode="json"),
+        application_request=application_request,
+        response_status=status.HTTP_201_CREATED,
+    )
 
 
 @router.get(
@@ -108,19 +166,29 @@ def get_appointment(
 def cancel_appointment(
     appointment_id: UUID,
     request: CancelAppointmentAPIRequest,
+    idempotency_key: UUID = Header(alias="Idempotency-Key"),
     use_case: CancelAppointmentUseCase = Depends(
         get_cancel_appointment_use_case
     ),
-) -> AppointmentResponse:
+) -> Response | AppointmentResponse:
     """Cancel an existing reserved appointment."""
 
     application_request = to_cancel_appointment_request(
         appointment_id,
         request,
     )
-    appointment = use_case.execute(application_request)
 
-    return AppointmentResponse.model_validate(appointment)
+    return _execute_idempotent_write(
+        use_case=use_case,
+        operation="appointments.cancel",
+        idempotency_key=idempotency_key,
+        payload={
+            "appointment_id": str(appointment_id),
+            **request.model_dump(mode="json"),
+        },
+        application_request=application_request,
+        response_status=status.HTTP_200_OK,
+    )
 
 
 @router.post(
@@ -131,19 +199,29 @@ def cancel_appointment(
 def reschedule_appointment(
     appointment_id: UUID,
     request: RescheduleAppointmentAPIRequest,
+    idempotency_key: UUID = Header(alias="Idempotency-Key"),
     use_case: RescheduleAppointmentUseCase = Depends(
         get_reschedule_appointment_use_case
     ),
-) -> AppointmentResponse:
+) -> Response | AppointmentResponse:
     """Reschedule an existing appointment after checking availability."""
 
     application_request = to_reschedule_appointment_request(
         appointment_id,
         request,
     )
-    appointment = use_case.execute(application_request)
 
-    return AppointmentResponse.model_validate(appointment)
+    return _execute_idempotent_write(
+        use_case=use_case,
+        operation="appointments.reschedule",
+        idempotency_key=idempotency_key,
+        payload={
+            "appointment_id": str(appointment_id),
+            **request.model_dump(mode="json"),
+        },
+        application_request=application_request,
+        response_status=status.HTTP_200_OK,
+    )
 
 
 @router.post(
@@ -153,18 +231,25 @@ def reschedule_appointment(
 )
 def complete_appointment(
     appointment_id: UUID,
+    idempotency_key: UUID = Header(alias="Idempotency-Key"),
     use_case: CompleteAppointmentUseCase = Depends(
         get_complete_appointment_use_case
     ),
-) -> AppointmentResponse:
+) -> Response | AppointmentResponse:
     """Mark an existing appointment as completed."""
 
     application_request = CompleteAppointmentRequest(
         appointment_id=appointment_id
     )
-    appointment = use_case.execute(application_request)
 
-    return AppointmentResponse.model_validate(appointment)
+    return _execute_idempotent_write(
+        use_case=use_case,
+        operation="appointments.complete",
+        idempotency_key=idempotency_key,
+        payload={"appointment_id": str(appointment_id)},
+        application_request=application_request,
+        response_status=status.HTTP_200_OK,
+    )
 
 
 @router.post(
@@ -174,16 +259,23 @@ def complete_appointment(
 )
 def check_in_appointment(
     appointment_id: UUID,
+    idempotency_key: UUID = Header(alias="Idempotency-Key"),
     use_case: CheckInAppointmentUseCase = Depends(
         get_check_in_appointment_use_case
     ),
-) -> AppointmentResponse:
+) -> Response | AppointmentResponse:
     """Record the check-in time for an existing appointment."""
 
     application_request = CheckInAppointmentRequest(
         appointment_id=appointment_id,
         checked_in_at=datetime.now(timezone.utc),
     )
-    appointment = use_case.execute(application_request)
 
-    return AppointmentResponse.model_validate(appointment)
+    return _execute_idempotent_write(
+        use_case=use_case,
+        operation="appointments.check_in",
+        idempotency_key=idempotency_key,
+        payload={"appointment_id": str(appointment_id)},
+        application_request=application_request,
+        response_status=status.HTTP_200_OK,
+    )

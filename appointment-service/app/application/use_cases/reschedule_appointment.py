@@ -1,4 +1,3 @@
-
 from app.application.dto.reschedule_appointment_request import (
     RescheduleAppointmentRequest,
 )
@@ -27,6 +26,7 @@ class RescheduleAppointmentUseCase:
     def execute(
         self,
         request: RescheduleAppointmentRequest,
+        commit: bool = True,
     ) -> Appointment:
         """Check availability, reschedule, and save the appointment."""
 
@@ -57,7 +57,9 @@ class RescheduleAppointmentUseCase:
             )
 
             self.unit_of_work.appointment_repository.save(appointment)
-            self.unit_of_work.commit()
+
+            if commit:
+                self.unit_of_work.commit()
 
             return appointment
 

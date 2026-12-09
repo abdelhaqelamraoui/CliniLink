@@ -1,4 +1,3 @@
-
 from app.application.dto.check_in_appointment_request import (
     CheckInAppointmentRequest,
 )
@@ -21,6 +20,7 @@ class CheckInAppointmentUseCase:
     def execute(
         self,
         request: CheckInAppointmentRequest,
+        commit: bool = True,
     ) -> Appointment:
         """Retrieve, check in, and save an appointment."""
 
@@ -37,7 +37,9 @@ class CheckInAppointmentUseCase:
             appointment.check_in(request.checked_in_at)
 
             self.unit_of_work.appointment_repository.save(appointment)
-            self.unit_of_work.commit()
+
+            if commit:
+                self.unit_of_work.commit()
 
             return appointment
 

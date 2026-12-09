@@ -1,4 +1,3 @@
-
 from uuid import uuid4
 
 from app.application.dto.create_appointment_request import (
@@ -24,6 +23,7 @@ class CreateAppointmentUseCase:
     def execute(
         self,
         request: CreateAppointmentRequest,
+        commit: bool = True,
     ) -> Appointment:
         """Check availability, create the appointment, and save it."""
 
@@ -54,7 +54,9 @@ class CreateAppointmentUseCase:
                 appointment.transition_to(AppointmentStatus.REJECTED)
 
             self.unit_of_work.appointment_repository.save(appointment)
-            self.unit_of_work.commit()
+
+            if commit:
+                self.unit_of_work.commit()
 
             return appointment
 

@@ -1,4 +1,3 @@
-
 from app.application.dto.complete_appointment_request import (
     CompleteAppointmentRequest,
 )
@@ -21,6 +20,7 @@ class CompleteAppointmentUseCase:
     def execute(
         self,
         request: CompleteAppointmentRequest,
+        commit: bool = True,
     ) -> Appointment:
         """Retrieve, complete, and save an appointment."""
 
@@ -37,7 +37,9 @@ class CompleteAppointmentUseCase:
             appointment.complete()
 
             self.unit_of_work.appointment_repository.save(appointment)
-            self.unit_of_work.commit()
+
+            if commit:
+                self.unit_of_work.commit()
 
             return appointment
 

@@ -3,6 +3,9 @@ from abc import ABC, abstractmethod
 from app.application.interfaces.availability_change_operation_repository import (
     AvailabilityChangeOperationRepository,
 )
+from app.application.interfaces.idempotency_repository import (
+    IdempotencyRepository,
+)
 from app.domain.repositories.appointment_repository import AppointmentRepository
 
 
@@ -13,6 +16,7 @@ class UnitOfWork(ABC):
     availability_change_operation_repository: (
         AvailabilityChangeOperationRepository
     )
+    idempotency_repository: IdempotencyRepository
 
     @abstractmethod
     def commit(self) -> None:

@@ -1,7 +1,11 @@
-from fastapi import FastAPI, Request
-from fastapi.responses import JSONResponse
 from http import HTTPStatus
 
+from fastapi import FastAPI, Request
+from fastapi.responses import JSONResponse
+
+from app.application.exceptions.idempotency_exceptions import (
+    IdempotencyKeyReusedError,
+)
 from app.application.exceptions.appointment_exceptions import (
     AppointmentNotFoundError,
     AppointmentSlotConflictError,
@@ -46,6 +50,26 @@ def create_exception_handler(
     return handler
 
 
+async def idempotency_key_reused_handler(
+    request: Request,
+    exc: IdempotencyKeyReusedError,
+) -> JSONResponse:
+    """Return a Problem Details response for an idempotency key conflict."""
+
+    return JSONResponse(
+        status_code=422,
+        content={
+            "type": "about:blank",
+            "title": "Unprocessable Content",
+            "status": 422,
+            "detail": "IDEMPOTENCY_KEY_REUSED",
+            "code": "IDEMPOTENCY_KEY_REUSED",
+            "instance": request.url.path,
+        },
+        media_type="application/problem+json",
+    )
+
+
 def register_exception_handlers(app: FastAPI) -> None:
     """Register application and domain exception handlers."""
 
@@ -79,3 +103,8 @@ def register_exception_handlers(app: FastAPI) -> None:
             exception_type,
             create_exception_handler(status_code, detail),
         )
+
+    app.add_exception_handler(
+        IdempotencyKeyReusedError,
+        idempotency_key_reused_handler,
+    )

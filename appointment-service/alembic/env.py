@@ -3,6 +3,10 @@ from logging.config import fileConfig
 from alembic import context
 from sqlalchemy import create_engine, pool
 
+from app.infrastructure.persistence.idempotency_record_model import (
+    IdempotencyRecordModel,
+)
+
 from app.infrastructure.persistence.base import Base
 from app.infrastructure.persistence.config import DATABASE_URL
 from app.infrastructure.persistence.appointment_model import AppointmentModel
