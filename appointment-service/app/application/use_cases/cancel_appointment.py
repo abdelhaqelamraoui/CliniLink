@@ -1,6 +1,9 @@
 from app.application.dto.cancel_appointment_request import (
     CancelAppointmentRequest,
 )
+from app.application.exceptions.appointment_exceptions import (
+    AppointmentNotFoundError,
+)
 from app.application.interfaces.unit_of_work import UnitOfWork
 from app.domain.entities.appointment import Appointment
 
@@ -25,7 +28,7 @@ class CancelAppointmentUseCase:
         )
 
         if appointment is None:
-            raise ValueError(
+            raise AppointmentNotFoundError(
                 f"Appointment {request.appointment_id} was not found"
             )
 

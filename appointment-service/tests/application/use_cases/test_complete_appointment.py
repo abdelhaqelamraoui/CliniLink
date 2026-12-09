@@ -8,6 +8,9 @@ import pytest
 from app.application.dto.complete_appointment_request import (
     CompleteAppointmentRequest,
 )
+from app.application.exceptions.appointment_exceptions import (
+    AppointmentNotFoundError,
+)
 from app.application.use_cases.complete_appointment import (
     CompleteAppointmentUseCase,
 )
@@ -97,12 +100,12 @@ def test_complete_appointment_not_found():
         appointment_id=uuid4(),
     )
 
-    with pytest.raises(ValueError, match="was not found"):
+    with pytest.raises(AppointmentNotFoundError, match="was not found"):
         use_case.execute(request)
 
     assert repository.saved_appointment is None
     assert unit_of_work.committed is False
-    assert unit_of_work.rolled_back is False
+    assert unit_of_work.rolled_back is True
 
 
 def test_complete_non_reserved_appointment_is_rejected(

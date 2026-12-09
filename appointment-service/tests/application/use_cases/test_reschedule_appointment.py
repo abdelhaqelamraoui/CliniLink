@@ -9,6 +9,12 @@ from app.application.dto.availability_result import AvailabilityResult
 from app.application.dto.reschedule_appointment_request import (
     RescheduleAppointmentRequest,
 )
+from app.application.exceptions.appointment_exceptions import (
+    AppointmentNotFoundError,
+)
+from app.application.exceptions.doctor_unavailable_error import (
+    DoctorUnavailableError,
+)
 from app.application.use_cases.reschedule_appointment import (
     RescheduleAppointmentUseCase,
 )
@@ -151,7 +157,7 @@ def test_reschedule_rejects_unavailable_time(reserved_appointment):
         new_end_at=new_end_at,
     )
 
-    with pytest.raises(ValueError, match="not available"):
+    with pytest.raises(DoctorUnavailableError, match="not available"):
         use_case.execute(request)
 
     assert reserved_appointment.start_at == datetime(
@@ -160,7 +166,7 @@ def test_reschedule_rejects_unavailable_time(reserved_appointment):
     assert reserved_appointment.version == 1
     assert repository.saved_appointment is None
     assert unit_of_work.committed is False
-    assert unit_of_work.rolled_back is False
+    assert unit_of_work.rolled_back is True
 
 
 def test_reschedule_rejects_missing_appointment():
@@ -185,12 +191,12 @@ def test_reschedule_rejects_missing_appointment():
         new_end_at=datetime(2027, 3, 16, 11, 30, tzinfo=timezone.utc),
     )
 
-    with pytest.raises(ValueError, match="was not found"):
+    with pytest.raises(AppointmentNotFoundError, match="was not found"):
         use_case.execute(request)
 
     assert availability_service.checked_times is None
     assert unit_of_work.committed is False
-    assert unit_of_work.rolled_back is False
+    assert unit_of_work.rolled_back is True
 
 
 def test_reschedule_rejects_non_reserved_appointment(reserved_appointment):

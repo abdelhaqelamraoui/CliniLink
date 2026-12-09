@@ -8,6 +8,9 @@ import pytest
 from app.application.dto.cancel_appointment_request import (
     CancelAppointmentRequest,
 )
+from app.application.exceptions.appointment_exceptions import (
+    AppointmentNotFoundError,
+)
 from app.application.use_cases.cancel_appointment import (
     CancelAppointmentUseCase,
 )
@@ -100,7 +103,7 @@ def test_cancel_appointment_not_found():
         cancelled_by=uuid4(),
     )
 
-    with pytest.raises(ValueError, match="was not found"):
+    with pytest.raises(AppointmentNotFoundError, match="was not found"):
         use_case.execute(request)
 
     assert repository.saved_appointment is None
