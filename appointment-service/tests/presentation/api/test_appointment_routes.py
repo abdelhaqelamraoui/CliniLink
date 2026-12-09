@@ -1,4 +1,3 @@
-
 from datetime import datetime
 from decimal import Decimal
 from uuid import uuid4
@@ -10,12 +9,18 @@ from app.application.dto.availability_result import AvailabilityResult
 from app.application.interfaces.availability_service import (
     AvailabilityService,
 )
+from app.application.use_cases.get_appointment import (
+    GetAppointmentUseCase,
+)
 from app.domain.value_objects.money import Money
 from app.main import app
 from app.presentation.dependencies.availability_service import (
     get_availability_service,
 )
 from app.presentation.dependencies.unit_of_work import get_unit_of_work
+from app.presentation.dependencies.use_cases import (
+    get_appointment_use_case,
+)
 
 
 class FakeAppointmentRepository:
@@ -24,6 +29,15 @@ class FakeAppointmentRepository:
 
     def save(self, appointment):
         self.saved_appointment = appointment
+
+    def get_by_id(self, appointment_id):
+        if (
+            self.saved_appointment is not None
+            and self.saved_appointment.id == appointment_id
+        ):
+            return self.saved_appointment
+
+        return None
 
 
 class FakeUnitOfWork:
@@ -69,6 +83,9 @@ def api_context():
     )
     app.dependency_overrides[get_availability_service] = (
         lambda: availability_service
+    )
+    app.dependency_overrides[get_appointment_use_case] = (
+        lambda: GetAppointmentUseCase(repository)
     )
 
     try:
@@ -156,3 +173,46 @@ def test_create_appointment_rejects_timezone_naive_datetimes(
     assert repository.saved_appointment is None
     assert unit_of_work.committed is False
     assert unit_of_work.rolled_back is False
+
+
+def test_get_appointment_returns_existing_appointment(api_context):
+    client, repository, unit_of_work, availability_service = api_context
+
+    create_response = client.post(
+        "/api/v1/appointments",
+        json=create_request_body(),
+    )
+
+    assert create_response.status_code == 201
+
+    appointment_id = create_response.json()["id"]
+
+    response = client.get(
+        f"/api/v1/appointments/{appointment_id}"
+    )
+
+    assert response.status_code == 200
+    assert response.json() == create_response.json()
+
+
+def test_get_appointment_returns_404_when_not_found(api_context):
+    client, repository, unit_of_work, availability_service = api_context
+
+    unknown_appointment_id = uuid4()
+
+    response = client.get(
+        f"/api/v1/appointments/{unknown_appointment_id}"
+    )
+
+    assert response.status_code == 404
+    assert response.json()["detail"] == "Appointment not found."
+
+
+def test_get_appointment_rejects_invalid_uuid(api_context):
+    client, repository, unit_of_work, availability_service = api_context
+
+    response = client.get(
+        "/api/v1/appointments/not-a-valid-uuid"
+    )
+
+    assert response.status_code == 422

@@ -16,6 +16,9 @@ from app.application.use_cases.create_appointment import (
 from app.application.use_cases.expire_appointments import (
     ExpireAppointmentsUseCase,
 )
+from app.application.use_cases.get_appointment import (
+    GetAppointmentUseCase,
+)
 from app.application.use_cases.get_doctor_daily_appointments import (
     GetDoctorDailyAppointmentsUseCase,
 )
@@ -89,6 +92,16 @@ def get_expire_appointments_use_case(
     """Provide the appointment expiration use case."""
 
     return ExpireAppointmentsUseCase(unit_of_work)
+
+
+def get_appointment_use_case(
+    repository: AppointmentRepository = Depends(
+        get_appointment_repository
+    ),
+) -> GetAppointmentUseCase:
+    """Provide the single appointment retrieval use case."""
+
+    return GetAppointmentUseCase(repository)
 
 
 def get_patient_appointments_use_case(

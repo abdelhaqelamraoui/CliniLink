@@ -1,8 +1,15 @@
+from uuid import UUID
 
 from fastapi import APIRouter, Depends, status
 
+from app.application.dto.get_appointment_request import (
+    GetAppointmentRequest,
+)
 from app.application.use_cases.create_appointment import (
     CreateAppointmentUseCase,
+)
+from app.application.use_cases.get_appointment import (
+    GetAppointmentUseCase,
 )
 from app.presentation.api.mappers.appointment_mapper import (
     to_create_appointment_request,
@@ -14,6 +21,7 @@ from app.presentation.api.schemas.appointment_response import (
     AppointmentResponse,
 )
 from app.presentation.dependencies.use_cases import (
+    get_appointment_use_case,
     get_create_appointment_use_case,
 )
 
@@ -38,6 +46,27 @@ def create_appointment(
     """Create an appointment after checking doctor availability."""
 
     application_request = to_create_appointment_request(request)
+    appointment = use_case.execute(application_request)
+
+    return AppointmentResponse.model_validate(appointment)
+
+
+@router.get(
+    "/{appointment_id}",
+    response_model=AppointmentResponse,
+    status_code=status.HTTP_200_OK,
+)
+def get_appointment(
+    appointment_id: UUID,
+    use_case: GetAppointmentUseCase = Depends(
+        get_appointment_use_case
+    ),
+) -> AppointmentResponse:
+    """Retrieve a single appointment by its ID."""
+
+    application_request = GetAppointmentRequest(
+        appointment_id=appointment_id
+    )
     appointment = use_case.execute(application_request)
 
     return AppointmentResponse.model_validate(appointment)
