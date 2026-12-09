@@ -1,4 +1,3 @@
-
 import pytest
 from fastapi import FastAPI
 from fastapi.testclient import TestClient
@@ -6,6 +5,9 @@ from fastapi.testclient import TestClient
 from app.application.exceptions.appointment_exceptions import (
     AppointmentNotFoundError,
     AppointmentSlotConflictError,
+)
+from app.application.exceptions.availability_service_unavailable_error import (
+    AvailabilityServiceUnavailableError,
 )
 from app.application.exceptions.doctor_unavailable_error import (
     DoctorUnavailableError,
@@ -33,6 +35,9 @@ def client():
         exceptions = {
             "not-found": AppointmentNotFoundError,
             "slot-conflict": AppointmentSlotConflictError,
+            "availability-unavailable": (
+                AvailabilityServiceUnavailableError
+            ),
             "unavailable": DoctorUnavailableError,
             "invalid-time": InvalidAppointmentTimeError,
             "invalid-price": InvalidAppointmentPriceError,
@@ -55,6 +60,11 @@ def client():
             "slot-conflict",
             409,
             "The doctor already has an appointment during this period.",
+        ),
+        (
+            "availability-unavailable",
+            503,
+            "Doctor availability could not be verified. Please try again.",
         ),
         ("unavailable", 409, "The doctor is unavailable."),
         ("invalid-time", 422, "The appointment time is invalid."),

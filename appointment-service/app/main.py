@@ -4,6 +4,9 @@ from app.presentation.api.exception_handlers import (
     register_exception_handlers,
 )
 from app.presentation.api.routes import router as appointment_router
+from app.presentation.middleware.correlation_id import (
+    CorrelationIdMiddleware,
+)
 
 
 app = FastAPI(
@@ -11,6 +14,8 @@ app = FastAPI(
     description="Manages patient appointments",
     version="1.0.0",
 )
+
+app.add_middleware(CorrelationIdMiddleware)
 
 register_exception_handlers(app)
 

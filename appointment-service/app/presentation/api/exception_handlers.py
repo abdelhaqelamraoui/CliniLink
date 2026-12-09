@@ -1,10 +1,12 @@
-
 from fastapi import FastAPI, Request
 from fastapi.responses import JSONResponse
 
 from app.application.exceptions.appointment_exceptions import (
     AppointmentNotFoundError,
     AppointmentSlotConflictError,
+)
+from app.application.exceptions.availability_service_unavailable_error import (
+    AvailabilityServiceUnavailableError,
 )
 from app.application.exceptions.doctor_unavailable_error import (
     DoctorUnavailableError,
@@ -42,6 +44,10 @@ def register_exception_handlers(app: FastAPI) -> None:
         AppointmentSlotConflictError: (
             409,
             "The doctor already has an appointment during this period.",
+        ),
+        AvailabilityServiceUnavailableError: (
+            503,
+            "Doctor availability could not be verified. Please try again.",
         ),
         DoctorUnavailableError: (409, "The doctor is unavailable."),
         InvalidAppointmentTimeError: (
