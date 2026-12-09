@@ -24,9 +24,8 @@ export const statusTone = { ACTIVE: "emerald", PENDING: "amber", DEACTIVATED: "s
  * One account (user-auth-service /admin/users/{id}): its details, and the actions the signed-in
  * administrator may take on it: change its role (PUT /admin/users/{id}/roles, with the version last
  * read), deactivate it (after a confirmation) or reactivate it.
- * `extraActions` adds buttons for the other modals (role change, staff assignments).
  */
-export function UserDetailsModal({ account, session, locale, t, onClose, onChanged, extraActions }: {
+export function UserDetailsModal({ account, session, locale, t, onClose, onChanged, onAssign }: {
   account: UserAccount;
   session: Session;
   locale: Locale;
@@ -34,7 +33,8 @@ export function UserDetailsModal({ account, session, locale, t, onClose, onChang
   onClose: () => void;
   /** The account after a change, to update the list. */
   onChanged: (account: UserAccount) => void;
-  extraActions?: React.ReactNode;
+  /** Opens the staff assignments of a STAFF account. */
+  onAssign: (account: UserAccount) => void;
 }) {
   const [confirming, setConfirming] = useState(false);
   const [busy, setBusy] = useState(false);
@@ -89,7 +89,9 @@ export function UserDetailsModal({ account, session, locale, t, onClose, onChang
     <Modal open onClose={onClose} title={`${account.firstName} ${account.lastName}`} closeLabel={t.common.close}
       footer={
         <>
-          {extraActions}
+          {account.role === "STAFF" && manageable && (
+            <Button variant="secondary" className="me-auto" onClick={() => onAssign(account)}>{u.assignments}</Button>
+          )}
           {manageable && !confirming && (
             <Button variant={active ? "danger" : "secondary"} onClick={() => (active ? setConfirming(true) : toggle())} disabled={busy}>
               {active ? u.deactivate : u.reactivate}

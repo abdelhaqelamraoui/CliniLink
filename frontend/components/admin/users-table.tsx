@@ -10,6 +10,7 @@ import type { Session } from "@/lib/session";
 import { Badge, Button, Card, EmptyState, Input, Notice, Select, Table, td, th } from "../ui";
 import { PlusIcon, SearchIcon, UsersIcon } from "../icons";
 import { CreateUserModal, type CreateUserText } from "./create-user-modal";
+import { StaffAssignmentsModal, type AssignmentsText } from "./staff-assignments-modal";
 import { statusTone, UserDetailsModal, type UsersText } from "./user-details-modal";
 
 /**
@@ -20,7 +21,7 @@ export function UsersTable({ initial, session, locale, t }: {
   initial: UserPage;
   session: Session;
   locale: Locale;
-  t: UsersText & { create: CreateUserText["create"] };
+  t: UsersText & { create: CreateUserText["create"]; assignments: AssignmentsText["assignments"] };
 }) {
   const [page, setPage] = useState(initial);
   const [filters, setFilters] = useState<UserSearch>({ q: "", role: undefined, status: undefined });
@@ -28,6 +29,7 @@ export function UsersTable({ initial, session, locale, t }: {
   const [error, setError] = useState<string | null>(null);
   const [selected, setSelected] = useState<UserAccount | null>(null);
   const [creating, setCreating] = useState(false);
+  const [assigning, setAssigning] = useState<UserAccount | null>(null);
   const u = t.users;
 
   async function load(search: UserSearch) {
@@ -136,7 +138,13 @@ export function UsersTable({ initial, session, locale, t }: {
 
       {selected && (
         <UserDetailsModal account={selected} session={session} locale={locale} t={t}
-          onClose={() => setSelected(null)} onChanged={updated} />
+          onClose={() => setSelected(null)} onChanged={updated}
+          // One modal at a time: the details make way for the assignments.
+          onAssign={(account) => { setSelected(null); setAssigning(account); }} />
+      )}
+
+      {assigning && (
+        <StaffAssignmentsModal account={assigning} session={session} t={t} onClose={() => setAssigning(null)} />
       )}
     </div>
   );
