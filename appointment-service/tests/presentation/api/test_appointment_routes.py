@@ -1,0 +1,158 @@
+
+from datetime import datetime
+from decimal import Decimal
+from uuid import uuid4
+
+import pytest
+from fastapi.testclient import TestClient
+
+from app.application.dto.availability_result import AvailabilityResult
+from app.application.interfaces.availability_service import (
+    AvailabilityService,
+)
+from app.domain.value_objects.money import Money
+from app.main import app
+from app.presentation.dependencies.availability_service import (
+    get_availability_service,
+)
+from app.presentation.dependencies.unit_of_work import get_unit_of_work
+
+
+class FakeAppointmentRepository:
+    def __init__(self):
+        self.saved_appointment = None
+
+    def save(self, appointment):
+        self.saved_appointment = appointment
+
+
+class FakeUnitOfWork:
+    def __init__(self, repository):
+        self.appointment_repository = repository
+        self.committed = False
+        self.rolled_back = False
+
+    def commit(self):
+        self.committed = True
+
+    def rollback(self):
+        self.rolled_back = True
+
+
+class FakeAvailabilityService(AvailabilityService):
+    def __init__(self, result):
+        self.result = result
+
+    def check_availability(self, doctor_id, start_at, end_at):
+        return self.result
+
+
+@pytest.fixture
+def api_context():
+    repository = FakeAppointmentRepository()
+    unit_of_work = FakeUnitOfWork(repository)
+
+    availability_service = FakeAvailabilityService(
+        AvailabilityResult(
+            is_available=True,
+            consultation_price=Money(
+                Decimal("50.00"),
+                "EUR",
+            ),
+        )
+    )
+
+    original_overrides = app.dependency_overrides.copy()
+
+    app.dependency_overrides[get_unit_of_work] = (
+        lambda: unit_of_work
+    )
+    app.dependency_overrides[get_availability_service] = (
+        lambda: availability_service
+    )
+
+    try:
+        with TestClient(app) as client:
+            yield client, repository, unit_of_work, availability_service
+    finally:
+        app.dependency_overrides.clear()
+        app.dependency_overrides.update(original_overrides)
+
+
+def create_request_body():
+    return {
+        "patient_id": str(uuid4()),
+        "doctor_id": str(uuid4()),
+        "facility_id": str(uuid4()),
+        "start_at": "2027-03-15T10:00:00+01:00",
+        "end_at": "2027-03-15T10:30:00+01:00",
+    }
+
+
+def test_create_appointment_returns_reserved_appointment(api_context):
+    client, repository, unit_of_work, availability_service = api_context
+
+    response = client.post(
+        "/api/v1/appointments",
+        json=create_request_body(),
+    )
+
+    assert response.status_code == 201
+
+    body = response.json()
+
+    assert body["status"] == "RESERVED"
+    assert body["price"] == {
+        "amount": "50.00",
+        "currency": "EUR",
+    }
+
+    assert repository.saved_appointment is not None
+    assert unit_of_work.committed is True
+    assert unit_of_work.rolled_back is False
+
+
+def test_create_appointment_returns_rejected_when_doctor_unavailable(
+    api_context,
+):
+    client, repository, unit_of_work, availability_service = api_context
+
+    availability_service.result = AvailabilityResult(
+        is_available=False,
+        consultation_price=None,
+    )
+
+    response = client.post(
+        "/api/v1/appointments",
+        json=create_request_body(),
+    )
+
+    assert response.status_code == 201
+
+    body = response.json()
+
+    assert body["status"] == "REJECTED"
+    assert body["price"] is None
+
+    assert repository.saved_appointment is not None
+    assert unit_of_work.committed is True
+    assert unit_of_work.rolled_back is False
+
+
+def test_create_appointment_rejects_timezone_naive_datetimes(
+    api_context,
+):
+    client, repository, unit_of_work, availability_service = api_context
+
+    request_body = create_request_body()
+    request_body["start_at"] = "2027-03-15T10:00:00"
+
+    response = client.post(
+        "/api/v1/appointments",
+        json=request_body,
+    )
+
+    assert response.status_code == 422
+    assert repository.saved_appointment is None
+    assert unit_of_work.committed is False
+    assert unit_of_work.rolled_back is False
