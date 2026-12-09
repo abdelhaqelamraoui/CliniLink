@@ -1,3 +1,4 @@
+
 from datetime import datetime, timedelta, timezone
 from decimal import Decimal
 from uuid import uuid4
@@ -68,10 +69,28 @@ class FakeOperationRepository:
         self.results[result.operation_id] = result
 
 
+class FakeOutboxRepository:
+    def __init__(self):
+        self.events = []
+        self.should_fail_on_add = False
+
+    def add(self, event):
+        if self.should_fail_on_add:
+            raise RuntimeError("Outbox save failed")
+
+        self.events.append(event)
+
+
 class FakeUnitOfWork:
-    def __init__(self, appointment_repository, operation_repository):
+    def __init__(
+        self,
+        appointment_repository,
+        operation_repository,
+        outbox_repository,
+    ):
         self.appointment_repository = appointment_repository
         self.availability_change_operation_repository = operation_repository
+        self.outbox_repository = outbox_repository
         self.committed = False
         self.rolled_back = False
 
@@ -119,7 +138,7 @@ def make_request(doctor_id, appointment_ids):
     )
 
 
-def build_use_case(appointments):
+def build_use_case(appointments, correlation_id=None):
     appointment_repository = FakeAppointmentRepository()
     appointment_repository.appointments = {
         appointment.id: appointment
@@ -127,16 +146,22 @@ def build_use_case(appointments):
     }
 
     operation_repository = FakeOperationRepository()
+    outbox_repository = FakeOutboxRepository()
 
     unit_of_work = FakeUnitOfWork(
         appointment_repository,
         operation_repository,
+        outbox_repository,
     )
 
     return (
-        BatchCancelAppointmentsUseCase(unit_of_work),
+        BatchCancelAppointmentsUseCase(
+            unit_of_work,
+            correlation_id=correlation_id,
+        ),
         appointment_repository,
         operation_repository,
+        outbox_repository,
         unit_of_work,
     )
 
@@ -145,9 +170,14 @@ def test_batch_cancel_cancels_all_reserved_appointments(
     doctor_id,
     reserved_appointments,
 ):
-    use_case, appointment_repository, _, unit_of_work = build_use_case(
-        reserved_appointments
-    )
+    (
+        use_case,
+        appointment_repository,
+        _,
+        outbox_repository,
+        unit_of_work,
+    ) = build_use_case(reserved_appointments)
+
     request = make_request(
         doctor_id,
         [appointment.id for appointment in reserved_appointments],
@@ -168,8 +198,51 @@ def test_batch_cancel_cancels_all_reserved_appointments(
         assert appointment.version == 2
 
     assert len(appointment_repository.saved_appointments) == 2
+    assert len(outbox_repository.events) == 2
+
+    for appointment, event in zip(
+        reserved_appointments,
+        outbox_repository.events,
+    ):
+        assert event.event_type == "AppointmentCancelled"
+        assert event.event_version == 1
+        assert event.aggregate_id == appointment.id
+        assert event.aggregate_version == appointment.version
+        assert event.producer == "appointment-service"
+        assert event.payload == {
+            "patient_id": str(appointment.patient_id),
+            "doctor_id": str(appointment.doctor_id),
+            "appointment_date": "2027-03-15",
+            "start_time": "10:00",
+            "end_time": "10:30",
+            "cancellation_reason": request.cancellation_reason,
+            "cancelled_by": None,
+        }
+
     assert unit_of_work.committed is True
     assert unit_of_work.rolled_back is False
+
+
+def test_batch_cancel_uses_provided_correlation_id(
+    doctor_id,
+    reserved_appointments,
+):
+    correlation_id = str(uuid4())
+
+    use_case, _, _, outbox_repository, _ = build_use_case(
+        reserved_appointments,
+        correlation_id=correlation_id,
+    )
+
+    request = make_request(
+        doctor_id,
+        [reserved_appointments[0].id],
+    )
+
+    use_case.execute(request)
+
+    assert len(outbox_repository.events) == 1
+    assert outbox_repository.events[0].correlation_id == correlation_id
 
 
 def test_batch_cancel_reports_non_reserved_appointments_as_unchanged(
@@ -179,7 +252,9 @@ def test_batch_cancel_reports_non_reserved_appointments_as_unchanged(
     appointment = reserved_appointments[0]
     appointment.complete()
 
-    use_case, _, _, unit_of_work = build_use_case([appointment])
+    use_case, _, _, outbox_repository, unit_of_work = build_use_case(
+        [appointment]
+    )
     request = make_request(doctor_id, [appointment.id])
 
     result = use_case.execute(request)
@@ -192,6 +267,7 @@ def test_batch_cancel_reports_non_reserved_appointments_as_unchanged(
         ),
     )
     assert appointment.status == AppointmentStatus.COMPLETED
+    assert outbox_repository.events == []
     assert unit_of_work.committed is True
 
 
@@ -199,7 +275,7 @@ def test_batch_cancel_rejects_missing_appointment(
     doctor_id,
     reserved_appointments,
 ):
-    use_case, _, _, unit_of_work = build_use_case(
+    use_case, _, _, _, unit_of_work = build_use_case(
         [reserved_appointments[0]]
     )
     request = make_request(
@@ -218,7 +294,7 @@ def test_batch_cancel_rejects_appointment_owned_by_another_doctor(
     reserved_appointments,
 ):
     appointment = reserved_appointments[0]
-    use_case, _, _, unit_of_work = build_use_case([appointment])
+    use_case, _, _, _, unit_of_work = build_use_case([appointment])
 
     request = make_request(uuid4(), [appointment.id])
 
@@ -233,9 +309,14 @@ def test_batch_cancel_returns_stored_result_for_same_request(
     doctor_id,
     reserved_appointments,
 ):
-    use_case, _, operation_repository, unit_of_work = build_use_case(
-        reserved_appointments
-    )
+    (
+        use_case,
+        _,
+        operation_repository,
+        outbox_repository,
+        unit_of_work,
+    ) = build_use_case(reserved_appointments)
+
     request = make_request(
         doctor_id,
         [appointment.id for appointment in reserved_appointments],
@@ -253,6 +334,7 @@ def test_batch_cancel_returns_stored_result_for_same_request(
     result = use_case.execute(request)
 
     assert result is original_result
+    assert outbox_repository.events == []
     assert unit_of_work.committed is False
     assert unit_of_work.rolled_back is True
 
@@ -261,9 +343,14 @@ def test_batch_cancel_rejects_reuse_of_operation_id_for_different_request(
     doctor_id,
     reserved_appointments,
 ):
-    use_case, _, operation_repository, unit_of_work = build_use_case(
-        reserved_appointments
-    )
+    (
+        use_case,
+        _,
+        operation_repository,
+        outbox_repository,
+        unit_of_work,
+    ) = build_use_case(reserved_appointments)
+
     request = make_request(
         doctor_id,
         [reserved_appointments[0].id],
@@ -288,6 +375,7 @@ def test_batch_cancel_rejects_reuse_of_operation_id_for_different_request(
     with pytest.raises(ValueError, match="different request"):
         use_case.execute(different_request)
 
+    assert outbox_repository.events == []
     assert unit_of_work.committed is False
     assert unit_of_work.rolled_back is True
 
@@ -296,9 +384,14 @@ def test_batch_cancel_rolls_back_when_appointment_save_fails(
     doctor_id,
     reserved_appointments,
 ):
-    use_case, appointment_repository, _, unit_of_work = build_use_case(
-        reserved_appointments
-    )
+    (
+        use_case,
+        appointment_repository,
+        _,
+        outbox_repository,
+        unit_of_work,
+    ) = build_use_case(reserved_appointments)
+
     appointment_repository.should_fail_on_save = True
 
     request = make_request(
@@ -309,6 +402,33 @@ def test_batch_cancel_rolls_back_when_appointment_save_fails(
     with pytest.raises(RuntimeError, match="Database save failed"):
         use_case.execute(request)
 
+    assert outbox_repository.events == []
+    assert unit_of_work.committed is False
+    assert unit_of_work.rolled_back is True
+
+
+def test_batch_cancel_rolls_back_when_outbox_save_fails(
+    doctor_id,
+    reserved_appointments,
+):
+    (
+        use_case,
+        _,
+        _,
+        outbox_repository,
+        unit_of_work,
+    ) = build_use_case(reserved_appointments)
+
+    outbox_repository.should_fail_on_add = True
+
+    request = make_request(
+        doctor_id,
+        [reserved_appointments[0].id],
+    )
+
+    with pytest.raises(RuntimeError, match="Outbox save failed"):
+        use_case.execute(request)
+
     assert unit_of_work.committed is False
     assert unit_of_work.rolled_back is True
 
@@ -317,9 +437,14 @@ def test_batch_cancel_rolls_back_when_result_save_fails(
     doctor_id,
     reserved_appointments,
 ):
-    use_case, _, operation_repository, unit_of_work = build_use_case(
-        reserved_appointments
-    )
+    (
+        use_case,
+        _,
+        operation_repository,
+        outbox_repository,
+        unit_of_work,
+    ) = build_use_case(reserved_appointments)
+
     operation_repository.should_fail_on_save_result = True
 
     request = make_request(
@@ -330,6 +455,7 @@ def test_batch_cancel_rolls_back_when_result_save_fails(
     with pytest.raises(RuntimeError, match="Operation result save failed"):
         use_case.execute(request)
 
+    assert len(outbox_repository.events) == 1
     assert unit_of_work.committed is False
     assert unit_of_work.rolled_back is True
 
@@ -338,9 +464,14 @@ def test_batch_cancel_registers_operation_and_saves_result(
     doctor_id,
     reserved_appointments,
 ):
-    use_case, _, operation_repository, unit_of_work = build_use_case(
-        reserved_appointments
-    )
+    (
+        use_case,
+        _,
+        operation_repository,
+        _,
+        unit_of_work,
+    ) = build_use_case(reserved_appointments)
+
     request = make_request(
         doctor_id,
         [reserved_appointments[0].id],
@@ -357,9 +488,13 @@ def test_batch_cancel_rejects_existing_incomplete_operation(
     doctor_id,
     reserved_appointments,
 ):
-    use_case, appointment_repository, operation_repository, unit_of_work = (
-        build_use_case(reserved_appointments)
-    )
+    (
+        use_case,
+        appointment_repository,
+        operation_repository,
+        outbox_repository,
+        unit_of_work,
+    ) = build_use_case(reserved_appointments)
 
     request = make_request(
         doctor_id,
@@ -373,5 +508,6 @@ def test_batch_cancel_rejects_existing_incomplete_operation(
 
     assert reserved_appointments[0].status == AppointmentStatus.RESERVED
     assert appointment_repository.saved_appointments == []
+    assert outbox_repository.events == []
     assert unit_of_work.committed is False
     assert unit_of_work.rolled_back is True

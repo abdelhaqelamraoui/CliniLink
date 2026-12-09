@@ -1,4 +1,4 @@
-
+from datetime import datetime, timedelta, timezone
 from datetime import datetime, timedelta, timezone
 from decimal import Decimal
 from uuid import uuid4
@@ -36,9 +36,22 @@ class FakeAppointmentRepository:
         self.saved_appointment = appointment
 
 
+class FakeOutboxRepository:
+    def __init__(self):
+        self.events = []
+        self.should_fail_on_add = False
+
+    def add(self, event):
+        if self.should_fail_on_add:
+            raise RuntimeError("Outbox save failed")
+
+        self.events.append(event)
+
+
 class FakeUnitOfWork:
     def __init__(self, appointment_repository):
         self.appointment_repository = appointment_repository
+        self.outbox_repository = FakeOutboxRepository()
         self.committed = False
         self.rolled_back = False
 
@@ -68,20 +81,25 @@ def reserved_appointment():
     return appointment
 
 
+def create_cancel_request(appointment):
+    return CancelAppointmentRequest(
+        appointment_id=appointment.id,
+        cancellation_reason="Patient request",
+        cancelled_by=appointment.patient_id,
+    )
+
+
 def test_cancel_appointment_successfully(reserved_appointment):
     repository = FakeAppointmentRepository()
     repository.appointments[reserved_appointment.id] = reserved_appointment
     unit_of_work = FakeUnitOfWork(repository)
 
-    use_case = CancelAppointmentUseCase(unit_of_work)
-
-    request = CancelAppointmentRequest(
-        appointment_id=reserved_appointment.id,
-        cancellation_reason="Patient request",
-        cancelled_by=reserved_appointment.patient_id,
+    use_case = CancelAppointmentUseCase(
+        unit_of_work,
+        correlation_id="test-correlation-id",
     )
 
-    result = use_case.execute(request)
+    result = use_case.execute(create_cancel_request(reserved_appointment))
 
     assert result.status == AppointmentStatus.CANCELLED
     assert result.cancellation_reason == "Patient request"
@@ -90,6 +108,26 @@ def test_cancel_appointment_successfully(reserved_appointment):
     assert repository.saved_appointment is result
     assert unit_of_work.committed is True
     assert unit_of_work.rolled_back is False
+
+    assert len(unit_of_work.outbox_repository.events) == 1
+
+    event = unit_of_work.outbox_repository.events[0]
+
+    assert event.event_type == "AppointmentCancelled"
+    assert event.event_version == 1
+    assert event.aggregate_id == result.id
+    assert event.aggregate_version == result.version
+    assert event.correlation_id == "test-correlation-id"
+    assert event.producer == "appointment-service"
+    assert event.payload == {
+        "patient_id": str(result.patient_id),
+        "doctor_id": str(result.doctor_id),
+        "appointment_date": "2027-03-15",
+        "start_time": "10:00",
+        "end_time": "10:30",
+        "cancellation_reason": "Patient request",
+        "cancelled_by": str(result.patient_id),
+    }
 
 
 def test_cancel_appointment_not_found():
@@ -109,6 +147,7 @@ def test_cancel_appointment_not_found():
     assert repository.saved_appointment is None
     assert unit_of_work.committed is False
     assert unit_of_work.rolled_back is False
+    assert unit_of_work.outbox_repository.events == []
 
 
 def test_cancel_appointment_rejects_invalid_domain_cancellation(
@@ -133,6 +172,7 @@ def test_cancel_appointment_rejects_invalid_domain_cancellation(
     assert repository.saved_appointment is None
     assert unit_of_work.committed is False
     assert unit_of_work.rolled_back is True
+    assert unit_of_work.outbox_repository.events == []
 
 
 def test_cancel_appointment_rolls_back_when_save_fails(
@@ -145,14 +185,26 @@ def test_cancel_appointment_rolls_back_when_save_fails(
 
     use_case = CancelAppointmentUseCase(unit_of_work)
 
-    request = CancelAppointmentRequest(
-        appointment_id=reserved_appointment.id,
-        cancellation_reason="Patient request",
-        cancelled_by=reserved_appointment.patient_id,
-    )
-
     with pytest.raises(RuntimeError, match="Database save failed"):
-        use_case.execute(request)
+        use_case.execute(create_cancel_request(reserved_appointment))
+
+    assert unit_of_work.committed is False
+    assert unit_of_work.rolled_back is True
+    assert unit_of_work.outbox_repository.events == []
+
+
+def test_cancel_appointment_rolls_back_when_outbox_save_fails(
+    reserved_appointment,
+):
+    repository = FakeAppointmentRepository()
+    repository.appointments[reserved_appointment.id] = reserved_appointment
+    unit_of_work = FakeUnitOfWork(repository)
+    unit_of_work.outbox_repository.should_fail_on_add = True
+
+    use_case = CancelAppointmentUseCase(unit_of_work)
+
+    with pytest.raises(RuntimeError, match="Outbox save failed"):
+        use_case.execute(create_cancel_request(reserved_appointment))
 
     assert unit_of_work.committed is False
     assert unit_of_work.rolled_back is True

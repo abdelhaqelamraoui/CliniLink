@@ -1,3 +1,6 @@
+from datetime import datetime, timezone
+from uuid import uuid4
+
 from app.application.dto.batch_cancel_appointments_request import (
     BatchCancelAppointmentsRequest,
 )
@@ -5,17 +8,24 @@ from app.application.dto.batch_cancel_appointments_result import (
     BatchCancelAppointmentsResult,
     UnchangedAppointment,
 )
+from app.application.dto.outbox_event import OutboxEvent
 from app.application.exceptions.appointment_exceptions import (
     AppointmentNotFoundError,
 )
 from app.application.interfaces.unit_of_work import UnitOfWork
 from app.domain.enums.appointment_status import AppointmentStatus
 
+
 class BatchCancelAppointmentsUseCase:
     """Cancel reserved appointments as one atomic operation."""
 
-    def __init__(self, unit_of_work: UnitOfWork) -> None:
+    def __init__(
+        self,
+        unit_of_work: UnitOfWork,
+        correlation_id: str | None = None,
+    ) -> None:
         self.unit_of_work = unit_of_work
+        self.correlation_id = correlation_id or str(uuid4())
 
     def execute(
         self,
@@ -87,6 +97,32 @@ class BatchCancelAppointmentsUseCase:
                         request.cancellation_reason
                     )
                     appointments.save(appointment)
+
+                    event = OutboxEvent(
+                        event_id=uuid4(),
+                        event_type="AppointmentCancelled",
+                        event_version=1,
+                        aggregate_id=appointment.id,
+                        aggregate_version=appointment.version,
+                        occurred_at=datetime.now(timezone.utc),
+                        correlation_id=self.correlation_id,
+                        producer="appointment-service",
+                        payload={
+                            "patient_id": str(appointment.patient_id),
+                            "doctor_id": str(appointment.doctor_id),
+                            "appointment_date": (
+                                appointment.start_at.date().isoformat()
+                            ),
+                            "start_time": appointment.start_at.strftime("%H:%M"),
+                            "end_time": appointment.end_at.strftime("%H:%M"),
+                            "cancellation_reason": (
+                                appointment.cancellation_reason
+                            ),
+                            "cancelled_by": None,
+                        },
+                    )
+
+                    self.unit_of_work.outbox_repository.add(event)
                     cancelled_ids.append(appointment.id)
                 else:
                     unchanged_appointments.append(

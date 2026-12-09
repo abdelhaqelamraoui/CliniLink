@@ -1,3 +1,4 @@
+
 from decimal import Decimal
 from uuid import uuid4
 
@@ -59,10 +60,19 @@ class FakeIdempotencyRepository:
         record["response_status"] = response_status
 
 
+class FakeOutboxRepository:
+    def __init__(self):
+        self.events = []
+
+    def add(self, event):
+        self.events.append(event)
+
+
 class FakeUnitOfWork:
     def __init__(self, appointment_repository):
         self.appointment_repository = appointment_repository
         self.idempotency_repository = FakeIdempotencyRepository()
+        self.outbox_repository = FakeOutboxRepository()
         self.committed = False
         self.rolled_back = False
 

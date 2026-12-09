@@ -1,4 +1,3 @@
-
 from datetime import datetime, timezone
 from decimal import Decimal
 from uuid import uuid4
@@ -54,9 +53,22 @@ class FakeAppointmentRepository(AppointmentRepository):
         return []
 
 
+class FakeOutboxRepository:
+    def __init__(self):
+        self.events = []
+        self.should_fail_on_add = False
+
+    def add(self, event):
+        if self.should_fail_on_add:
+            raise RuntimeError("Outbox save failed")
+
+        self.events.append(event)
+
+
 class FakeUnitOfWork:
     def __init__(self, appointment_repository):
         self.appointment_repository = appointment_repository
+        self.outbox_repository = FakeOutboxRepository()
         self.committed = False
         self.rolled_back = False
 
@@ -85,11 +97,8 @@ def create_request():
     )
 
 
-def test_create_appointment_successfully():
-    repository = FakeAppointmentRepository()
-    unit_of_work = FakeUnitOfWork(repository)
-
-    availability_service = FakeAvailabilityService(
+def available_service():
+    return FakeAvailabilityService(
         AvailabilityResult(
             is_available=True,
             consultation_price=Money(
@@ -99,9 +108,15 @@ def test_create_appointment_successfully():
         )
     )
 
+
+def test_create_appointment_successfully():
+    repository = FakeAppointmentRepository()
+    unit_of_work = FakeUnitOfWork(repository)
+
     use_case = CreateAppointmentUseCase(
         unit_of_work=unit_of_work,
-        availability_service=availability_service,
+        availability_service=available_service(),
+        correlation_id="test-correlation-id",
     )
 
     request = create_request()
@@ -119,6 +134,24 @@ def test_create_appointment_successfully():
     assert repository.saved_appointment is result
     assert unit_of_work.committed is True
     assert unit_of_work.rolled_back is False
+
+    assert len(unit_of_work.outbox_repository.events) == 1
+
+    event = unit_of_work.outbox_repository.events[0]
+
+    assert event.event_type == "AppointmentBooked"
+    assert event.event_version == 1
+    assert event.aggregate_id == result.id
+    assert event.aggregate_version == result.version
+    assert event.correlation_id == "test-correlation-id"
+    assert event.producer == "appointment-service"
+    assert event.payload == {
+        "patient_id": str(request.patient_id),
+        "doctor_id": str(request.doctor_id),
+        "appointment_date": "2027-03-01",
+        "start_time": "10:00",
+        "end_time": "10:30",
+    }
 
 
 def test_create_appointment_is_rejected_when_doctor_is_unavailable():
@@ -147,6 +180,7 @@ def test_create_appointment_is_rejected_when_doctor_is_unavailable():
     assert repository.saved_appointment is result
     assert unit_of_work.committed is True
     assert unit_of_work.rolled_back is False
+    assert unit_of_work.outbox_repository.events == []
 
 
 def test_create_appointment_rolls_back_when_save_fails():
@@ -155,23 +189,32 @@ def test_create_appointment_rolls_back_when_save_fails():
 
     unit_of_work = FakeUnitOfWork(repository)
 
-    availability_service = FakeAvailabilityService(
-        AvailabilityResult(
-            is_available=True,
-            consultation_price=Money(
-                amount=Decimal("50.00"),
-                currency="EUR",
-            ),
-        )
-    )
-
     use_case = CreateAppointmentUseCase(
         unit_of_work=unit_of_work,
-        availability_service=availability_service,
+        availability_service=available_service(),
     )
 
     with pytest.raises(RuntimeError, match="Database save failed"):
         use_case.execute(create_request())
 
+    assert unit_of_work.committed is False
+    assert unit_of_work.rolled_back is True
+    assert unit_of_work.outbox_repository.events == []
+
+
+def test_create_appointment_rolls_back_when_outbox_save_fails():
+    repository = FakeAppointmentRepository()
+    unit_of_work = FakeUnitOfWork(repository)
+    unit_of_work.outbox_repository.should_fail_on_add = True
+
+    use_case = CreateAppointmentUseCase(
+        unit_of_work=unit_of_work,
+        availability_service=available_service(),
+    )
+
+    with pytest.raises(RuntimeError, match="Outbox save failed"):
+        use_case.execute(create_request())
+
+    assert repository.saved_appointment is not None
     assert unit_of_work.committed is False
     assert unit_of_work.rolled_back is True

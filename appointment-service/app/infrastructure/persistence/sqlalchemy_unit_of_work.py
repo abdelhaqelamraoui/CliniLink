@@ -10,6 +10,9 @@ from app.infrastructure.persistence.availability_change_operation_repository_imp
 from app.infrastructure.persistence.idempotency_repository_impl import (
     SqlAlchemyIdempotencyRepository,
 )
+from app.infrastructure.persistence.outbox_repository_impl import (
+    SqlAlchemyOutboxRepository,
+)
 
 
 class SqlAlchemyUnitOfWork(UnitOfWork):
@@ -22,6 +25,7 @@ class SqlAlchemyUnitOfWork(UnitOfWork):
             SqlAlchemyAvailabilityChangeOperationRepository(session)
         )
         self.idempotency_repository = SqlAlchemyIdempotencyRepository(session)
+        self.outbox_repository = SqlAlchemyOutboxRepository(session)
 
     def commit(self) -> None:
         self.session.commit()

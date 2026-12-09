@@ -1,3 +1,4 @@
+
 from fastapi import Depends
 
 from app.application.interfaces.availability_service import (
@@ -46,6 +47,9 @@ from app.presentation.dependencies.appointment_repository import (
 from app.presentation.dependencies.availability_service import (
     get_availability_service,
 )
+from app.presentation.dependencies.correlation_id import (
+    get_correlation_id,
+)
 from app.presentation.dependencies.unit_of_work import (
     get_unit_of_work,
 )
@@ -56,21 +60,24 @@ def get_create_appointment_use_case(
     availability_service: AvailabilityService = Depends(
         get_availability_service
     ),
+    correlation_id: str = Depends(get_correlation_id),
 ) -> CreateAppointmentUseCase:
     """Provide the appointment creation use case."""
 
     return CreateAppointmentUseCase(
         unit_of_work,
         availability_service,
+        correlation_id,
     )
 
 
 def get_cancel_appointment_use_case(
     unit_of_work: UnitOfWork = Depends(get_unit_of_work),
+    correlation_id: str = Depends(get_correlation_id),
 ) -> CancelAppointmentUseCase:
     """Provide the appointment cancellation use case."""
 
-    return CancelAppointmentUseCase(unit_of_work)
+    return CancelAppointmentUseCase(unit_of_work, correlation_id)
 
 
 def get_reschedule_appointment_use_case(
@@ -89,10 +96,11 @@ def get_reschedule_appointment_use_case(
 
 def get_complete_appointment_use_case(
     unit_of_work: UnitOfWork = Depends(get_unit_of_work),
+    correlation_id: str = Depends(get_correlation_id),
 ) -> CompleteAppointmentUseCase:
     """Provide the appointment completion use case."""
 
-    return CompleteAppointmentUseCase(unit_of_work)
+    return CompleteAppointmentUseCase(unit_of_work, correlation_id)
 
 
 def get_check_in_appointment_use_case(

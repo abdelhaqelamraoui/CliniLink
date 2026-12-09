@@ -1,3 +1,4 @@
+
 from decimal import Decimal
 from uuid import uuid4
 
@@ -55,6 +56,14 @@ class FakeIdempotencyRepository:
         record["response_status"] = response_status
 
 
+class FakeOutboxRepository:
+    def __init__(self):
+        self.events = []
+
+    def add(self, event):
+        self.events.append(event)
+
+
 class IdempotentTestClient(TestClient):
     def post(self, url, *args, **kwargs):
         headers = dict(kwargs.pop("headers", {}) or {})
@@ -68,6 +77,7 @@ class FakeUnitOfWork:
     def __init__(self, repository):
         self.appointment_repository = repository
         self.idempotency_repository = FakeIdempotencyRepository()
+        self.outbox_repository = FakeOutboxRepository()
         self.committed = False
         self.rolled_back = False
 

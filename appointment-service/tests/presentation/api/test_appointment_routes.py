@@ -1,3 +1,4 @@
+
 from decimal import Decimal
 from uuid import uuid4
 
@@ -74,10 +75,19 @@ class IdempotentTestClient(TestClient):
         return super().post(url, *args, **kwargs)
 
 
+class FakeOutboxRepository:
+    def __init__(self):
+        self.events = []
+
+    def add(self, event):
+        self.events.append(event)
+
+
 class FakeUnitOfWork:
     def __init__(self, repository):
         self.appointment_repository = repository
         self.idempotency_repository = FakeIdempotencyRepository()
+        self.outbox_repository = FakeOutboxRepository()
         self.committed = False
         self.rolled_back = False
 
