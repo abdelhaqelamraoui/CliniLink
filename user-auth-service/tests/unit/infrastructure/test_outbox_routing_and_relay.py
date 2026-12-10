@@ -10,7 +10,7 @@ import pytest
 
 from src.domain.events import StaffAssigned, UserAccountCreated
 from src.infrastructure.messaging.relay import OutboundMessage, OutboxRelay, RelayConfig
-from src.infrastructure.messaging.routing import routing_key_for
+from src.infrastructure.messaging.routing import PUBLISHED_EVENTS, contract_for, routing_key_for
 from src.infrastructure.persistence.models import OutboxEventModel
 
 
@@ -26,14 +26,45 @@ class RecordingPublisher:
         self.messages.append(message)
 
 
-def test_event_routing_keys_match_topic_bindings() -> None:
-    assert routing_key_for("UserAccountCreated") == "user.account.created"
-    assert routing_key_for("UserProfileUpdated") == "user.profile.updated"
-    assert routing_key_for("UserRoleChanged") == "user.role.changed"
-    assert routing_key_for("UserDeactivated") == "user.deactivated"
-    assert routing_key_for("UserReactivated") == "user.reactivated"
-    assert routing_key_for("StaffAssigned") == "staff.assigned"
-    assert routing_key_for("StaffUnassigned") == "staff.unassigned"
+def test_account_creation_is_published_as_user_registered() -> None:
+    contract = contract_for("UserAccountCreated")
+    assert contract.event_type == "UserRegistered"
+    assert routing_key_for("UserAccountCreated") == "user.registered"
+
+
+def test_only_contracted_events_are_published() -> None:
+    assert set(PUBLISHED_EVENTS) == {"UserAccountCreated"}
+
+
+@pytest.mark.parametrize(
+    "event_type",
+    [
+        "UserProfileUpdated",
+        "UserRoleChanged",
+        "UserDeactivated",
+        "UserReactivated",
+        "StaffAssigned",
+        "StaffUnassigned",
+    ],
+)
+def test_events_without_a_contract_have_no_routing_key(event_type: str) -> None:
+    with pytest.raises(ValueError, match="Unsupported outbox event_type"):
+        routing_key_for(event_type)
+
+
+def test_user_registered_payload_has_only_the_contract_fields() -> None:
+    ev = UserAccountCreated(
+        aggregate_id=uuid4(),
+        aggregate_version=1,
+        occurred_at=datetime(2026, 12, 5, 14, 0, tzinfo=UTC),
+        email="alice@clinilink.test",
+        first_name="Alice",
+        last_name="Martin",
+        role="PATIENT",
+        created_by=uuid4(),
+    )
+    payload = contract_for(ev.event_type).payload(ev.payload())
+    assert payload == {"user_id": str(ev.aggregate_id), "role": "PATIENT"}
 
 
 def test_unknown_event_type_raises_value_error() -> None:
@@ -76,12 +107,11 @@ def test_build_headers_includes_correlation_id_when_present() -> None:
     )
     relay = OutboxRelay(session_factory=None, publisher=RecordingPublisher())  # type: ignore[arg-type]
     headers = relay._build_headers(row)
-    assert headers["event_type"] == "UserAccountCreated"
-    assert headers["aggregate_type"] == "user"
-    assert headers["X-Correlation-ID"] == "corr-123"
+    # Tracing metadata only: business data belongs in the envelope (conventions section 7).
+    assert headers == {"X-Correlation-ID": "corr-123"}
 
 
-def test_staff_event_payload_and_routing_key() -> None:
+def test_staff_event_payload() -> None:
     now = datetime(2026, 12, 5, 14, 0, tzinfo=UTC)
     staff_id: UUID = uuid4()
     target_id: UUID = uuid4()
@@ -95,7 +125,6 @@ def test_staff_event_payload_and_routing_key() -> None:
         assigned_by=actor_id,
     )
     payload: dict[str, Any] = ev.payload()
-    assert routing_key_for(ev.event_type) == "staff.assigned"
     assert payload["staff_user_id"] == str(staff_id)
     assert payload["target_id"] == str(target_id)
 
@@ -106,7 +135,7 @@ async def test_recording_publisher_retries_then_succeeds() -> None:
     msg = OutboundMessage(
         message_id=uuid4(),
         exchange="clinilink.events",
-        routing_key="user.account.created",
+        routing_key="user.registered",
         payload={"user_id": "123"},
         headers={"X-Correlation-ID": "corr-abc"},
         occurred_at=datetime.now(UTC),

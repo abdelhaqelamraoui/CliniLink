@@ -2,7 +2,10 @@
 
 from __future__ import annotations
 
+import json
 from collections.abc import Callable
+from pathlib import Path
+from typing import Any
 from uuid import UUID
 
 import pytest
@@ -10,24 +13,23 @@ import sqlalchemy as sa
 from sqlalchemy.ext.asyncio import AsyncEngine, AsyncSession, async_sessionmaker
 
 from src.application.ports import UnitOfWork
+from src.domain.value_objects import FullName
 from src.infrastructure.messaging.relay import OutboundMessage, OutboxRelay, RelayConfig
-from tests.integration.persistence.helpers import new_account
+from tests.integration.persistence.helpers import LATER, new_account
 
 pytestmark = pytest.mark.integration
 
 NewUow = Callable[[], UnitOfWork]
 
-ENVELOPE_FIELDS = {
-    "event_id",
-    "event_type",
-    "event_version",
-    "aggregate_id",
-    "aggregate_version",
-    "occurred_at",
-    "correlation_id",
-    "producer",
-    "payload",
-}
+# The shared contracts are the source of truth (repo root, or /workspace in the dev container).
+SCHEMAS = Path(__file__).resolve().parents[4] / "shared" / "events" / "schemas"
+
+
+def load_schema(relative: str) -> dict[str, Any]:
+    path = SCHEMAS / relative
+    if not path.exists():
+        pytest.skip(f"shared event schemas not found at {SCHEMAS}")
+    return json.loads(path.read_text(encoding="utf-8"))
 
 
 class FlakyPublisher:
@@ -85,11 +87,25 @@ async def claim_count(engine: AsyncEngine) -> int:
         ).scalar_one()
 
 
-async def test_publishes_the_envelope_and_marks_the_row_published(
+async def test_account_creation_is_published_as_the_user_registered_contract(
     new_uow: NewUow,
     session_factory: async_sessionmaker[AsyncSession],
     engine: AsyncEngine,
 ) -> None:
+    envelope_schema = load_schema("common/event-envelope.schema.json")
+    contract = load_schema("user/user-registered.schema.json")
+    constants = {
+        key: spec["const"]
+        for part in contract["allOf"]
+        for key, spec in part.get("properties", {}).items()
+        if "const" in spec
+    }
+    payload_schema = next(
+        part["properties"]["payload"]
+        for part in contract["allOf"]
+        if "payload" in part.get("properties", {})
+    )
+
     user_id = await store_created_account(new_uow)
     publisher = FlakyPublisher()
 
@@ -97,19 +113,50 @@ async def test_publishes_the_envelope_and_marks_the_row_published(
 
     assert await outbox_state(engine) == (True, 1, None)
     [message] = publisher.messages
-    assert message.exchange == "clinilink.events"
-    assert message.routing_key == "user.account.created"
-    assert message.correlation_id == "corr-relay"
-    assert message.event_type == "UserAccountCreated"
     envelope = message.payload
-    assert set(envelope) == ENVELOPE_FIELDS
-    assert envelope["event_id"] == str(message.message_id)
-    assert envelope["event_type"] == "UserAccountCreated"
+    # Envelope: exactly the fields of event-envelope.schema.json.
+    assert set(envelope) == set(envelope_schema["required"])
+    assert set(envelope) == set(envelope_schema["properties"])
+    # user-registered.schema.json: routing key, constants and payload.
+    assert message.exchange == "clinilink.events"
+    assert message.routing_key == contract["x-routing-key"] == "user.registered"
+    for key, value in constants.items():
+        assert envelope[key] == value
+    assert envelope["event_type"] == "UserRegistered"
+    assert set(envelope["payload"]) == set(payload_schema["required"])
+    assert set(envelope["payload"]) <= set(payload_schema["properties"])
+    assert envelope["payload"] == {"user_id": str(user_id), "role": "PATIENT"}
+    assert envelope["payload"]["role"] in payload_schema["properties"]["role"]["enum"]
     assert envelope["aggregate_id"] == str(user_id)
     assert envelope["aggregate_version"] == 1
-    assert envelope["producer"] == "user-auth-service"
-    assert envelope["correlation_id"] == "corr-relay"
-    assert envelope["payload"]["user_id"] == str(user_id)
+    # AMQP properties (conventions section 7) and tracing-only headers.
+    assert envelope["event_id"] == str(message.message_id)
+    assert message.event_type == envelope["event_type"]
+    assert message.correlation_id == envelope["correlation_id"] == "corr-relay"
+    assert message.headers == {"X-Correlation-ID": "corr-relay"}
+
+
+async def test_events_without_a_contract_are_not_published(
+    new_uow: NewUow,
+    session_factory: async_sessionmaker[AsyncSession],
+    engine: AsyncEngine,
+) -> None:
+    account = new_account()
+    account.pull_events()  # creation not stored: only the profile update is in the outbox
+    account.update_profile(
+        full_name=FullName("Alicia", "Martin"), phone=None, date_of_birth=None, now=LATER
+    )
+    async with new_uow() as uow:
+        await uow.users.save(account)
+        await uow.outbox.add(account.pull_events(), correlation_id="corr-profile")
+        await uow.commit()
+    publisher = FlakyPublisher()
+
+    assert await make_relay(session_factory, publisher).publish_batch() == 0
+
+    assert publisher.calls == 0
+    assert await outbox_state(engine) == (False, 0, None)  # left as it is, not claimed
+    assert await claim_count(engine) == 0
 
 
 async def test_a_failed_publish_is_not_marked_published_and_is_retried(

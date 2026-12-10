@@ -1,5 +1,5 @@
 
-"""Transactional outbox relay with deduplication, retries, and dead-letter routing."""
+"""Transactional outbox relay with deduplication and retries (docs/messaging/reliability.md 3)."""
 
 from __future__ import annotations
 
@@ -15,7 +15,7 @@ from sqlalchemy import select, update
 from sqlalchemy.dialects.postgresql import insert as pg_insert
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
-from src.infrastructure.messaging.routing import routing_key_for
+from src.infrastructure.messaging.routing import PUBLISHED_EVENTS, contract_for
 from src.infrastructure.persistence.models import OutboxEventModel, ProcessedEventModel
 
 logger = logging.getLogger(__name__)
@@ -67,7 +67,12 @@ class AioPikaPublisher:
 
         if self._connection is None or self._connection.is_closed:
             self._connection = await aio_pika.connect_robust(self._amqp_url)
-            self._channel = await self._connection.channel()
+            # docs/messaging/reliability.md 3.2-3.3: wait for the broker's confirm, and treat a
+            # message returned as unroutable (publish is mandatory) as a failure, never as sent.
+            self._channel = await self._connection.channel(
+                publisher_confirms=True,
+                on_return_raises=True,
+            )
 
     async def close(self) -> None:
         if self._channel is not None and not self._channel.is_closed:
@@ -155,13 +160,9 @@ class OutboxRelay:
         self,
         row: OutboxEventModel,
     ) -> dict[str, str]:
-        headers: dict[str, str] = {
-            "event_type": row.event_type,
-            "event_version": str(row.event_version),
-            "aggregate_type": row.aggregate_type,
-            "aggregate_id": str(row.aggregate_id),
-            "aggregate_version": str(row.aggregate_version),
-        }
+        # Headers carry tracing metadata only; business data is in the envelope
+        # (docs/messaging/conventions.md section 7).
+        headers: dict[str, str] = {}
 
         if row.correlation_id:
             headers["X-Correlation-ID"] = row.correlation_id
@@ -172,10 +173,12 @@ class OutboxRelay:
         self,
         row: OutboxEventModel,
     ) -> dict[str, Any]:
-        """The common event envelope (docs/messaging/conventions.md section 4)."""
+        """The common event envelope (docs/messaging/conventions.md section 4), carrying the
+        contract's event_type and payload (shared/events/schemas), not the domain event's."""
+        contract = contract_for(row.event_type)
         return {
             "event_id": str(row.id),
-            "event_type": row.event_type,
+            "event_type": contract.event_type,
             "event_version": row.event_version,
             "aggregate_id": str(row.aggregate_id),
             "aggregate_version": row.aggregate_version,
@@ -183,7 +186,7 @@ class OutboxRelay:
             # Required by the envelope; an event written without a request gets its own ID.
             "correlation_id": row.correlation_id or str(row.id),
             "producer": PRODUCER,
-            "payload": row.payload,
+            "payload": contract.payload(row.payload),
         }
 
     async def publish_batch(
@@ -200,6 +203,8 @@ class OutboxRelay:
                 .where(
                     OutboxEventModel.published_at.is_(None),
                     OutboxEventModel.attempts < self._config.max_attempts,
+                    # Only events with a published contract; the others stay in the outbox.
+                    OutboxEventModel.event_type.in_(PUBLISHED_EVENTS),
                 )
                 .order_by(OutboxEventModel.created_at.asc())
                 .limit(self._config.batch_size)
@@ -213,18 +218,18 @@ class OutboxRelay:
             for row in rows:
                 next_attempt = row.attempts + 1
                 headers = self._build_headers(row)
-                routing_key = routing_key_for(row.event_type)
+                envelope = self._build_envelope(row)
 
                 msg = OutboundMessage(
                     message_id=row.id,
                     exchange=self._config.exchange,
-                    routing_key=routing_key,
-                    payload=self._build_envelope(row),
+                    routing_key=contract_for(row.event_type).routing_key,
+                    payload=envelope,
                     headers=headers,
                     occurred_at=row.occurred_at,
                     event_version=row.event_version,
-                    correlation_id=row.correlation_id,
-                    event_type=row.event_type,
+                    correlation_id=envelope["correlation_id"],
+                    event_type=envelope["event_type"],
                 )
 
                 try:
