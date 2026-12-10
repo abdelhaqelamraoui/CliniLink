@@ -94,3 +94,13 @@ Run the expiration worker tests:
 ```bash
 python -m pytest -q tests/infrastructure/workers/test_expire_appointments_worker.py
 ```
+## Docker
+
+The service uses one image for three independent processes: the API, appointment expiration worker, and transactional outbox worker.
+
+PostgreSQL and RabbitMQ must be running and reachable by the containers. Runtime configuration is supplied through `.env`; credentials are not copied into the image.
+
+Build the image:
+
+```bash
+docker build -t clinilink-appointment-service:local .
