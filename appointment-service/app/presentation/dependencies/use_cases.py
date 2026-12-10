@@ -87,12 +87,14 @@ def get_reschedule_appointment_use_case(
     availability_service: AvailabilityService = Depends(
         get_availability_service
     ),
+    correlation_id: str = Depends(get_correlation_id),
 ) -> RescheduleAppointmentUseCase:
     """Provide the appointment rescheduling use case."""
 
     return RescheduleAppointmentUseCase(
         unit_of_work,
         availability_service,
+        correlation_id,
     )
 
 
