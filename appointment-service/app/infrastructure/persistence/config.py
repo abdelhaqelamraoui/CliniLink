@@ -1,3 +1,4 @@
+from math import isfinite
 from pathlib import Path
 import os
 
@@ -35,9 +36,9 @@ except ValueError as exc:
         "MS2_TIMEOUT_SECONDS must be a valid number"
     ) from exc
 
-if MS2_TIMEOUT_SECONDS <= 0:
+if not isfinite(MS2_TIMEOUT_SECONDS) or MS2_TIMEOUT_SECONDS <= 0:
     raise RuntimeError(
-        "MS2_TIMEOUT_SECONDS must be greater than zero"
+        "MS2_TIMEOUT_SECONDS must be a finite number greater than zero"
     )
 
 
