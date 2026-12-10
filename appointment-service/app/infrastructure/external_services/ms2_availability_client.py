@@ -1,3 +1,4 @@
+
 from datetime import datetime
 from decimal import Decimal, InvalidOperation
 from uuid import UUID, uuid4
@@ -23,6 +24,7 @@ class MS2AvailabilityClient(AvailabilityService):
     def __init__(
         self,
         base_url: str,
+        internal_token: str | None,
         timeout: float = 5.0,
     ) -> None:
         if not base_url or not base_url.strip():
@@ -32,6 +34,7 @@ class MS2AvailabilityClient(AvailabilityService):
             raise ValueError("MS2 timeout must be greater than zero")
 
         self.base_url = base_url.rstrip("/")
+        self.internal_token = internal_token
         self.timeout = timeout
 
     def check_availability(
@@ -50,6 +53,14 @@ class MS2AvailabilityClient(AvailabilityService):
         ):
             raise ValueError("Appointment datetimes must be timezone-aware")
 
+        if (
+            not self.internal_token
+            or len(self.internal_token) < 32
+        ):
+            raise AvailabilityServiceUnavailableError(
+                "MS3-to-MS2 internal authentication is not configured"
+            )
+
         endpoint = (
             f"{self.base_url}/internal/v1/doctors/"
             f"{doctor_id}/slots/check"
@@ -62,11 +73,16 @@ class MS2AvailabilityClient(AvailabilityService):
 
         correlation_id = correlation_id_context.get() or str(uuid4())
 
+        headers = {
+            "Authorization": f"Bearer {self.internal_token}",
+            "X-Correlation-ID": correlation_id,
+        }
+
         try:
             response = httpx.get(
                 endpoint,
                 params=params,
-                headers={"X-Correlation-ID": correlation_id},
+                headers=headers,
                 timeout=self.timeout,
             )
             response.raise_for_status()

@@ -1,3 +1,4 @@
+
 from datetime import datetime, timedelta, timezone
 from decimal import Decimal
 from uuid import uuid4
@@ -16,6 +17,9 @@ from app.infrastructure.observability.correlation_context import (
 )
 
 
+INTERNAL_TOKEN = "test-ms3-to-ms2-internal-token-123456789"
+
+
 @pytest.fixture
 def doctor_id():
     return uuid4()
@@ -32,6 +36,7 @@ def appointment_period():
 def client():
     return MS2AvailabilityClient(
         base_url="http://ms2.test",
+        internal_token=INTERNAL_TOKEN,
         timeout=2.0,
     )
 
@@ -193,6 +198,31 @@ def test_naive_datetime_is_rejected(client, doctor_id):
         client.check_availability(doctor_id, start_at, end_at)
 
 
+@pytest.mark.parametrize(
+    "token",
+    [
+        None,
+        "",
+        "too-short",
+    ],
+)
+def test_missing_or_short_internal_token_is_rejected(
+    token, doctor_id, appointment_period
+):
+    start_at, end_at = appointment_period
+
+    client = MS2AvailabilityClient(
+        base_url="http://ms2.test",
+        internal_token=token,
+    )
+
+    with pytest.raises(
+        AvailabilityServiceUnavailableError,
+        match="authentication is not configured",
+    ):
+        client.check_availability(doctor_id, start_at, end_at)
+
+
 def test_request_uses_expected_endpoint_parameters_and_headers(
     monkeypatch, client, doctor_id, appointment_period
 ):
@@ -234,6 +264,9 @@ def test_request_uses_expected_endpoint_parameters_and_headers(
     }
     assert captured["timeout"] == 2.0
     assert captured["headers"]["X-Correlation-ID"] == correlation_id
+    assert captured["headers"]["Authorization"] == (
+        f"Bearer {INTERNAL_TOKEN}"
+    )
 
 
 def test_generates_correlation_id_when_context_is_empty(
@@ -262,3 +295,6 @@ def test_generates_correlation_id_when_context_is_empty(
 
     assert "X-Correlation-ID" in captured["headers"]
     assert len(captured["headers"]["X-Correlation-ID"]) == 36
+    assert captured["headers"]["Authorization"] == (
+        f"Bearer {INTERNAL_TOKEN}"
+    )
