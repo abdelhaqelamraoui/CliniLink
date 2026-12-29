@@ -1,6 +1,6 @@
 from uuid import UUID
 
-from sqlalchemy import select
+from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
 from app.application.ports.doctor_repository import DoctorRepository
@@ -21,6 +21,36 @@ class SqlAlchemyDoctorRepository(DoctorRepository):
         return self._to_entity(model) if model is not None else None
 
     def search(self, criteria: DoctorSearchCriteria) -> list[Doctor]:
+        statement = self._build_search_statement(criteria)
+        models = self.session.scalars(statement).all()
+        return [self._to_entity(model) for model in models]
+
+    def search_paginated(
+        self,
+        criteria: DoctorSearchCriteria,
+        page: int,
+        limit: int,
+    ) -> tuple[list[Doctor], int]:
+        if page < 1:
+            raise ValueError("page must be at least 1")
+
+        if limit < 1:
+            raise ValueError("limit must be at least 1")
+
+        statement = self._build_search_statement(criteria)
+
+        count_statement = select(func.count()).select_from(
+            statement.order_by(None).subquery()
+        )
+        total_records = self.session.scalar(count_statement) or 0
+
+        paginated_statement = statement.offset((page - 1) * limit).limit(limit)
+        models = self.session.scalars(paginated_statement).all()
+
+        return [self._to_entity(model) for model in models], total_records
+
+    @staticmethod
+    def _build_search_statement(criteria: DoctorSearchCriteria):
         if criteria.location is not None and criteria.location.strip():
             raise NotImplementedError(
                 "Location-based search requires facility location data."
@@ -43,14 +73,11 @@ class SqlAlchemyDoctorRepository(DoctorRepository):
                 DoctorModel.specialty.ilike(f"%{criteria.specialty.strip()}%")
             )
 
-        statement = statement.order_by(
+        return statement.order_by(
             DoctorModel.average_rating.desc(),
             DoctorModel.name,
             DoctorModel.id,
         )
-
-        models = self.session.scalars(statement).all()
-        return [self._to_entity(model) for model in models]
 
     def save(self, doctor: Doctor) -> None:
         model = DoctorModel(

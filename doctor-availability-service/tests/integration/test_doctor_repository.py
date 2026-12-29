@@ -193,3 +193,82 @@ def test_search_rejects_location_until_facility_location_is_available(session):
         match="Location-based search requires facility location data",
     ):
         repository.search(make_criteria(location="Paris"))
+
+
+def test_search_paginated_returns_correct_pages(session):
+    repository = SqlAlchemyDoctorRepository(session)
+
+    doctors = [
+        make_doctor(name="Alice", rating=4.9),
+        make_doctor(name="Bob", rating=4.8),
+        make_doctor(name="Charlie", rating=4.7),
+        make_doctor(name="David", rating=4.6),
+    ]
+
+    for doctor in doctors:
+        repository.save(doctor)
+
+    first_page, total_records = repository.search_paginated(
+        make_criteria(),
+        page=1,
+        limit=2,
+    )
+    second_page, second_total = repository.search_paginated(
+        make_criteria(),
+        page=2,
+        limit=2,
+    )
+
+    assert [doctor.id for doctor in first_page] == [
+        doctors[0].id,
+        doctors[1].id,
+    ]
+    assert [doctor.id for doctor in second_page] == [
+        doctors[2].id,
+        doctors[3].id,
+    ]
+    assert total_records == 4
+    assert second_total == 4
+
+
+def test_search_paginated_returns_empty_page_beyond_results(session):
+    repository = SqlAlchemyDoctorRepository(session)
+
+    for name in ("Alice", "Bob", "Charlie"):
+        repository.save(make_doctor(name=name))
+
+    results, total_records = repository.search_paginated(
+        make_criteria(),
+        page=3,
+        limit=2,
+    )
+
+    assert results == []
+    assert total_records == 3
+
+
+def test_search_paginated_counts_filtered_results(session):
+    repository = SqlAlchemyDoctorRepository(session)
+
+    doctors = [
+        make_doctor(name="Alice Martin", specialty="Cardiology", rating=4.9),
+        make_doctor(name="Alice Bernard", specialty="Cardiology", rating=4.8),
+        make_doctor(name="Alice Petit", specialty="Cardiology", rating=4.7),
+        make_doctor(name="Bob Martin", specialty="Cardiology", rating=4.9),
+        make_doctor(name="Alice Durand", specialty="Dermatology", rating=4.9),
+    ]
+
+    for doctor in doctors:
+        repository.save(doctor)
+
+    results, total_records = repository.search_paginated(
+        make_criteria(name="Alice", specialty="Cardiology"),
+        page=1,
+        limit=2,
+    )
+
+    assert [doctor.id for doctor in results] == [
+        doctors[0].id,
+        doctors[1].id,
+    ]
+    assert total_records == 3
