@@ -160,3 +160,42 @@ def search_doctors(
             total_pages=ceil(total_records / limit),
         ),
     )
+
+
+@router.get(
+    "/{doctor_id}",
+    response_model=DoctorResponse,
+    summary="Retrieve doctor details",
+    description="Retrieve the publicly available profile details of a doctor.",
+    responses={
+        404: {"description": "Doctor not found (RFC 7807)."},
+    },
+)
+def get_doctor(
+    doctor_id: UUID,
+    request: Request,
+    doctor_service: DoctorService = Depends(get_doctor_service),  # noqa: B008
+) -> DoctorResponse | JSONResponse:
+    try:
+        doctor = doctor_service.get_doctor(doctor_id)
+    except LookupError:
+        return problem_response(
+            status=404,
+            code="DOCTOR_NOT_FOUND",
+            title="Doctor not found",
+            detail="No doctor profile exists for the supplied identifier.",
+            instance=request.url.path,
+        )
+
+    return DoctorResponse(
+        id=doctor.id,
+        facility_id=doctor.facility_id,
+        name=doctor.name,
+        specialty=doctor.specialty,
+        consultation_price=MoneyResponse(
+            amount=doctor.consultation_price.amount,
+            currency=doctor.consultation_price.currency,
+        ),
+        average_rating=doctor.average_rating,
+        rating_count=doctor.rating_count,
+    )

@@ -37,6 +37,10 @@ class DoctorService:
         """Search for doctors and return one page with the total count."""
         return self.doctor_repository.search_paginated(criteria, page, limit)
 
+    def get_doctor(self, doctor_id: UUID) -> Doctor:
+        """Retrieve a doctor or raise when the profile does not exist."""
+        return self._get_doctor_or_raise(doctor_id)
+
     def define_availability(
         self,
         doctor_id: UUID,

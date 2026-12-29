@@ -15,6 +15,12 @@ class FakeDoctorService:
         self.doctors = []
         self.total_records = 0
         self.search_call = None
+        self.doctor = None
+
+    def get_doctor(self, doctor_id):
+        if self.doctor is None or self.doctor.id != doctor_id:
+            raise LookupError("doctor not found")
+        return self.doctor
 
     def search_paginated(self, criteria, page, limit):
         self.search_call = (criteria, page, limit)
@@ -152,3 +158,37 @@ def test_search_doctors_rejects_invalid_pagination():
     assert response.headers["content-type"].startswith("application/problem+json")
     assert response.json()["code"] == "VALIDATION_FAILED"
     assert response.json()["instance"] == "/api/v1/doctors"
+
+
+def test_get_doctor_returns_public_profile_details():
+    client, service = create_test_client()
+    doctor = create_doctor()
+    service.doctor = doctor
+
+    response = client.get(f"/api/v1/doctors/{doctor.id}")
+
+    assert response.status_code == 200
+    assert response.json() == {
+        "id": str(doctor.id),
+        "facility_id": str(doctor.facility_id),
+        "name": "Dr. Jane Smith",
+        "specialty": "Cardiology",
+        "consultation_price": {
+            "amount": "75.00",
+            "currency": "EUR",
+        },
+        "average_rating": 4.8,
+        "rating_count": 25,
+    }
+
+
+def test_get_doctor_returns_404_when_profile_does_not_exist():
+    client, _ = create_test_client()
+    missing_id = uuid4()
+
+    response = client.get(f"/api/v1/doctors/{missing_id}")
+
+    assert response.status_code == 404
+    assert response.headers["content-type"].startswith("application/problem+json")
+    assert response.json()["code"] == "DOCTOR_NOT_FOUND"
+    assert response.json()["instance"] == f"/api/v1/doctors/{missing_id}"
