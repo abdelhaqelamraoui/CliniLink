@@ -462,3 +462,83 @@ def test_is_available_rejects_interval_crossing_local_midnight(
     )
 
     assert result is False
+
+
+
+def test_get_available_slots_returns_expected_half_hour_slots(setup_service):
+    context = setup_service
+    doctor_id = context["doctor_id"]
+    context["availability_repository"].activate_version(
+        make_schedule(doctor_id, [make_rule()])
+    )
+
+    slots = context["service"].get_available_slots(
+        doctor_id,
+        datetime(2027, 1, 18).date(),
+        datetime(2027, 1, 18).date(),
+    )
+
+    paris = ZoneInfo("Europe/Paris")
+    assert len(slots) == 16
+    assert slots[0] == (
+        datetime(2027, 1, 18, 9, 0, tzinfo=paris),
+        datetime(2027, 1, 18, 9, 30, tzinfo=paris),
+    )
+    assert slots[-1] == (
+        datetime(2027, 1, 18, 16, 30, tzinfo=paris),
+        datetime(2027, 1, 18, 17, 0, tzinfo=paris),
+    )
+
+
+def test_get_available_slots_excludes_slots_overlapping_absence(setup_service):
+    context = setup_service
+    doctor_id = context["doctor_id"]
+    context["availability_repository"].activate_version(
+        make_schedule(doctor_id, [make_rule()])
+    )
+    context["absence_repository"].save(
+        doctor_id,
+        Absence(
+            id=uuid4(),
+            start_date=datetime(2027, 1, 18, 9, 30, tzinfo=UTC),
+            end_date=datetime(2027, 1, 18, 10, 30, tzinfo=UTC),
+            reason="Annual leave",
+        ),
+    )
+
+    slots = context["service"].get_available_slots(
+        doctor_id,
+        datetime(2027, 1, 18).date(),
+        datetime(2027, 1, 18).date(),
+    )
+
+    slot_starts = [start.hour * 60 + start.minute for start, _ in slots]
+    assert 10 * 60 + 30 not in slot_starts
+    assert 11 * 60 not in slot_starts
+    assert len(slots) == 14
+
+
+def test_get_available_slots_returns_empty_when_no_schedule_exists(setup_service):
+    context = setup_service
+
+    slots = context["service"].get_available_slots(
+        context["doctor_id"],
+        datetime(2027, 1, 18).date(),
+        datetime(2027, 1, 18).date(),
+    )
+
+    assert slots == []
+
+
+def test_get_available_slots_rejects_reversed_date_range(setup_service):
+    context = setup_service
+
+    with pytest.raises(
+        ValueError,
+        match="start_date must be on or before end_date",
+    ):
+        context["service"].get_available_slots(
+            context["doctor_id"],
+            datetime(2027, 1, 19).date(),
+            datetime(2027, 1, 18).date(),
+        )

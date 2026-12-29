@@ -10,6 +10,9 @@ from app.infrastructure.messaging.rabbitmq_event_publisher import (
 from app.infrastructure.persistence.database import SessionLocal
 from app.presentation.api.doctor_routes import router as doctor_router
 from app.presentation.api.error_handlers import register_error_handlers
+from app.presentation.api.internal_doctor_routes import (
+    router as internal_doctor_router,
+)
 
 
 @asynccontextmanager
@@ -51,6 +54,8 @@ app = FastAPI(
 
 app.include_router(doctor_router)
 register_error_handlers(app)
+
+app.include_router(internal_doctor_router)
 
 
 @app.get("/health", tags=["Health"])

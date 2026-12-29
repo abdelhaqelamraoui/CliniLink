@@ -1,4 +1,4 @@
-from datetime import UTC, datetime
+from datetime import UTC, date, datetime, timedelta
 from uuid import UUID
 from zoneinfo import ZoneInfo
 
@@ -67,6 +67,79 @@ class AvailabilityService:
             return False
 
         return not self._overlaps_absence(doctor_id, start_at, end_at)
+
+    def get_available_slots(
+        self,
+        doctor_id: UUID,
+        start_date: date,
+        end_date: date,
+    ) -> list[tuple[datetime, datetime]]:
+        """Generate available appointment intervals within an inclusive date range."""
+        if start_date > end_date:
+            raise ValueError("start_date must be on or before end_date")
+
+        versions = self.availability_repository.list_versions(doctor_id)
+        slots: dict[
+            tuple[datetime, datetime],
+            tuple[datetime, datetime],
+        ] = {}
+
+        current_date = start_date
+
+        while current_date <= end_date:
+            weekday = current_date.strftime("%A")
+
+            for version in versions:
+                timezone = ZoneInfo(version.doctor_timezone)
+
+                for rule in version.rules:
+                    if rule.day.value != weekday:
+                        continue
+
+                    rule_start = datetime.combine(
+                        current_date,
+                        rule.start_time,
+                        tzinfo=timezone,
+                    )
+                    rule_end = datetime.combine(
+                        current_date,
+                        rule.end_time,
+                        tzinfo=timezone,
+                    )
+
+                    slot_start = rule_start
+
+                    while (
+                        slot_start + timedelta(minutes=rule.slot_duration)
+                        <= rule_end
+                    ):
+                        slot_end = slot_start + timedelta(
+                            minutes=rule.slot_duration
+                        )
+
+                        if (
+                            slot_start.astimezone(UTC)
+                            >= version.effective_from.astimezone(UTC)
+                            and self.is_available(
+                                doctor_id,
+                                slot_start,
+                                slot_end,
+                            )
+                        ):
+                            key = (
+                                slot_start.astimezone(UTC),
+                                slot_end.astimezone(UTC),
+                            )
+                            slots[key] = (slot_start, slot_end)
+
+                        slot_start = slot_end
+
+            current_date += timedelta(days=1)
+
+        return [
+            slots[key]
+            for key in sorted(slots)
+        ]
 
     @staticmethod
     def _validate_interval(start_at: datetime, end_at: datetime) -> None:
