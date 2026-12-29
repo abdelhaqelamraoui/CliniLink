@@ -17,8 +17,8 @@ class DoctorService:
     def __init__(
         self,
         doctor_repository: DoctorRepository,
-        availability_repository: AvailabilityRepository,
-        absence_repository: AbsenceRepository,
+        availability_repository: AvailabilityRepository | None = None,
+        absence_repository: AbsenceRepository | None = None,
     ) -> None:
         self.doctor_repository = doctor_repository
         self.availability_repository = availability_repository
@@ -28,20 +28,30 @@ class DoctorService:
         """Search for doctors matching the supplied criteria."""
         return self.doctor_repository.search(criteria)
 
+    def search_paginated(
+        self,
+        criteria: DoctorSearchCriteria,
+        page: int,
+        limit: int,
+    ) -> tuple[list[Doctor], int]:
+        """Search for doctors and return one page with the total count."""
+        return self.doctor_repository.search_paginated(criteria, page, limit)
+
     def define_availability(
         self,
         doctor_id: UUID,
         slot: Availability,
     ) -> None:
         """Persist a new rule after schedule-change approval."""
+        repository = self._require_availability_repository()
         self._get_doctor_or_raise(doctor_id)
 
-        current_rules = self.availability_repository.list_by_doctor(doctor_id)
+        current_rules = repository.list_by_doctor(doctor_id)
 
         if any(rule.id == slot.id for rule in current_rules):
             raise ValueError("availability rule already exists")
 
-        self.availability_repository.save(doctor_id, slot)
+        repository.save(doctor_id, slot)
 
     def modify_availability(
         self,
@@ -49,17 +59,15 @@ class DoctorService:
         slot: Availability,
     ) -> None:
         """Persist a modified rule after schedule-change approval."""
+        repository = self._require_availability_repository()
         self._get_doctor_or_raise(doctor_id)
 
-        existing_rule = self.availability_repository.get_by_id(
-            doctor_id,
-            slot.id,
-        )
+        existing_rule = repository.get_by_id(doctor_id, slot.id)
 
         if existing_rule is None:
             raise LookupError("availability rule not found for this doctor")
 
-        self.availability_repository.save(doctor_id, slot)
+        repository.save(doctor_id, slot)
 
     def set_price(self, doctor_id: UUID, price: Money) -> None:
         """Update a doctor's consultation price."""
@@ -74,6 +82,7 @@ class DoctorService:
         correlation_id: UUID,
     ) -> None:
         """Record an absence and its event atomically through the repository."""
+        repository = self._require_absence_repository()
         self._get_doctor_or_raise(doctor_id)
 
         event = DoctorAbsenceRecorded(
@@ -84,7 +93,7 @@ class DoctorService:
             reason=absence.reason,
         )
 
-        self.absence_repository.record_with_event(
+        repository.record_with_event(
             doctor_id=doctor_id,
             absence=absence,
             event=event,
@@ -94,7 +103,6 @@ class DoctorService:
     def check_ownership(self, doctor_id: UUID, user_id: UUID) -> bool:
         """Check whether the supplied user owns the doctor's profile."""
         doctor = self.doctor_repository.get_by_id(doctor_id)
-
         return doctor is not None and doctor.user_id == user_id
 
     def update_rating(
@@ -108,6 +116,16 @@ class DoctorService:
         doctor.average_rating = average_rating
         doctor.rating_count = rating_count
         self.doctor_repository.save(doctor)
+
+    def _require_availability_repository(self) -> AvailabilityRepository:
+        if self.availability_repository is None:
+            raise RuntimeError("Availability repository is not configured")
+        return self.availability_repository
+
+    def _require_absence_repository(self) -> AbsenceRepository:
+        if self.absence_repository is None:
+            raise RuntimeError("Absence repository is not configured")
+        return self.absence_repository
 
     def _get_doctor_or_raise(self, doctor_id: UUID) -> Doctor:
         doctor = self.doctor_repository.get_by_id(doctor_id)

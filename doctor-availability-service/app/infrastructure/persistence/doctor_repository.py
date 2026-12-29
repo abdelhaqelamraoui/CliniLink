@@ -56,12 +56,23 @@ class SqlAlchemyDoctorRepository(DoctorRepository):
                 "Location-based search requires facility location data."
             )
 
-        statement = select(DoctorModel).where(
-            DoctorModel.consultation_price >= criteria.min_price.amount,
-            DoctorModel.consultation_price <= criteria.max_price.amount,
-            DoctorModel.currency == criteria.min_price.currency,
-            DoctorModel.average_rating >= criteria.min_rating,
-        )
+        statement = select(DoctorModel)
+
+        if criteria.min_price is not None:
+            statement = statement.where(
+                DoctorModel.consultation_price >= criteria.min_price.amount,
+                DoctorModel.currency == criteria.min_price.currency,
+            )
+
+        if criteria.max_price is not None:
+            statement = statement.where(
+                DoctorModel.consultation_price <= criteria.max_price.amount
+            )
+
+        if criteria.min_rating is not None:
+            statement = statement.where(
+                DoctorModel.average_rating >= criteria.min_rating
+            )
 
         if criteria.name.strip():
             statement = statement.where(

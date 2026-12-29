@@ -8,6 +8,8 @@ from app.infrastructure.messaging.rabbitmq_event_publisher import (
     RabbitMQEventPublisher,
 )
 from app.infrastructure.persistence.database import SessionLocal
+from app.presentation.api.doctor_routes import router as doctor_router
+from app.presentation.api.error_handlers import register_error_handlers
 
 
 @asynccontextmanager
@@ -45,6 +47,10 @@ app = FastAPI(
     version="1.0.0",
     lifespan=lifespan,
 )
+
+
+app.include_router(doctor_router)
+register_error_handlers(app)
 
 
 @app.get("/health", tags=["Health"])

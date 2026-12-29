@@ -23,6 +23,9 @@ class FakeDoctorRepository(DoctorRepository):
         self.saved_doctors: list[Doctor] = []
         self.search_results: list[Doctor] = []
         self.search_criteria = None
+        self.paginated_results: list[Doctor] = []
+        self.paginated_total = 0
+        self.paginated_call = None
         self.versions: dict[object, list[ScheduleVersion]] = {}
 
     def get_by_id(self, doctor_id):
@@ -33,6 +36,10 @@ class FakeDoctorRepository(DoctorRepository):
     def search(self, criteria):
         self.search_criteria = criteria
         return self.search_results
+
+    def search_paginated(self, criteria, page, limit):
+        self.paginated_call = (criteria, page, limit)
+        return self.paginated_results, self.paginated_total
 
     def save(self, doctor):
         self.saved_doctors.append(doctor)
@@ -182,6 +189,25 @@ def test_search_delegates_to_doctor_repository(setup_service):
 
     assert result == expected
     assert context["doctor_repository"].search_criteria == criteria
+
+
+def test_search_paginated_delegates_to_doctor_repository(setup_service):
+    context = setup_service
+    criteria = DoctorSearchCriteria(name="Dr Test")
+    expected = [context["doctor"]]
+    repository = context["doctor_repository"]
+    repository.paginated_results = expected
+    repository.paginated_total = 12
+
+    result, total = context["service"].search_paginated(
+        criteria,
+        page=2,
+        limit=5,
+    )
+
+    assert result == expected
+    assert total == 12
+    assert repository.paginated_call == (criteria, 2, 5)
 
 
 def test_define_availability_saves_new_rule(setup_service):
