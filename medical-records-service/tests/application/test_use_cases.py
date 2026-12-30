@@ -126,6 +126,16 @@ def test_an_unknown_visit_and_another_doctors_visit_look_the_same(uow):
             CreateReportUseCase(uow, appointments).execute(request(v), viewer)
 
 
+def test_only_the_visits_doctor_learns_that_a_report_exists(uow):
+    v = visit()
+    create = CreateReportUseCase(uow, FakeAppointments(v))
+    create.execute(request(v), DOCTOR_V)
+    with pytest.raises(ReportExistsError):
+        create.execute(request(v), DOCTOR_V)
+    with pytest.raises(NotFoundError, match="Appointment not found."):
+        create.execute(request(v), OTHER_DOCTOR_V)
+
+
 def test_nothing_is_stored_when_the_visit_is_not_completed_or_not_checked(uow):
     v = visit("CHECKED_IN")
     appointments = FakeAppointments(v)

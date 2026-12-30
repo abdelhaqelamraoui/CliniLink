@@ -36,11 +36,12 @@ class CreateReportUseCase:
     def execute(self, request: CreateReportRequest, viewer: Viewer) -> MedicalReport:
         require_doctor(viewer)
         repo = self.unit_of_work.report_repository
-        if repo.exists_for_appointment(request.appointment_id):
-            raise ReportExistsError("This consultation already has a report.")
         visit = self.appointments.get(request.appointment_id, viewer.user_id)
         if visit is None or visit.doctor_id != viewer.user_id:
             raise NotFoundError("Appointment not found.")
+        # After the check above: another doctor must not learn that a report exists.
+        if repo.exists_for_appointment(request.appointment_id):
+            raise ReportExistsError("This consultation already has a report.")
         try:
             report = MedicalReport.write(
                 visit,
