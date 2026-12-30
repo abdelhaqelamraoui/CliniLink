@@ -45,6 +45,9 @@ class Settings(BaseSettings):
         validation_alias=AliasChoices("RECORDS_KC_CLIENT_SECRET", "KEYCLOAK_CLIENT_SECRET"),
     )
     http_timeout_seconds: float = 3.0
+    # Set: visits are checked with .../verify-completion (feature/appointment-service), whose
+    # MS5_INTERNAL_TOKEN has the same value. Empty: with .../appointments/{id} (master).
+    ms5_internal_token: str | None = None
 
     @property
     def sqlalchemy_url(self) -> str:

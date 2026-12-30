@@ -1,5 +1,4 @@
 import asyncio
-import logging
 from contextlib import asynccontextmanager
 
 from fastapi import FastAPI
@@ -7,12 +6,12 @@ from fastapi.responses import JSONResponse
 from sqlalchemy import text
 
 from app import errors
-from app.api import router
 from app.config import get_settings
-from app.observability import install as install_observability
-from app.observability import setup_logging
 from app.consumer import EventConsumer
 from app.db import engine
+from app.observability import install as install_observability
+from app.observability import setup_logging
+from app.presentation.api.routes.reports import router
 from app.relay import run_relay
 
 setup_logging()

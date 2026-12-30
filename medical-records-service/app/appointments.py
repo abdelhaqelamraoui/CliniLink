@@ -1,32 +1,24 @@
-"""appointment-service over REST, directly on the Docker network (not through the
-gateway), with this service's Keycloak service account (client-credentials grant)."""
+"""appointment-service over REST, directly on the Docker network (not through the gateway).
+
+Its internal API exists in two versions: AppointmentClient speaks the one on master,
+CompletionClient the one on feature/appointment-service."""
 
 import logging
 import threading
 import time
 import uuid
-from dataclasses import dataclass
 from datetime import date
 
 import httpx
 
+from app.application.exceptions.report_exceptions import UnavailableError
+from app.application.interfaces.appointment_service import AppointmentService
 from app.config import Settings
-from app.errors import UnavailableError
+from app.domain.exceptions.report_exceptions import VisitNotCompletedError
+from app.domain.repositories.completed_visit_repository import CompletedVisitRepository
+from app.domain.value_objects.visit import COMPLETED, Visit
 
 log = logging.getLogger(__name__)
-
-
-@dataclass(frozen=True, slots=True)
-class AppointmentInfo:
-    id: uuid.UUID
-    patient_id: uuid.UUID
-    doctor_id: uuid.UUID
-    status: str
-    appointment_date: date
-    patient_name: str = ""
-    doctor_name: str = ""
-    specialty: str = ""
-    facility_name: str = ""
 
 
 class ServiceToken:
@@ -68,13 +60,15 @@ class ServiceToken:
             self._token = None
 
 
-class AppointmentClient:
+class AppointmentClient(AppointmentService):
+    """GET /internal/v1/appointments/{id}, with this service's Keycloak service account."""
+
     def __init__(self, settings: Settings, http: httpx.Client | None = None) -> None:
         self.s = settings
         self.http = http or httpx.Client(timeout=settings.http_timeout_seconds)
         self.token = ServiceToken(settings, self.http)
 
-    def get(self, appointment_id: uuid.UUID) -> AppointmentInfo | None:
+    def get(self, appointment_id: uuid.UUID, doctor_id: uuid.UUID) -> Visit | None:
         url = f"{self.s.appointment_url}/internal/v1/appointments/{appointment_id}"
         for attempt in (1, 2):
             try:
@@ -92,7 +86,7 @@ class AppointmentClient:
             log.warning("appointment lookup answered %s: %s", r.status_code, r.text[:300])
             raise UnavailableError("Appointments cannot be checked right now.")
         b = r.json()
-        return AppointmentInfo(
+        return Visit(
             id=uuid.UUID(b["id"]),
             patient_id=uuid.UUID(b["patient_id"]),
             doctor_id=uuid.UUID(b["doctor_id"]),
@@ -103,3 +97,53 @@ class AppointmentClient:
             specialty=b.get("specialty", ""),
             facility_name=b.get("facility_name", ""),
         )
+
+
+class CompletionClient(AppointmentService):
+    """GET /internal/v1/appointments/{id}/verify-completion?doctor_id=, with the shared
+    MS5_INTERNAL_TOKEN.
+
+    It answers only yes or no, so the patient and the date come from the visit's
+    appointment.completed event. Neither carries the names, the specialty or the facility:
+    they stay empty."""
+
+    def __init__(
+        self,
+        settings: Settings,
+        completed_visits: CompletedVisitRepository,
+        http: httpx.Client,
+    ) -> None:
+        self.s = settings
+        self.completed_visits = completed_visits
+        self.http = http
+
+    def get(self, appointment_id: uuid.UUID, doctor_id: uuid.UUID) -> Visit | None:
+        if not self._is_verified(appointment_id, doctor_id):
+            # Unknown, not completed and another doctor's visit all get the same answer.
+            raise VisitNotCompletedError("This is not a completed visit of yours.")
+        completed = self.completed_visits.get(appointment_id)
+        if completed is None:
+            log.warning("visit %s is verified but its event has not arrived", appointment_id)
+            raise UnavailableError("The completed visit is still being recorded. Try again soon.")
+        return Visit(
+            id=completed.appointment_id,
+            patient_id=completed.patient_id,
+            doctor_id=completed.doctor_id,
+            status=COMPLETED,
+            appointment_date=completed.visit_date,
+        )
+
+    def _is_verified(self, appointment_id: uuid.UUID, doctor_id: uuid.UUID) -> bool:
+        url = f"{self.s.appointment_url}/internal/v1/appointments/{appointment_id}"
+        try:
+            r = self.http.get(
+                f"{url}/verify-completion",
+                params={"doctor_id": str(doctor_id)},
+                headers={"Authorization": f"Bearer {self.s.ms5_internal_token}"},
+            )
+            r.raise_for_status()
+            verified = r.json()["is_verified"]
+        except (httpx.HTTPError, ValueError, KeyError, TypeError) as e:
+            log.warning("completion check failed: %r", e)
+            raise UnavailableError("Appointments cannot be checked right now.") from e
+        return verified is True

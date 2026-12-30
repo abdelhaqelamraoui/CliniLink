@@ -4,42 +4,13 @@ from fastapi import FastAPI, Request
 from fastapi.exceptions import RequestValidationError
 from fastapi.responses import JSONResponse
 
-
-class ApiError(Exception):
-    status_code = 400
-    code = "BAD_REQUEST"
-
-    def __init__(self, message: str, **extra: object) -> None:
-        super().__init__(message)
-        self.extra = extra
+from app.application.exceptions.report_exceptions import ApplicationError
+from app.domain.exceptions.report_exceptions import ReportDomainError
 
 
-class UnauthenticatedError(ApiError):
+class UnauthenticatedError(ApplicationError):
     status_code = 401
     code = "UNAUTHENTICATED"
-
-
-class ForbiddenError(ApiError):
-    status_code = 403
-    code = "FORBIDDEN"
-
-
-class NotFoundError(ApiError):
-    status_code = 404
-    code = "NOT_FOUND"
-
-
-class ConflictError(ApiError):
-    status_code = 409
-
-    def __init__(self, code: str, message: str) -> None:
-        super().__init__(message)
-        self.code = code
-
-
-class UnavailableError(ApiError):
-    status_code = 503
-    code = "SERVICE_UNAVAILABLE"
 
 
 def problem(status: int, code: str, detail: str, **extra: object) -> JSONResponse:
@@ -58,9 +29,13 @@ def problem(status: int, code: str, detail: str, **extra: object) -> JSONRespons
 
 
 def register(app: FastAPI) -> None:
-    @app.exception_handler(ApiError)
-    async def api_error(_: Request, e: ApiError) -> JSONResponse:
+    @app.exception_handler(ApplicationError)
+    async def application_error(_: Request, e: ApplicationError) -> JSONResponse:
         return problem(e.status_code, e.code, str(e), **e.extra)
+
+    @app.exception_handler(ReportDomainError)
+    async def domain_error(_: Request, e: ReportDomainError) -> JSONResponse:
+        return problem(e.status_code, e.code, str(e))
 
     @app.exception_handler(RequestValidationError)
     async def validation_error(_: Request, e: RequestValidationError) -> JSONResponse:

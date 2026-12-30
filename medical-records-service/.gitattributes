@@ -1,0 +1,2 @@
+# Run inside Linux containers: CRLF line endings would stop them from starting.
+*.sh text eol=lf

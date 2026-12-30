@@ -1,7 +1,7 @@
 import uuid
 from datetime import UTC, date, datetime
 
-from sqlalchemy import JSON, Date, DateTime, Integer, String, Text, Uuid
+from sqlalchemy import JSON, Boolean, Date, DateTime, Integer, String, Text, Uuid
 from sqlalchemy.orm import Mapped, mapped_column
 
 from app.db import Base
@@ -29,6 +29,9 @@ class ReportModel(Base):
     diagnosis: Mapped[str] = mapped_column(Text)
     prescription: Mapped[str] = mapped_column(Text, default="")
     notes: Mapped[str] = mapped_column(Text, default="")
+    # Null: written before these fields existed, or not stated.
+    follow_up_recommended: Mapped[bool | None] = mapped_column(Boolean, nullable=True)
+    doctor_notes: Mapped[str | None] = mapped_column(Text, nullable=True)
     created_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), default=utcnow, index=True
     )
