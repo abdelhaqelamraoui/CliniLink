@@ -23,7 +23,7 @@ class AppointmentRepository(ABC):
     @abstractmethod
     def add(self, appointment: Appointment, idempotency_key: str | None = None) -> None:
         """Insert a new appointment. Raises SlotTakenError when another active
-        appointment holds the same doctor and start time.
+        appointment of the doctor overlaps it.
         """
 
     @abstractmethod

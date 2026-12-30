@@ -19,9 +19,11 @@ contracts, given token-based access and connected to the other services.
   - The slot is checked first with doctor-availability-service (working hours, absences,
     active doctor, not in the past). That service also returns the price, the facility and
     the doctor's name.
-  - A partial unique index allows one active appointment per doctor and start time. When two
-    patients book the same slot at once, the second gets `409 SLOT_TAKEN`.
-  - Repeating a request with the same `Idempotency-Key` returns the first booking.
+  - A PostgreSQL exclusion constraint refuses active appointments of a doctor that overlap,
+    even with different start times (a slot length or working hours changed after a booking).
+    When two patients book the same slot at once, the second gets `409 SLOT_TAKEN`.
+  - Repeating a request with the same `Idempotency-Key` returns the first booking, also when
+    both requests arrive at the same moment.
 - **Cancel and reschedule:** patients must do it at least `MIN_NOTICE_MINUTES` (default 120)
   before the start. The doctor and staff can do it at any time.
 - **Check-in** opens two hours before the start. **No-show** can be marked once the
@@ -68,7 +70,8 @@ This service calls doctor-availability-service's `slot-check` with its own Keycl
 
 - **Publishes** (transactional outbox): every `appointment.*` event in
   `shared/events/event-catalog.md`. Payloads carry identifiers only, and the tests check them
-  against the JSON schemas.
+  against the JSON schemas. An event that no queue receives stays in the outbox with
+  `last_error` set, and is sent once a queue is bound.
 - **Consumes:** `appointment-service.doctor-absence` (`doctor.absence_recorded`). Processed
   event ids are stored in an inbox.
 
@@ -91,6 +94,17 @@ pip install -r requirements-dev.txt
 pytest          # SQLite in memory, fake doctor-availability and tokens
 ruff check .
 ```
+
+`tests/integration` needs real servers and is skipped without them. It creates its own
+databases, exchanges and queues, and removes them:
+
+```bash
+TEST_DATABASE_URL=postgresql+psycopg://user:password@localhost:5432/postgres \
+TEST_RABBITMQ_URL=amqp://user:password@localhost:5672/vhost pytest tests/integration
+```
+
+Migration `0002` needs the `btree_gist` extension, which the owner of the database can
+create. It stops with the ids if overlapping active appointments are already stored.
 
 Run from the repository checkout, so the tests can validate events against
 `../shared/events/schemas`.
