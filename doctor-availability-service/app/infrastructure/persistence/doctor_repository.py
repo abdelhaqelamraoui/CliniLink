@@ -20,6 +20,11 @@ class SqlAlchemyDoctorRepository(DoctorRepository):
         model = self.session.get(DoctorModel, doctor_id)
         return self._to_entity(model) if model is not None else None
 
+    def get_by_user_id(self, user_id: UUID) -> Doctor | None:
+        statement = select(DoctorModel).where(DoctorModel.user_id == user_id)
+        model = self.session.scalar(statement)
+        return self._to_entity(model) if model is not None else None
+
     def search(self, criteria: DoctorSearchCriteria) -> list[Doctor]:
         statement = self._build_search_statement(criteria)
         models = self.session.scalars(statement).all()

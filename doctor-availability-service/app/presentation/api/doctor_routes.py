@@ -1,15 +1,17 @@
-from datetime import date, datetime
+from datetime import date, datetime, time
 from decimal import Decimal
 from math import ceil
-from uuid import UUID
+from uuid import UUID, uuid4
 
-from fastapi import APIRouter, Depends, Query, Request
+from fastapi import APIRouter, Depends, Header, Query, Request
 from fastapi.responses import JSONResponse
-from pydantic import BaseModel
+from pydantic import BaseModel, Field
 from sqlalchemy.orm import Session
 
 from app.application.services.availability_service import AvailabilityService
 from app.application.services.doctor_service import DoctorService
+from app.domain.entities.absence import Absence
+from app.domain.entities.availability import Availability, DayOfWeek
 from app.domain.value_objects.doctor_search_criteria import DoctorSearchCriteria
 from app.domain.value_objects.money import Money
 from app.infrastructure.persistence.absence_repository import (
@@ -26,6 +28,13 @@ from app.infrastructure.persistence.pending_schedule_change_repository import (
     SqlAlchemyPendingScheduleChangeRepository,
 )
 
+from app.infrastructure.integrations.ms6_ratings_client import (
+    MS6RatingsClient,
+    RatingsNotFound,
+    RatingsServiceUnavailable,
+    get_ms6_ratings_client,
+)
+
 router = APIRouter(prefix="/api/v1/doctors", tags=["Doctors"])
 
 
@@ -33,6 +42,12 @@ class MoneyResponse(BaseModel):
     amount: Decimal
     currency: str
 
+class PriceUpdateRequest(BaseModel):
+    amount: Decimal = Field(
+        ge=0,
+        max_digits=10,
+        decimal_places=2,
+    )
 
 class DoctorResponse(BaseModel):
     id: UUID
@@ -53,6 +68,37 @@ class DoctorAvailabilityResponse(BaseModel):
     doctor_id: UUID
     slots: list[AvailableSlotResponse]
 
+class AbsenceCreateRequest(BaseModel):
+    start_date: datetime
+    end_date: datetime
+    reason: str
+
+
+class AbsenceResponse(BaseModel):
+    id: UUID
+    doctor_id: UUID
+    start_date: datetime
+    end_date: datetime
+    reason: str
+
+class AvailabilityRuleRequest(BaseModel):
+    day: DayOfWeek
+    start_time: time
+    end_time: time
+    slot_duration: int
+
+
+class ScheduleChangeRequest(BaseModel):
+    effective_from: datetime
+    doctor_timezone: str
+    rules: list[AvailabilityRuleRequest]
+
+
+class ScheduleChangeResponse(BaseModel):
+    operation_id: UUID
+    doctor_id: UUID
+    effective_from: datetime
+    status: str
 
 class PaginationResponse(BaseModel):
     page: int
@@ -67,9 +113,10 @@ class DoctorSearchResponse(BaseModel):
 
 
 def get_doctor_service(db: Session = Depends(get_db)) -> DoctorService:  # noqa: B008
-    repository = SqlAlchemyDoctorRepository(db)
-    return DoctorService(doctor_repository=repository)
-
+    return DoctorService(
+        doctor_repository=SqlAlchemyDoctorRepository(db),
+        absence_repository=SqlAlchemyAbsenceRepository(db),
+    )
 
 
 def get_availability_service(
@@ -290,3 +337,251 @@ def get_doctor_availability(
             for start, end in slots
         ],
     )
+
+
+@router.post(
+    "/{doctor_id}/absences",
+    response_model=AbsenceResponse,
+    status_code=201,
+    summary="Register doctor absence",
+    description=(
+        "Register an absence for a doctor. The absence and its "
+        "DoctorAbsenceRecorded event are persisted atomically."
+    ),
+    responses={
+        400: {"description": "Invalid absence data (RFC 7807)."},
+        404: {"description": "Doctor not found (RFC 7807)."},
+    },
+)
+def record_doctor_absence(
+    doctor_id: UUID,
+    body: AbsenceCreateRequest,
+    request: Request,
+    correlation_id: str | None = Header(
+        default=None,
+        alias="X-Correlation-ID",
+    ),
+    doctor_service: DoctorService = Depends(get_doctor_service),  # noqa: B008
+) -> AbsenceResponse | JSONResponse:
+
+    if correlation_id and correlation_id.strip():
+        try:
+            correlation_id = UUID(correlation_id.strip())
+        except ValueError:
+            return problem_response(
+                status=400,
+                code="INVALID_CORRELATION_ID",
+                title="Invalid correlation ID",
+                detail="The X-Correlation-ID header must contain a valid UUID.",
+                instance=request.url.path,
+            )
+    else:
+        correlation_id = uuid4()
+
+    if (
+        body.start_date.tzinfo is None
+        or body.start_date.utcoffset() is None
+        or body.end_date.tzinfo is None
+        or body.end_date.utcoffset() is None
+    ):
+        return problem_response(
+            status=400,
+            code="TIMEZONE_REQUIRED",
+            title="Timezone required",
+            detail="start_date and end_date must include timezone information.",
+            instance=request.url.path,
+        )
+
+    if body.start_date >= body.end_date:
+        return problem_response(
+            status=400,
+            code="INVALID_ABSENCE_INTERVAL",
+            title="Invalid absence interval",
+            detail="end_date must be later than start_date.",
+            instance=request.url.path,
+        )
+
+    reason = body.reason.strip()
+
+    if not reason:
+        return problem_response(
+            status=400,
+            code="INVALID_ABSENCE_REASON",
+            title="Invalid absence reason",
+            detail="reason must not be empty.",
+            instance=request.url.path,
+        )
+
+    absence = Absence(
+        id=uuid4(),
+        start_date=body.start_date,
+        end_date=body.end_date,
+        reason=reason,
+    )
+
+    try:
+        doctor_service.record_absence(
+            doctor_id=doctor_id,
+            absence=absence,
+            correlation_id=correlation_id,
+        )
+    except LookupError:
+        return problem_response(
+            status=404,
+            code="DOCTOR_NOT_FOUND",
+            title="Doctor not found",
+            detail="No doctor profile exists for the supplied identifier.",
+            instance=request.url.path,
+        )
+
+    return AbsenceResponse(
+        id=absence.id,
+        doctor_id=doctor_id,
+        start_date=absence.start_date,
+        end_date=absence.end_date,
+        reason=absence.reason,
+    )
+
+@router.put(
+    "/me/availability",
+    response_model=ScheduleChangeResponse,
+    summary="Request an availability schedule change",
+    description=(
+        "Submit a new recurring availability schedule. "
+        "The change remains pending until appointment conflicts "
+        "are resolved and the schedule is activated."
+    ),
+    responses={
+        400: {"description": "Invalid schedule data (RFC 7807)."},
+        401: {"description": "Missing or invalid user ID."},
+        404: {"description": "Doctor profile not found (RFC 7807)."},
+    },
+)
+def request_my_availability_change(
+    body: ScheduleChangeRequest,
+    request: Request,
+    user_id: UUID = Header(alias="X-User-ID"),  # noqa: B008
+    db: Session = Depends(get_db),  # noqa: B008
+    availability_service: AvailabilityService = Depends(  # noqa: B008
+        get_availability_service
+    ),  # noqa: B008
+) -> ScheduleChangeResponse | JSONResponse:
+
+    doctor_repository = SqlAlchemyDoctorRepository(db)
+    doctor = doctor_repository.get_by_user_id(user_id)
+
+    if doctor is None:
+        return problem_response(
+            status=404,
+            code="DOCTOR_NOT_FOUND",
+            title="Doctor not found",
+            detail="No doctor profile is associated with the supplied user ID.",
+            instance=request.url.path,
+        )
+
+    rules = tuple(
+        Availability(
+            id=uuid4(),
+            day=rule.day,
+            start_time=rule.start_time,
+            end_time=rule.end_time,
+            slot_duration=rule.slot_duration,
+        )
+        for rule in body.rules
+    )
+
+    operation_id = uuid4()
+
+    try:
+        change = availability_service.request_schedule_change(
+            doctor_id=doctor.id,
+            effective_from=body.effective_from,
+            doctor_timezone=body.doctor_timezone,
+            rules=rules,
+            operation_id=operation_id,
+        )
+    except (ValueError, LookupError) as exc:
+        return problem_response(
+            status=400,
+            code="INVALID_SCHEDULE_CHANGE",
+            title="Invalid schedule change",
+            detail=str(exc),
+            instance=request.url.path,
+        )
+
+    return ScheduleChangeResponse(
+        operation_id=change.operation_id,
+        doctor_id=change.doctor_id,
+        effective_from=change.effective_from,
+        status=change.status.value,
+    )
+
+@router.put(
+    "/me/price",
+    response_model=MoneyResponse,
+    summary="Update my consultation price",
+    description="Update the authenticated doctor's consultation price.",
+    responses={
+        401: {"description": "Missing or invalid user ID."},
+        404: {"description": "Doctor profile not found (RFC 7807)."},
+    },
+)
+def update_my_price(
+    body: PriceUpdateRequest,
+    request: Request,
+    user_id: UUID = Header(alias="X-User-ID"),  # noqa: B008
+    doctor_service: DoctorService = Depends(get_doctor_service),  # noqa: B008
+) -> MoneyResponse | JSONResponse:
+    doctor = doctor_service.get_doctor_by_user_id(user_id)
+
+    if doctor is None:
+        return problem_response(
+            status=404,
+            code="DOCTOR_NOT_FOUND",
+            title="Doctor not found",
+            detail="No doctor profile is associated with the supplied user ID.",
+            instance=request.url.path,
+        )
+
+    price = Money(body.amount)
+
+    doctor_service.set_price(doctor.id, price)
+
+    return MoneyResponse(
+        amount=price.amount,
+        currency=price.currency,
+    )
+
+@router.get("/{doctor_id}/ratings")
+async def get_doctor_ratings(
+    doctor_id: UUID,
+    ratings_client: MS6RatingsClient = Depends(
+        get_ms6_ratings_client
+    ),
+):
+    try:
+        return await ratings_client.get_doctor_ratings(doctor_id)
+
+    except RatingsNotFound:
+        return JSONResponse(
+            status_code=404,
+            content={
+                "type": "about:blank",
+                "title": "Ratings Not Found",
+                "status": 404,
+                "code": "RATINGS_NOT_FOUND",
+                "detail": "No ratings resource was found for this doctor.",
+            },
+        )
+
+    except RatingsServiceUnavailable:
+        return JSONResponse(
+            status_code=503,
+            content={
+                "type": "about:blank",
+                "title": "Ratings Service Unavailable",
+                "status": 503,
+                "code": "RATINGS_SERVICE_UNAVAILABLE",
+                "detail": "Doctor ratings are temporarily unavailable.",
+            },
+        )

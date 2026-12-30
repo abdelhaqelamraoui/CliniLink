@@ -87,6 +87,23 @@ def test_get_by_id_returns_none_for_unknown_doctor(session):
 
     assert repository.get_by_id(uuid4()) is None
 
+def test_get_by_user_id_returns_matching_doctor(session):
+    repository = SqlAlchemyDoctorRepository(session)
+    doctor = make_doctor()
+
+    repository.save(doctor)
+
+    retrieved = repository.get_by_user_id(doctor.user_id)
+
+    assert retrieved is not None
+    assert retrieved.id == doctor.id
+    assert retrieved.user_id == doctor.user_id
+
+
+def test_get_by_user_id_returns_none_for_unknown_user(session):
+    repository = SqlAlchemyDoctorRepository(session)
+
+    assert repository.get_by_user_id(uuid4()) is None
 
 def test_save_updates_existing_doctor(session):
     repository = SqlAlchemyDoctorRepository(session)

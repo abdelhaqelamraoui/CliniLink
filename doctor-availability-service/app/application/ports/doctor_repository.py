@@ -41,3 +41,8 @@ class DoctorRepository(ABC):
     def save(self, doctor: Doctor) -> None:
         """Persist a doctor."""
         raise NotImplementedError
+
+    @abstractmethod
+    def get_by_user_id(self, user_id: UUID) -> Doctor | None:
+        """Retrieve a doctor by the associated user ID."""
+        ...

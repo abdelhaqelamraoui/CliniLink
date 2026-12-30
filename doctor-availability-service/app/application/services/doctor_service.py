@@ -41,6 +41,10 @@ class DoctorService:
         """Retrieve a doctor or raise when the profile does not exist."""
         return self._get_doctor_or_raise(doctor_id)
 
+    def get_doctor_by_user_id(self, user_id: UUID) -> Doctor | None:
+        """Retrieve a doctor by the associated user ID."""
+        return self.doctor_repository.get_by_user_id(user_id)
+
     def define_availability(
         self,
         doctor_id: UUID,

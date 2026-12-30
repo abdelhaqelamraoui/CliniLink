@@ -36,6 +36,17 @@ class Settings(BaseSettings):
         validation_alias="RABBITMQ_EXCHANGE",
     )
 
+    ms6_doctor_ratings_url_template: str | None = Field(
+        default=None,
+        validation_alias="MS6_DOCTOR_RATINGS_URL_TEMPLATE",
+    )
+
+    ms6_timeout_seconds: float = Field(
+        default=3.0,
+        gt=0,
+        validation_alias="MS6_TIMEOUT_SECONDS",
+    )
+
 
 @lru_cache
 def get_settings() -> Settings:

@@ -43,6 +43,11 @@ class AvailabilityRepository(ABC):
         raise NotImplementedError
 
     @abstractmethod
-    def activate_version(self, version: ScheduleVersion) -> None:
+    def activate_version(
+        self,
+        version: ScheduleVersion,
+        *,
+        commit: bool = True,
+    ) -> None:
         """Atomically persist a complete schedule version."""
         raise NotImplementedError

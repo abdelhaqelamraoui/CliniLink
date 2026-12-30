@@ -16,6 +16,33 @@ from app.domain.entities.pending_schedule_change import PendingScheduleChange
 from app.domain.entities.schedule_version import ScheduleVersion
 
 
+class FakePendingScheduleChangeRepository(PendingScheduleChangeRepository):
+    def __init__(self):
+        self.changes = {}
+
+    def get_by_operation_id(self, operation_id):
+        return next(
+            (
+                change
+                for change in self.changes.values()
+                if change.operation_id == operation_id
+            ),
+            None,
+        )
+
+    def get_pending_by_doctor(self, doctor_id):
+        return self.changes.get(doctor_id)
+
+    def save(self, change, *, commit=True):
+        self.changes[change.doctor_id] = change
+
+    def update(self, change, *, commit=True):
+        self.changes[change.doctor_id] = change
+
+    def activate(self, change, version):
+        self.changes[change.doctor_id] = change
+
+
 class FakeAvailabilityRepository(AvailabilityRepository):
     def __init__(self):
         self.versions = {}
@@ -45,7 +72,6 @@ class FakeAvailabilityRepository(AvailabilityRepository):
     def activate_version(self, version):
         self.versions.setdefault(version.doctor_id, []).append(version)
 
-
 class FakeAbsenceRepository(AbsenceRepository):
     def __init__(self):
         self.absences = {}
@@ -61,23 +87,6 @@ class FakeAbsenceRepository(AbsenceRepository):
 
     def record_with_event(self, doctor_id, absence, event, correlation_id):
         self.save(doctor_id, absence)
-
-
-class FakePendingScheduleChangeRepository(PendingScheduleChangeRepository):
-    def __init__(self):
-        self.changes = {}
-
-    def get_by_operation_id(self, operation_id):
-        return None
-
-    def get_pending_by_doctor(self, doctor_id):
-        return self.changes.get(doctor_id)
-
-    def save(self, change):
-        self.changes[change.doctor_id] = change
-
-    def update(self, change):
-        self.changes[change.doctor_id] = change
 
 
 @pytest.fixture

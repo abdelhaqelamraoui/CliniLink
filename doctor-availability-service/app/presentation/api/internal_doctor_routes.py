@@ -2,7 +2,7 @@
 from datetime import datetime
 from uuid import UUID
 
-from fastapi import APIRouter, Depends, Query, Request
+from fastapi import APIRouter, Depends, Header, Query, Request
 from fastapi.responses import JSONResponse
 from pydantic import BaseModel
 from sqlalchemy.exc import SQLAlchemyError
@@ -45,11 +45,35 @@ class SlotCheckResponse(BaseModel):
 def check_doctor_slot(
     doctor_id: UUID,
     request: Request,
+    correlation_id: str | None = Header(
+        default=None,
+        alias="X-Correlation-ID",
+    ),
     start_at: datetime = Query(...),  # noqa: B008
     end_at: datetime = Query(...),  # noqa: B008
     doctor_service: DoctorService = Depends(get_doctor_service),  # noqa: B008
     availability_service: AvailabilityService = Depends(get_availability_service),  # noqa: B008
 ) -> SlotCheckResponse | JSONResponse:
+
+    if not correlation_id or not correlation_id.strip():
+        return problem_response(
+            status=400,
+            code="CORRELATION_ID_REQUIRED",
+            title="Correlation ID required",
+            detail="The X-Correlation-ID header must be provided.",
+            instance=request.url.path,
+        )
+
+    try:
+        UUID(correlation_id.strip())
+    except ValueError:
+        return problem_response(
+            status=400,
+            code="INVALID_CORRELATION_ID",
+            title="Invalid correlation ID",
+            detail="The X-Correlation-ID header must contain a valid UUID.",
+            instance=request.url.path,
+        )
     if (
         start_at.tzinfo is None
         or start_at.utcoffset() is None

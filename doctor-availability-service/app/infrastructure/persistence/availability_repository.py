@@ -91,7 +91,12 @@ class SqlAlchemyAvailabilityRepository(AvailabilityRepository):
         models = self.session.scalars(statement).all()
         return [self._to_schedule_version(model) for model in models]
 
-    def activate_version(self, version: ScheduleVersion) -> None:
+    def activate_version(
+        self,
+        version: ScheduleVersion,
+        *,
+        commit: bool = True,
+    ) -> None:
         existing_id = self.session.get(ScheduleVersionModel, version.id)
         if existing_id is not None:
             raise ValueError("schedule version already exists")
@@ -125,7 +130,8 @@ class SqlAlchemyAvailabilityRepository(AvailabilityRepository):
 
         try:
             self.session.add(model)
-            self.session.commit()
+            if commit:
+                self.session.commit()
         except Exception:
             self.session.rollback()
             raise

@@ -15,6 +15,7 @@ from app.presentation.api.doctor_routes import (
 from app.presentation.api.error_handlers import register_error_handlers
 from app.presentation.api.internal_doctor_routes import router
 
+VALID_HEADERS = {"X-Correlation-ID": str(uuid4())}
 
 class FakeDoctorService:
     def __init__(self):
@@ -81,6 +82,7 @@ def test_check_doctor_slot_returns_available_and_consultation_price():
             "start_at": "2026-12-30T09:00:00+02:00",
             "end_at": "2026-12-30T09:30:00+02:00",
         },
+        headers=VALID_HEADERS,
     )
 
     assert response.status_code == 200
@@ -109,6 +111,7 @@ def test_check_doctor_slot_returns_unavailable():
             "start_at": "2026-12-30T09:00:00+02:00",
             "end_at": "2026-12-30T09:30:00+02:00",
         },
+        headers=VALID_HEADERS,
     )
 
     assert response.status_code == 200
@@ -125,6 +128,7 @@ def test_check_doctor_slot_returns_404_for_unknown_doctor():
             "start_at": "2026-12-30T09:00:00+02:00",
             "end_at": "2026-12-30T09:30:00+02:00",
         },
+        headers=VALID_HEADERS,
     )
 
     assert response.status_code == 404
@@ -142,6 +146,7 @@ def test_check_doctor_slot_rejects_missing_timezone():
             "start_at": "2026-12-30T09:00:00",
             "end_at": "2026-12-30T09:30:00",
         },
+        headers=VALID_HEADERS,
     )
 
     assert response.status_code == 400
@@ -159,6 +164,7 @@ def test_check_doctor_slot_rejects_invalid_interval():
             "start_at": "2026-12-30T09:30:00+02:00",
             "end_at": "2026-12-30T09:00:00+02:00",
         },
+        headers=VALID_HEADERS,
     )
 
     assert response.status_code == 400
@@ -177,9 +183,42 @@ def test_check_doctor_slot_returns_503_when_verification_fails():
             "start_at": "2026-12-30T09:00:00+02:00",
             "end_at": "2026-12-30T09:30:00+02:00",
         },
+        headers=VALID_HEADERS,
     )
 
     assert response.status_code == 503
     assert response.json()["code"] == (
         "AVAILABILITY_VERIFICATION_UNAVAILABLE"
     )
+
+def test_check_doctor_slot_rejects_missing_correlation_id():
+    client, _, _ = create_test_client()
+    doctor_id = uuid4()
+
+    response = client.get(
+        f"/internal/v1/doctors/{doctor_id}/slots/check",
+        params={
+            "start_at": "2026-12-30T09:00:00+02:00",
+            "end_at": "2026-12-30T09:30:00+02:00",
+        },
+    )
+
+    assert response.status_code == 400
+    assert response.json()["code"] == "CORRELATION_ID_REQUIRED"
+
+
+def test_check_doctor_slot_rejects_invalid_correlation_id():
+    client, _, _ = create_test_client()
+    doctor_id = uuid4()
+
+    response = client.get(
+        f"/internal/v1/doctors/{doctor_id}/slots/check",
+        params={
+            "start_at": "2026-12-30T09:00:00+02:00",
+            "end_at": "2026-12-30T09:30:00+02:00",
+        },
+        headers={"X-Correlation-ID": "not-a-uuid"},
+    )
+
+    assert response.status_code == 400
+    assert response.json()["code"] == "INVALID_CORRELATION_ID"

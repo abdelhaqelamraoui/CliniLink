@@ -1,5 +1,5 @@
 from datetime import UTC, date, datetime, timedelta
-from uuid import UUID
+from uuid import UUID, uuid4
 from zoneinfo import ZoneInfo
 
 from app.application.ports.absence_repository import AbsenceRepository
@@ -9,9 +9,11 @@ from app.application.ports.pending_schedule_change_repository import (
 )
 from app.domain.entities.availability import Availability
 from app.domain.entities.pending_schedule_change import (
+    PendingScheduleChange,
     ScheduleChangeStatus,
 )
 
+from app.domain.entities.schedule_version import ScheduleVersion
 
 class AvailabilityService:
     """Check doctor availability using schedules, absences and pending changes."""
@@ -303,3 +305,70 @@ class AvailabilityService:
                 return True
 
         return False
+
+    def request_schedule_change(
+        self,
+        doctor_id: UUID,
+        effective_from: datetime,
+        doctor_timezone: str,
+        rules: tuple[Availability, ...],
+        operation_id: UUID,
+    ) -> PendingScheduleChange:
+        """Register a proposed schedule change for a doctor."""
+
+        if effective_from.tzinfo is None or effective_from.utcoffset() is None:
+            raise ValueError("effective_from must be timezone-aware")
+
+        ZoneInfo(doctor_timezone)
+
+        if not rules:
+            raise ValueError("At least one availability rule is required")
+
+        if self.pending_schedule_change_repository.get_pending_by_doctor(
+            doctor_id
+        ) is not None:
+            raise ValueError("A schedule change is already pending")
+
+        change = PendingScheduleChange(
+            operation_id=operation_id,
+            doctor_id=doctor_id,
+            effective_from=effective_from,
+            doctor_timezone=doctor_timezone,
+            proposed_rules=rules,
+        )
+
+        self.pending_schedule_change_repository.save(change)
+
+        return change
+
+    def activate_schedule_change(
+        self,
+        operation_id: UUID,
+    ) -> ScheduleVersion:
+        """Activate a schedule change after conflict resolution."""
+        change = (
+            self.pending_schedule_change_repository.get_by_operation_id(
+                operation_id
+            )
+        )
+
+        if change is None:
+            raise LookupError("pending schedule change not found")
+
+        # This raises if the change has not reached CONFLICTS_RESOLVED.
+        change.activate()
+
+        version = ScheduleVersion(
+            id=uuid4(),
+            doctor_id=change.doctor_id,
+            effective_from=change.effective_from,
+            doctor_timezone=change.doctor_timezone,
+            rules=change.proposed_rules,
+        )
+
+        self.pending_schedule_change_repository.activate(
+            change,
+            version,
+        )
+
+        return version

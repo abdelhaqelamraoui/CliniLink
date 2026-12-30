@@ -1,10 +1,11 @@
 from datetime import UTC, datetime
 from decimal import Decimal
-from uuid import uuid4
+from uuid import UUID, uuid4
 
 from fastapi import FastAPI
 from fastapi.testclient import TestClient
 
+from app.domain.entities.absence import Absence
 from app.domain.entities.doctor import Doctor
 from app.domain.value_objects.money import Money
 from app.presentation.api.doctor_routes import (
@@ -21,6 +22,8 @@ class FakeDoctorService:
         self.total_records = 0
         self.search_call = None
         self.doctor = None
+        self.recorded_absences = []
+        self.updated_price = None
 
     def get_doctor(self, doctor_id):
         if self.doctor is None or self.doctor.id != doctor_id:
@@ -30,6 +33,26 @@ class FakeDoctorService:
     def search_paginated(self, criteria, page, limit):
         self.search_call = (criteria, page, limit)
         return self.doctors, self.total_records
+
+    def record_absence(self, doctor_id, absence, correlation_id):
+        if self.doctor is None or self.doctor.id != doctor_id:
+            raise LookupError("doctor not found")
+
+        self.recorded_absences.append(
+            (doctor_id, absence, correlation_id)
+        )
+
+    def get_doctor_by_user_id(self, user_id):
+        if self.doctor is not None and self.doctor.user_id == user_id:
+            return self.doctor
+        return None
+
+    def set_price(self, doctor_id, price):
+        if self.doctor is None or self.doctor.id != doctor_id:
+            raise LookupError("doctor not found")
+
+        self.doctor.consultation_price = price
+        self.updated_price = price
 
 
 
@@ -290,3 +313,131 @@ def test_get_doctor_availability_returns_empty_slots_when_none_available():
         "doctor_id": str(doctor.id),
         "slots": [],
     }
+
+def test_record_doctor_absence_returns_created_absence():
+    client, service = create_test_client()
+    doctor = create_doctor()
+    service.doctor = doctor
+    correlation_id = uuid4()
+
+    response = client.post(
+        f"/api/v1/doctors/{doctor.id}/absences",
+        headers={"X-Correlation-ID": str(correlation_id)},
+        json={
+            "start_date": "2027-01-04T09:00:00+02:00",
+            "end_date": "2027-01-04T12:00:00+02:00",
+            "reason": "Medical leave",
+        },
+    )
+
+    assert response.status_code == 201
+
+    body = response.json()
+
+    assert body["doctor_id"] == str(doctor.id)
+    assert body["reason"] == "Medical leave"
+    assert body["id"]
+
+    assert len(service.recorded_absences) == 1
+
+    recorded_doctor_id, absence, recorded_correlation_id = (
+        service.recorded_absences[0]
+    )
+
+    assert recorded_doctor_id == doctor.id
+    assert isinstance(absence, Absence)
+    assert absence.id == UUID(body["id"])
+    assert absence.reason == "Medical leave"
+    assert recorded_correlation_id == correlation_id
+
+def test_record_doctor_absence_rejects_invalid_correlation_id():
+    client, service = create_test_client()
+    doctor = create_doctor()
+    service.doctor = doctor
+
+    response = client.post(
+        f"/api/v1/doctors/{doctor.id}/absences",
+        headers={"X-Correlation-ID": "not-a-uuid"},
+        json={
+            "start_date": "2027-01-04T09:00:00+02:00",
+            "end_date": "2027-01-04T12:00:00+02:00",
+            "reason": "Medical leave",
+        },
+    )
+
+    assert response.status_code == 400
+    assert response.json()["code"] == "INVALID_CORRELATION_ID"
+    assert service.recorded_absences == []
+
+def test_record_doctor_absence_returns_404_for_unknown_doctor():
+    client, _ = create_test_client()
+    missing_id = uuid4()
+
+    response = client.post(
+        f"/api/v1/doctors/{missing_id}/absences",
+        json={
+            "start_date": "2027-01-04T09:00:00+02:00",
+            "end_date": "2027-01-04T12:00:00+02:00",
+            "reason": "Medical leave",
+        },
+    )
+
+    assert response.status_code == 404
+    assert response.json()["code"] == "DOCTOR_NOT_FOUND"
+
+
+def test_record_doctor_absence_rejects_naive_datetimes():
+    client, service = create_test_client()
+    doctor = create_doctor()
+    service.doctor = doctor
+
+    response = client.post(
+        f"/api/v1/doctors/{doctor.id}/absences",
+        json={
+            "start_date": "2027-01-04T09:00:00",
+            "end_date": "2027-01-04T12:00:00",
+            "reason": "Medical leave",
+        },
+    )
+
+    assert response.status_code == 400
+    assert response.json()["code"] == "TIMEZONE_REQUIRED"
+    assert service.recorded_absences == []
+
+
+def test_record_doctor_absence_rejects_reversed_interval():
+    client, service = create_test_client()
+    doctor = create_doctor()
+    service.doctor = doctor
+
+    response = client.post(
+        f"/api/v1/doctors/{doctor.id}/absences",
+        json={
+            "start_date": "2027-01-04T12:00:00+02:00",
+            "end_date": "2027-01-04T09:00:00+02:00",
+            "reason": "Medical leave",
+        },
+    )
+
+    assert response.status_code == 400
+    assert response.json()["code"] == "INVALID_ABSENCE_INTERVAL"
+    assert service.recorded_absences == []
+
+
+def test_record_doctor_absence_rejects_blank_reason():
+    client, service = create_test_client()
+    doctor = create_doctor()
+    service.doctor = doctor
+
+    response = client.post(
+        f"/api/v1/doctors/{doctor.id}/absences",
+        json={
+            "start_date": "2027-01-04T09:00:00+02:00",
+            "end_date": "2027-01-04T12:00:00+02:00",
+            "reason": "   ",
+        },
+    )
+
+    assert response.status_code == 400
+    assert response.json()["code"] == "INVALID_ABSENCE_REASON"
+    assert service.recorded_absences == []

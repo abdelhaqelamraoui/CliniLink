@@ -21,6 +21,12 @@ class FakeDoctorRepository(DoctorRepository):
             None,
         )
 
+    def get_by_user_id(self, user_id):
+        return next(
+            (doctor for doctor in self.doctors if doctor.user_id == user_id),
+            None,
+        )
+
     def search(self, criteria):
         return self.doctors
 

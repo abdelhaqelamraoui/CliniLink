@@ -33,6 +33,11 @@ class FakeDoctorRepository(DoctorRepository):
             return self.doctor
         return None
 
+    def get_by_user_id(self, user_id):
+        if self.doctor is not None and self.doctor.user_id == user_id:
+            return self.doctor
+        return None
+
     def search(self, criteria):
         self.search_criteria = criteria
         return self.search_results
@@ -347,3 +352,20 @@ def test_service_raises_when_doctor_does_not_exist(setup_service):
 
     with pytest.raises(LookupError, match="doctor not found"):
         context["service"].set_price(context["doctor_id"], Money(Decimal("80.00")))
+
+def test_get_doctor_by_user_id_returns_matching_doctor(setup_service):
+    context = setup_service
+
+    result = context["service"].get_doctor_by_user_id(
+        context["user_id"]
+    )
+
+    assert result == context["doctor"]
+
+
+def test_get_doctor_by_user_id_returns_none_for_unknown_user(setup_service):
+    context = setup_service
+
+    result = context["service"].get_doctor_by_user_id(uuid4())
+
+    assert result is None

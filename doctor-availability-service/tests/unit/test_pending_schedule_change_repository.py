@@ -7,10 +7,12 @@ from app.application.ports.pending_schedule_change_repository import (
 )
 from app.domain.entities.pending_schedule_change import PendingScheduleChange
 
+from app.domain.entities.schedule_version import ScheduleVersion
 
 class FakePendingScheduleChangeRepository(PendingScheduleChangeRepository):
     def __init__(self) -> None:
         self.changes: dict[UUID, PendingScheduleChange] = {}
+        self.activated_versions: dict[UUID, ScheduleVersion] = {}
 
     def get_by_operation_id(
         self,
@@ -26,17 +28,35 @@ class FakePendingScheduleChangeRepository(PendingScheduleChangeRepository):
             (
                 change
                 for change in self.changes.values()
-                if change.doctor_id == doctor_id and change.status.value != "ACTIVATED"
+                if change.doctor_id == doctor_id
+                and change.status.value != "ACTIVATED"
             ),
             None,
         )
 
-    def save(self, change: PendingScheduleChange) -> None:
+    def save(
+        self,
+        change: PendingScheduleChange,
+        *,
+        commit: bool = True,
+    ) -> None:
         self.changes[change.operation_id] = change
 
-    def update(self, change: PendingScheduleChange) -> None:
+    def update(
+        self,
+        change: PendingScheduleChange,
+        *,
+        commit: bool = True,
+    ) -> None:
         self.changes[change.operation_id] = change
 
+    def activate(
+        self,
+        change: PendingScheduleChange,
+        version: ScheduleVersion,
+    ) -> None:
+        self.changes[change.operation_id] = change
+        self.activated_versions[change.operation_id] = version
 
 def test_repository_is_abstract() -> None:
     with pytest.raises(TypeError, match="abstract"):
@@ -45,10 +65,11 @@ def test_repository_is_abstract() -> None:
 
 def test_repository_declares_all_required_abstract_methods() -> None:
     assert PendingScheduleChangeRepository.__abstractmethods__ == {
-        "get_by_operation_id",
-        "get_pending_by_doctor",
-        "save",
-        "update",
+    "get_by_operation_id",
+    "get_pending_by_doctor",
+    "save",
+    "update",
+    "activate",
     }
 
 

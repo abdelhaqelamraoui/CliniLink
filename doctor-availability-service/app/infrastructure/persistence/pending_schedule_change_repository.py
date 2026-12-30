@@ -17,6 +17,10 @@ from app.infrastructure.persistence.models import (
     PendingScheduleChangeModel,
 )
 
+from sqlalchemy import select, update
+from app.domain.entities.schedule_version import ScheduleVersion
+from app.infrastructure.persistence.models import ScheduleVersionModel
+
 
 class SqlAlchemyPendingScheduleChangeRepository(PendingScheduleChangeRepository):
     """SQLAlchemy implementation of the pending schedule-change repository."""
@@ -54,16 +58,27 @@ class SqlAlchemyPendingScheduleChangeRepository(PendingScheduleChangeRepository)
         model = self.session.scalar(statement)
         return self._to_entity(model) if model is not None else None
 
-    def save(self, change: PendingScheduleChange) -> None:
+    def save(
+        self,
+        change: PendingScheduleChange,
+        *,
+        commit: bool = True,
+    ) -> None:
         model = self._to_model(change)
         try:
             self.session.add(model)
-            self.session.commit()
+            if commit:
+                self.session.commit()
         except Exception:
             self.session.rollback()
             raise
 
-    def update(self, change: PendingScheduleChange) -> None:
+    def update(
+        self,
+        change: PendingScheduleChange,
+        *,
+        commit: bool = True,
+    ) -> None:
         model = self.session.get(
             PendingScheduleChangeModel,
             change.operation_id,
@@ -81,7 +96,8 @@ class SqlAlchemyPendingScheduleChangeRepository(PendingScheduleChangeRepository)
         )
 
         try:
-            self.session.commit()
+            if commit:
+                self.session.commit()
         except Exception:
             self.session.rollback()
             raise
@@ -142,3 +158,92 @@ class SqlAlchemyPendingScheduleChangeRepository(PendingScheduleChangeRepository)
             ),
             status=ScheduleChangeStatus(model.status),
         )
+
+    def activate(
+        self,
+        change: PendingScheduleChange,
+        version: ScheduleVersion,
+    ) -> None:
+        """Transfer pending rules to an active version in one transaction."""
+        if change.status != ScheduleChangeStatus.ACTIVATED:
+            raise ValueError("Schedule change must be marked ACTIVATED")
+
+        if (
+            version.doctor_id != change.doctor_id
+            or version.effective_from != change.effective_from
+            or version.doctor_timezone != change.doctor_timezone
+            or version.rules != change.proposed_rules
+        ):
+            raise ValueError("Schedule version does not match pending change")
+
+        try:
+            pending_model = self.session.scalar(
+                select(PendingScheduleChangeModel)
+                .options(
+                    selectinload(
+                        PendingScheduleChangeModel.proposed_rules
+                    )
+                )
+                .where(
+                    PendingScheduleChangeModel.operation_id
+                    == change.operation_id
+                )
+            )
+
+            if pending_model is None:
+                raise LookupError("pending schedule change not found")
+
+            if pending_model.status != ScheduleChangeStatus.CONFLICTS_RESOLVED.value:
+                raise ValueError(
+                    "Only conflict-resolved schedule changes can be activated"
+                )
+
+            existing_version = self.session.scalar(
+                select(ScheduleVersionModel.id).where(
+                    ScheduleVersionModel.doctor_id == version.doctor_id,
+                    ScheduleVersionModel.effective_from
+                    == version.effective_from,
+                )
+            )
+            if existing_version is not None:
+                raise ValueError(
+                    "schedule version already exists for this date"
+                )
+
+            version_model = ScheduleVersionModel(
+                id=version.id,
+                doctor_id=version.doctor_id,
+                effective_from=version.effective_from,
+                doctor_timezone=version.doctor_timezone,
+            )
+            self.session.add(version_model)
+            self.session.flush()
+
+            result = self.session.execute(
+                update(AvailabilityRuleModel)
+                .where(
+                    AvailabilityRuleModel.pending_operation_id
+                    == change.operation_id
+                )
+                .values(
+                    schedule_version_id=version.id,
+                    pending_operation_id=None,
+                )
+                .execution_options(synchronize_session=False)
+            )
+
+            if result.rowcount != len(version.rules):
+                raise ValueError(
+                    "Pending schedule rules changed during activation"
+                )
+
+            pending_model.status = ScheduleChangeStatus.ACTIVATED.value
+            self.session.expire(
+                pending_model,
+                ["proposed_rules"],
+            )
+            self.session.commit()
+
+        except Exception:
+            self.session.rollback()
+            raise
