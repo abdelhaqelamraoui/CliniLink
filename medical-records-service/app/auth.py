@@ -3,39 +3,21 @@ author and the patient come from the token, never from the request body."""
 
 import logging
 import uuid
-from dataclasses import dataclass
 from typing import Annotated
 
 import jwt
 from fastapi import Depends
 from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
 
+from app.application.dto.viewer import Viewer
+from app.application.exceptions.report_exceptions import UnavailableError
 from app.config import get_settings
-from app.errors import UnauthenticatedError, UnavailableError
+from app.errors import UnauthenticatedError
 
 log = logging.getLogger(__name__)
 
 bearer = HTTPBearer(auto_error=False, description="Keycloak access token (JWT)")
 _jwks: jwt.PyJWKClient | None = None
-STAFF_ROLES = frozenset({"STAFF", "ADMIN", "SUPER_ADMIN"})
-
-
-@dataclass(frozen=True, slots=True)
-class Viewer:
-    user_id: uuid.UUID
-    roles: frozenset[str]
-
-    @property
-    def is_staff(self) -> bool:
-        return bool(self.roles & STAFF_ROLES)
-
-    @property
-    def is_patient(self) -> bool:
-        return "PATIENT" in self.roles
-
-    @property
-    def is_doctor(self) -> bool:
-        return "DOCTOR" in self.roles
 
 
 def decode(token: str) -> dict:

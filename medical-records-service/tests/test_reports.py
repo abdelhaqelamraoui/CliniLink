@@ -1,6 +1,7 @@
 import json
 import uuid
 
+import pytest
 from sqlalchemy import select
 
 from app.consumer import Outcome, process
@@ -65,7 +66,6 @@ def test_who_can_read(client, appointments):
     url = f"/api/v1/reports/{report['id']}"
     assert client.get(url, headers=bearer(PATIENT)).status_code == 200
     assert client.get(url, headers=DOC).status_code == 200
-    assert client.get(url, headers=bearer(OTHER, "STAFF")).status_code == 200
     assert client.get(url, headers=bearer(OTHER)).status_code == 404
     assert client.get(url, headers=bearer(OTHER, "DOCTOR")).status_code == 404
     assert client.get(url).status_code == 401
@@ -84,6 +84,116 @@ def test_who_can_read(client, appointments):
     history = f"/api/v1/patients/{PATIENT}/reports"
     assert client.get(history, headers=bearer(PATIENT)).status_code == 200
     assert client.get(history, headers=bearer(OTHER)).status_code == 403
+
+
+@pytest.mark.parametrize("role", ["STAFF", "ADMIN", "SUPER_ADMIN"])
+def test_staff_and_admins_have_no_access(client, appointments, role):
+    report = write(client, appointments.add()).json()
+    # Even with an id that matches: the role itself gives nothing.
+    for user in (OTHER, PATIENT, DOCTOR):
+        headers = bearer(user, role)
+        assert client.get(f"/api/v1/reports/{report['id']}", headers=headers).status_code == 404
+        for path in (
+            "/reports/me",
+            "/reports/pending",
+            f"/reports?doctorId={DOCTOR}",
+            "/patients/me/reports",
+            f"/patients/{PATIENT}/reports",
+        ):
+            assert client.get(f"/api/v1{path}", headers=headers).status_code == 403, path
+        assert write(client, appointments.add(), headers=headers).status_code == 403
+
+
+def test_a_staff_member_who_is_also_a_patient_reads_their_own_reports(client, appointments):
+    report = write(client, appointments.add()).json()
+    both = "STAFF,PATIENT"
+    url = f"/api/v1/reports/{report['id']}"
+    assert client.get(url, headers=bearer(PATIENT, both)).status_code == 200
+    assert client.get(url, headers=bearer(OTHER, both)).status_code == 404
+
+
+def test_a_doctor_does_not_read_the_patients_history(client, appointments):
+    write(client, appointments.add())
+    r = client.get(f"/api/v1/patients/{PATIENT}/reports", headers=DOC)
+    assert r.status_code == 403
+
+
+def test_the_documented_history_path_equals_the_frontends(client, appointments):
+    write(client, appointments.add())
+    write(client, appointments.add(patient=OTHER))
+    mine = client.get("/api/v1/patients/me/reports", headers=bearer(PATIENT))
+    assert mine.status_code == 200
+    assert mine.json() == client.get("/api/v1/reports/me", headers=bearer(PATIENT)).json()
+    assert [r["patientId"] for r in mine.json()] == [str(PATIENT)]
+    assert client.get("/api/v1/patients/me/reports").status_code == 401
+    assert client.get("/api/v1/patients/me/reports", headers=DOC).status_code == 403
+
+
+def test_the_author_is_required_for_the_doctors_list(client):
+    r = client.get("/api/v1/reports", headers=DOC)
+    assert r.status_code == 400 and r.json()["code"] == "BAD_REQUEST"
+
+
+def post(client, appointment_id, **fields):
+    body = {"appointment_id": str(appointment_id), "diagnosis": "Mild hypertension", **fields}
+    return client.post("/api/v1/reports", json=body, headers=DOC)
+
+
+@pytest.mark.parametrize("flag", [True, False, None])
+def test_follow_up_recommended_is_kept(client, appointments, flag):
+    report = post(client, appointments.add(), follow_up_recommended=flag).json()
+    assert report["followUpRecommended"] is flag
+    url = f"/api/v1/reports/{report['id']}"
+    assert client.get(url, headers=bearer(PATIENT)).json()["followUpRecommended"] is flag
+
+
+def test_the_current_frontend_request_still_works(client, appointments):
+    report = write(client, appointments.add()).json()
+    assert report["followUpRecommended"] is None and report["doctorNotes"] is None
+    assert report["notes"] == "Check again in 3 months"
+
+
+@pytest.mark.parametrize("name", ["doctor_notes", "doctorNotes"])
+def test_doctor_notes_are_shown_to_the_author_only(client, appointments, name):
+    report = post(client, appointments.add(), **{name: "Suspected non-adherence"}).json()
+    assert report["doctorNotes"] == "Suspected non-adherence"
+    url = f"/api/v1/reports/{report['id']}"
+    assert client.get(url, headers=DOC).json()["doctorNotes"] == "Suspected non-adherence"
+    (listed,) = client.get(f"/api/v1/reports?doctorId={DOCTOR}", headers=DOC).json()
+    assert listed["doctorNotes"] == "Suspected non-adherence"
+    for path in (
+        f"/reports/{report['id']}",
+        "/reports/me",
+        "/patients/me/reports",
+        f"/patients/{PATIENT}/reports",
+    ):
+        r = client.get(f"/api/v1{path}", headers=bearer(PATIENT))
+        assert r.status_code == 200 and "Suspected" not in r.text, path
+
+
+@pytest.mark.parametrize(
+    ("field", "value", "status"),
+    [
+        ("diagnosis", "x" * 4, 422),
+        ("diagnosis", "x" * 5, 201),
+        ("diagnosis", "  xxx  ", 422),
+        ("diagnosis", "x" * 1000, 201),
+        ("diagnosis", "x" * 1001, 422),
+        ("prescription", "x" * 2000, 201),
+        ("prescription", "x" * 2001, 422),
+        ("doctor_notes", "x" * 3000, 201),
+        ("doctor_notes", "x" * 3001, 422),
+        ("notes", "x" * 10000, 201),
+        ("notes", "x" * 10001, 422),
+        ("follow_up_recommended", "yes", 422),
+        ("follow_up_recommended", 1, 422),
+    ],
+)
+def test_field_limits(client, appointments, field, value, status):
+    r = post(client, appointments.add(), **{field: value})
+    assert r.status_code == status
+    if status == 422:
+        assert r.json()["code"] == "VALIDATION_FAILED"
 
 
 def completed_event(appointment_id: uuid.UUID, event_id: uuid.UUID | None = None) -> bytes:
