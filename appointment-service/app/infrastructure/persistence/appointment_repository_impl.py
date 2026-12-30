@@ -3,7 +3,7 @@ from decimal import Decimal
 from uuid import UUID
 
 from sqlalchemy import Select, func, select
-from sqlalchemy.exc import IntegrityError
+from sqlalchemy.exc import IntegrityError, OperationalError
 from sqlalchemy.orm import Session
 
 from app.application.exceptions.appointment_exceptions import (
@@ -17,6 +17,11 @@ from app.domain.value_objects.money import Money
 from app.infrastructure.persistence.appointment_model import AppointmentModel
 
 ACTIVE = [s.value for s in ACTIVE_STATUSES]
+
+SLOT_TAKEN = "Another patient booked this slot a moment ago."
+# PostgreSQL: two overlapping bookings written at the same moment can wait for each
+# other until the server cancels one of them with this code.
+DEADLOCK = "40P01"
 
 # Fields copied as they are between the entity and the row.
 _PLAIN = (
@@ -86,10 +91,16 @@ class SqlAlchemyAppointmentRepository(AppointmentRepository):
                 raise IdempotencyKeyReusedError(
                     "This Idempotency-Key was already used."
                 ) from e
-            if "uq_appointments_active_slot" in message or "start_at" in message:
-                raise SlotTakenError(
-                    "Another patient booked this slot a moment ago."
-                ) from e
+            if (
+                "uq_appointments_active_slot" in message
+                or "ex_appointments_active_overlap" in message
+                or "start_at" in message
+            ):
+                raise SlotTakenError(SLOT_TAKEN) from e
+            raise
+        except OperationalError as e:
+            if getattr(e.orig, "sqlstate", None) == DEADLOCK:
+                raise SlotTakenError(SLOT_TAKEN) from e
             raise
 
     def _all(self, statement: Select) -> list[Appointment]:

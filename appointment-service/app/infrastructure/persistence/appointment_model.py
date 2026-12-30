@@ -13,8 +13,10 @@ from sqlalchemy import (
     Text,
     UniqueConstraint,
     Uuid,
+    func,
     text,
 )
+from sqlalchemy.dialects.postgresql import ExcludeConstraint
 from sqlalchemy.orm import Mapped, mapped_column
 
 from app.infrastructure.persistence.base import Base
@@ -44,6 +46,15 @@ class AppointmentModel(Base):
             postgresql_where=text(ACTIVE),
             sqlite_where=text(ACTIVE),
         ),
+        # Nor two active appointments that overlap with different start times (a slot
+        # length or working hours changed after a booking). PostgreSQL only.
+        ExcludeConstraint(
+            (text("doctor_id"), "="),
+            (func.tstzrange(text("start_at"), text("end_at"), "[)"), "&&"),
+            name="ex_appointments_active_overlap",
+            using="gist",
+            where=text(ACTIVE),
+        ).ddl_if(dialect="postgresql"),
         UniqueConstraint(
             "patient_id", "idempotency_key", name="uq_appointments_idempotency"
         ),
