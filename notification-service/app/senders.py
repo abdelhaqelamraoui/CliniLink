@@ -1,4 +1,4 @@
-"""Sender interface and its two implementations (CD8: Sender, EmailSender, InAppSender)."""
+"""CD8: the Sender interface and its two implementations, EmailSender and InAppSender."""
 
 from email.message import EmailMessage
 from typing import Protocol
@@ -6,7 +6,9 @@ from typing import Protocol
 import aiosmtplib
 
 from app.config import Settings
-from app.models import Channel, Notification
+from app.contacts import UserAuthContacts
+from app.messages import SUBJECTS
+from app.models import Notification
 
 
 class SendError(Exception):
@@ -18,38 +20,35 @@ class Sender(Protocol):
 
 
 class EmailSender:
-    def __init__(self, settings: Settings):
+    """Sends through the email provider (SMTP). The address is looked up at send time."""
+
+    def __init__(self, settings: Settings, contacts: UserAuthContacts):
         self.s = settings
+        self.contacts = contacts
 
     async def send(self, n: Notification) -> None:
-        if not n.recipient_email:
-            raise SendError("no recipient email")
+        contact = await self.contacts.get(n.recipient_id)
+        if not contact or not contact.email:
+            raise SendError("no email address for this recipient")
         msg = EmailMessage()
         msg["From"] = self.s.mail_from
-        msg["To"] = n.recipient_email
-        msg["Subject"] = n.subject or "CliniLink"
+        msg["To"] = contact.email
+        msg["Subject"] = SUBJECTS[n.type]
         msg.set_content(n.content)
-        try:
-            await aiosmtplib.send(
-                msg,
-                hostname=self.s.smtp_host,
-                port=self.s.smtp_port,
-                username=self.s.smtp_user,
-                password=self.s.smtp_password,
-                start_tls=self.s.smtp_use_tls,
-                timeout=15,
-            )
-        except (aiosmtplib.SMTPException, OSError) as e:
-            raise SendError(str(e)) from e
+        await aiosmtplib.send(
+            msg,
+            hostname=self.s.smtp_host,
+            port=self.s.smtp_port,
+            username=self.s.smtp_user,
+            password=self.s.smtp_password,
+            start_tls=self.s.smtp_use_tls,
+            timeout=15,
+        )
 
 
 class InAppSender:
-    """In-app notifications are delivered by storing them: the apps read them
-    through GET /notifications. Marking them SENT makes them visible."""
+    """An in-app notification is delivered by storing it: once SENT, the apps read it
+    through GET /notifications."""
 
     async def send(self, n: Notification) -> None:
         return None
-
-
-def build_senders(settings: Settings) -> dict[Channel, Sender]:
-    return {Channel.EMAIL: EmailSender(settings), Channel.IN_APP: InAppSender()}

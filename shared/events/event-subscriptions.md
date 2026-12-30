@@ -49,7 +49,7 @@ The **published routing key** is what the publisher writes. The **binding key** 
 | `doctor.absence_recorded` | `doctor.absence_recorded` | doctor-availability-service | appointment-service | `clinilink.events` | `appointment-service.doctor-absence` | `doctor.absence_recorded` | Cancel the affected appointments | Topology ready |
 | `doctor.absence_recorded` | `doctor.absence_recorded` | doctor-availability-service | notification-service | `clinilink.events` | `notification-service.doctor-absence` | `doctor.absence_recorded` | Inform the affected patients / handle absence alerts | Topology ready |
 | `doctor.rated` | `doctor.rated` | feedback-service | doctor-availability-service | `clinilink.events` | `doctor-availability-service.doctor-rated` | `doctor.rated` | Update the doctor's average rating and rating count | Topology ready |
-| `report.created` | `report.created` | medical-records-service | notification-service | `clinilink.events` | `notification-service.report-events` | `report.created` | Tell the patient a report is available (report section 6.5) | Topology ready |
+| `report.created` | `report.created` | medical-records-service | none | `clinilink.events` | none | `report.created` | No consumer: a report notification is not in class diagram CD8 | No binding |
 | `user.registered` | `user.registered` | user-auth-service | — | — | — | — | No consumer requirement defined | Proposed, no topology |
 
 ## Queue ownership
@@ -62,7 +62,6 @@ The **published routing key** is what the publisher writes. The **binding key** 
 | `queue-resource-service.appointment-events` | queue-resource-service | quorum | 3 | `clinilink.dlx` → `queue-resource-service.appointment-events` | `queue-resource-service.appointment-events.dlq` | Yes (implemented) |
 | `medical-records-service.appointment-completed` | medical-records-service | quorum | 3 | `clinilink.dlx` → `medical-records-service.appointment-completed` | `medical-records-service.appointment-completed.dlq` | Yes |
 | `doctor-availability-service.appointment-events` | doctor-availability-service | quorum | 3 | `clinilink.dlx` → `doctor-availability-service.appointment-events` | `doctor-availability-service.appointment-events.dlq` | Yes |
-| `notification-service.report-events` | notification-service | quorum | 3 | `clinilink.dlx` → `notification-service.report-events` | `notification-service.report-events.dlq` | Yes |
 | `doctor-availability-service.doctor-rated` | doctor-availability-service | quorum | 3 | `clinilink.dlx` → `doctor-availability-service.doctor-rated` | `doctor-availability-service.doctor-rated.dlq` | Yes |
 | `*.dlq` (eight queues) | None by design | quorum | — | — | — | No; inspected/replayed manually |
 

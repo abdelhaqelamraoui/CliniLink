@@ -1,10 +1,9 @@
 """Publish a test event to RabbitMQ in the contract format (shared/events/event-catalog.md),
-as appointment-service, doctor-availability-service or medical-records-service would.
+as appointment-service or doctor-availability-service would.
 
     python scripts/publish_event.py booked
     python scripts/publish_event.py cancelled --appointment <id> --version 2
     python scripts/publish_event.py absence
-    python scripts/publish_event.py report
 
 The patient and doctor default to the dev accounts (user-auth-service seed-dev), so
 notification-service finds their names and email addresses and the emails reach Mailpit.
@@ -31,7 +30,7 @@ def pascal(dotted: str) -> str:
 
 async def main() -> None:
     p = argparse.ArgumentParser()
-    p.add_argument("kind", choices=[*APPOINTMENT_KINDS, "absence", "report"])
+    p.add_argument("kind", choices=[*APPOINTMENT_KINDS, "absence"])
     p.add_argument("--appointment", default=str(uuid.uuid4()))
     p.add_argument("--version", type=int, default=1, help="aggregate_version (raise it for later events)")
     p.add_argument("--patient", default=PATIENT)
@@ -45,10 +44,6 @@ async def main() -> None:
         key, aggregate = "doctor.absence_recorded", str(uuid.uuid4())
         payload = {"absence_id": aggregate, "doctor_id": a.doctor, "from_date": start.date().isoformat(),
                    "to_date": (start.date() + timedelta(days=2)).isoformat(), "reason": "Medical conference"}
-    elif a.kind == "report":
-        key, aggregate = "report.created", str(uuid.uuid4())
-        payload = {"report_id": aggregate, "appointment_id": a.appointment, "patient_id": a.patient,
-                   "doctor_id": a.doctor}
     else:
         key, aggregate = f"appointment.{a.kind}", a.appointment
         payload = {"patient_id": a.patient, "doctor_id": a.doctor, "facility_id": str(uuid.uuid4()),

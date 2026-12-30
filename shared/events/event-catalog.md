@@ -64,7 +64,7 @@ Every event uses the common envelope of report section 6.5
 | `appointment.expired` | `appointment.expired` (`AppointmentExpired`) | appointment-service | queue-resource-service | The appointment reaches status `EXPIRED`. | Implemented: appointment-service publishes it through its outbox; the consumers listed are implemented. |
 | `doctor.absence_recorded` | `doctor.absence_recorded` (`DoctorAbsenceRecorded`) | doctor-availability-service | appointment-service, notification-service | A doctor's absence is recorded. | Implemented (publisher and consumers). |
 | `doctor.rated` | `doctor.rated` (`DoctorRated`) | feedback-service | doctor-availability-service | A patient rates a completed appointment (feedback-service has checked it is completed and not already rated). | Implemented (publisher and consumer). |
-| `report.created` | `report.created` (`ReportCreated`) | medical-records-service | notification-service | A doctor saves the report of a consultation. | Implemented (publisher and consumer). |
+| `report.created` | `report.created` (`ReportCreated`) | medical-records-service | none | A doctor saves the report of a consultation. | Published; no consumer (a report notification is not in class diagram CD8). |
 | `user.registered` | `user.registered` (`UserRegistered`) | user-auth-service | None | An account is created. | Proposed, no topology. |
 
 ## Event details
@@ -302,12 +302,12 @@ Every event uses the common envelope of report section 6.5
 
 ### `report.created`
 
-- **Description:** Published by medical-records-service after a doctor saves the report of a consultation. notification-service tells the patient a report is available. The report content never leaves medical-records-service.
+- **Description:** Published by medical-records-service after a doctor saves the report of a consultation. No service consumes it. The report content never leaves medical-records-service.
 - **`event_type`:** `ReportCreated`. **Publisher:** medical-records-service. **`aggregate_id`:** identifier of the medical report.
-- **Consumers:** notification-service (tell the patient a report is available).
+- **Consumers:** none (a report notification is not in class diagram CD8).
 - **Business trigger:** A doctor saves the report of a consultation.
 - **Schema:** [`schemas/report/report-created.schema.json`](schemas/report/report-created.schema.json)
-- **Status:** Implemented: medical-records-service publishes it through its outbox; notification-service consumes it.
+- **Status:** medical-records-service publishes it through its outbox; no service consumes it.
 
 | Field | Type | Required | Description |
 |---|---|---|---|

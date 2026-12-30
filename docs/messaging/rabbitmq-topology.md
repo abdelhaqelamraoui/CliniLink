@@ -7,7 +7,7 @@ The topology is declared in [`../../message-broker/definitions.json`](../../mess
 The definitions were reviewed against the event catalog and report section 6.5. The five original queues covered most subscriptions; **three queues were added** for subscriptions the report specifies:
 
 - appointment-service consumes `doctor.absence_recorded`;
-- notification-service consumes `appointment.*`, `doctor.absence_recorded` and `report.created` (**added**: `notification-service.report-events`);
+- notification-service consumes `appointment.*` and `doctor.absence_recorded` (`report.created` has no consumer: a report notification is not in class diagram CD8);
 - queue-resource-service consumes `appointment.*` (consumer implemented);
 - doctor-availability-service consumes `doctor.rated` and `appointment.*` (**added**: `doctor-availability-service.appointment-events`; it keeps the booked slots for the free-slot list and records completed visits);
 - medical-records-service consumes `appointment.completed` (**added**: `medical-records-service.appointment-completed`);
@@ -46,7 +46,6 @@ All application queues are quorum queues, durable, non-auto-delete, with a deliv
 | `doctor-availability-service.doctor-rated` | doctor-availability-service | quorum | 3 | `clinilink.dlx` | `doctor-availability-service.doctor-rated` |
 | `medical-records-service.appointment-completed` | medical-records-service | quorum | 3 | `clinilink.dlx` | `medical-records-service.appointment-completed` |
 | `doctor-availability-service.appointment-events` | doctor-availability-service | quorum | 3 | `clinilink.dlx` | `doctor-availability-service.appointment-events` |
-| `notification-service.report-events` | notification-service | quorum | 3 | `clinilink.dlx` | `notification-service.report-events` |
 
 ### Dead-letter queues
 
@@ -59,7 +58,6 @@ All application queues are quorum queues, durable, non-auto-delete, with a deliv
 | `doctor-availability-service.doctor-rated.dlq` | `doctor-availability-service.doctor-rated` | none | Inspect/replay failed rating updates. |
 | `medical-records-service.appointment-completed.dlq` | `medical-records-service.appointment-completed` | none | Inspect/replay failed report-eligibility updates. |
 | `doctor-availability-service.appointment-events.dlq` | `doctor-availability-service.appointment-events` | none | Inspect/replay failed booked-slot and completed-visit updates. |
-| `notification-service.report-events.dlq` | `notification-service.report-events` | none | Inspect/replay failed report notifications. |
 
 DLQs are quorum queues with no dead-letter route of their own. They are terminal: a message stays there until an operator inspects or replays it. They have no consumer by design.
 
@@ -76,7 +74,6 @@ DLQs are quorum queues with no dead-letter route of their own. They are terminal
 | `clinilink.events` | `doctor.rated` | `doctor-availability-service.doctor-rated` | queue |
 | `clinilink.events` | `appointment.completed` | `medical-records-service.appointment-completed` | queue |
 | `clinilink.events` | `appointment.*` | `doctor-availability-service.appointment-events` | queue |
-| `clinilink.events` | `report.created` | `notification-service.report-events` | queue |
 
 ### Dead-letter bindings
 
@@ -89,7 +86,6 @@ DLQs are quorum queues with no dead-letter route of their own. They are terminal
 | `clinilink.dlx` | `doctor-availability-service.doctor-rated` | `doctor-availability-service.doctor-rated.dlq` | queue |
 | `clinilink.dlx` | `medical-records-service.appointment-completed` | `medical-records-service.appointment-completed.dlq` | queue |
 | `clinilink.dlx` | `doctor-availability-service.appointment-events` | `doctor-availability-service.appointment-events.dlq` | queue |
-| `clinilink.dlx` | `notification-service.report-events` | `notification-service.report-events.dlq` | queue |
 
 ## 6. Routing key matrix
 
@@ -106,7 +102,7 @@ DLQs are quorum queues with no dead-letter route of their own. They are terminal
 | `appointment.expired` | `notification-service.appointment-events`, `queue-resource-service.appointment-events`, `doctor-availability-service.appointment-events` |
 | `doctor.absence_recorded` | `appointment-service.doctor-absence`, `notification-service.doctor-absence` |
 | `doctor.rated` | `doctor-availability-service.doctor-rated` |
-| `report.created` | `notification-service.report-events` |
+| `report.created` | none |
 | `user.registered` | none (proposed, no binding) |
 
 `appointment.*` matches exactly one word after `appointment.`. All nine appointment events have that shape. A future event such as `appointment.foo.bar` would **not** match and would need an additional binding, which is a deliberate constraint.

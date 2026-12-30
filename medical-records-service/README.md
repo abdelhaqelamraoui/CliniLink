@@ -10,8 +10,8 @@ Medical reports written by doctors after a consultation (FR11, FR17).
   - A second report gets `409 REPORT_EXISTS`; a visit not completed gets `409 NOT_COMPLETED`.
 - A report has a diagnosis (required), a prescription and notes.
 - Only the patient, the author and staff read a report. For anybody else it answers `404`.
-- `report.created` tells notification-service to inform the patient. It carries identifiers
-  only, never medical content.
+- `report.created` carries identifiers only, never medical content. No service consumes it
+  yet (a report notification is not in class diagram CD8).
 
 ## API (`/api/v1`, through the gateway)
 

@@ -195,7 +195,7 @@ Everything else between services. The full contract is in [`event-catalog.md`](.
 | `appointment.auto_cancelled_late` | appointment-service | notification-service tells the patient; queue-resource-service removes the entry; doctor-availability-service frees the slot |
 | `doctor.absence_recorded` | doctor-availability-service | appointment-service cancels the appointments in the range and publishes `appointment.cancelled_doctor_absent` for each (which notification-service, queue-resource-service and doctor-availability-service then receive); notification-service handles absence alerts |
 | `doctor.rated` | feedback-service | doctor-availability-service updates the average rating |
-| `report.created` | medical-records-service | notification-service tells the patient |
+| `report.created` | medical-records-service | no consumer (not in CD8) |
 | `user.registered` | user-auth-service | No subscriber yet, so no queue |
 
 Never sent through the broker: commands ("please cancel"), queries, personal data, and database changes that are not business facts. Live queue changes reach browsers over the WebSocket, not as events.
@@ -234,7 +234,7 @@ A doctor's working hours change only when no booked appointment falls outside th
 | `appointment.expired` | appointment-service | queue-resource-service |
 | `doctor.absence_recorded` | doctor-availability-service | appointment-service, notification-service |
 | `doctor.rated` | feedback-service | doctor-availability-service |
-| `report.created` | medical-records-service | notification-service |
+| `report.created` | medical-records-service | none |
 | `user.registered` | user-auth-service | none (proposed) |
 
 Services bound with `appointment.*` also receive the appointment events they have no use for; they acknowledge and ignore them.

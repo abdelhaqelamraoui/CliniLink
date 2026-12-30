@@ -1,6 +1,5 @@
 from collections.abc import AsyncIterator
 
-from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker, create_async_engine
 from sqlalchemy.orm import DeclarativeBase
 
@@ -16,16 +15,11 @@ SessionLocal = async_sessionmaker(engine, expire_on_commit=False)
 
 
 async def init_db() -> None:
-    # Simple schema creation for the project; switch to Alembic migrations when the schema stabilises.
-    from app import models  # noqa: F401  (register tables)
+    """Creates the tables if they do not exist yet."""
+    from app import models  # noqa: F401  (registers the tables)
 
     async with engine.begin() as conn:
         await conn.run_sync(Base.metadata.create_all)
-        if conn.dialect.name == "postgresql":
-            # create_all does not add values to an existing enum type.
-            await conn.execute(text(
-                "ALTER TYPE notification_type ADD VALUE IF NOT EXISTS 'REPORT_AVAILABLE'"
-            ))
 
 
 async def get_session() -> AsyncIterator[AsyncSession]:

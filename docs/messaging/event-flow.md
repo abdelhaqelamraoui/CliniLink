@@ -123,7 +123,7 @@ API Gateway ─────▶ appointment-service
 
 - **Event:** `appointment.completed`, with the three subscribers of report section 6.5.
 - feedback-service still checks synchronously with appointment-service that the appointment is completed and not yet rated before accepting a rating (it needs an immediate allow/deny).
-- When the doctor then saves the report, medical-records-service publishes `report.created`, and notification-service tells the patient a report is available. The report content never leaves medical-records-service.
+- When the doctor then saves the report, medical-records-service publishes `report.created`. No service consumes it: a report notification is not in class diagram CD8. The report content never leaves medical-records-service.
 
 ## 6. Record a doctor absence and cancel affected appointments
 
@@ -257,7 +257,7 @@ appointment.completed
    └── doctor-availability-service
 
 report.created
-   └── notification-service
+   └── (no consumer)
 
 doctor.rated
    └── doctor-availability-service
