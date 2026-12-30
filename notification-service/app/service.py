@@ -45,16 +45,19 @@ class NotificationService:
         start = self._local(p.appointment_date, p.start_time)
         patient, doctor = await self.contacts.get(p.patient_id), await self.contacts.get(p.doctor_id)
 
+        doctor_body = None  # the doctor is told when a patient's appointment moves or is cancelled
         if kind is Kind.BOOKED:
             type_, body = NotificationType.BOOKING_CONFIRMATION, messages.booking_confirmation(patient, doctor, start)
         elif kind is Kind.RESCHEDULED:
             previous = (self._local(p.previous_appointment_date, p.previous_start_time)
                         if p.previous_appointment_date and p.previous_start_time else None)
             type_, body = NotificationType.CHANGE_ALERT, messages.rescheduled(patient, doctor, start, previous)
+            doctor_body = messages.doctor_rescheduled(doctor, patient, start, previous)
         elif kind is Kind.CANCELLED_DOCTOR_ABSENT:
             type_, body = NotificationType.ABSENCE_ALERT, messages.absence_alert_patient(patient, doctor, start)
         else:  # cancelled, auto_cancelled_late
             type_, body = NotificationType.CHANGE_ALERT, messages.cancelled(patient, doctor, start)
+            doctor_body = messages.doctor_cancelled(doctor, patient, start)
 
         async with self.sessions() as s, s.begin():
             if not await self._first_time(s, env):
@@ -66,6 +69,8 @@ class NotificationService:
                     Notification.status != NotificationStatus.SENT,
                 ))
             self._add(s, p.patient_id, patient, appointment_id, type_, body)
+            if doctor_body:
+                self._add(s, p.doctor_id, doctor, appointment_id, type_, doctor_body)
             if kind in (Kind.BOOKED, Kind.RESCHEDULED):
                 for hours in self.settings.reminder_offsets:
                     at = start - timedelta(hours=hours)

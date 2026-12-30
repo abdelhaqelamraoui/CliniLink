@@ -25,6 +25,11 @@ def doctor_name(doctor: Contact | None) -> str:
     return f"Dr {doctor.last_name}" if doctor and doctor.last_name else "your doctor"
 
 
+def patient_name(patient: Contact | None) -> str:
+    names = [n for n in (patient.first_name, patient.last_name) if n] if patient else []
+    return " ".join(names) or "A patient"
+
+
 def hello(person: Contact | None, title: str = "") -> str:
     name = person.first_name if person and person.first_name else None
     if title and person and person.last_name:
@@ -55,6 +60,18 @@ def rescheduled(patient: Contact | None, doctor: Contact | None, start: datetime
 
 def cancelled(patient: Contact | None, doctor: Contact | None, start: datetime) -> str:
     return _sign(f"{hello(patient)}\n\nYour appointment with {doctor_name(doctor)} on {when(start)} "
+                 "has been cancelled.")
+
+
+def doctor_rescheduled(doctor: Contact | None, patient: Contact | None, start: datetime,
+                       previous: datetime | None) -> str:
+    before = f" from {when(previous)}" if previous else ""
+    return _sign(f"{hello(doctor, 'Dr')}\n\n{patient_name(patient)}'s appointment with you has been moved{before} "
+                 f"to {when(start)}.")
+
+
+def doctor_cancelled(doctor: Contact | None, patient: Contact | None, start: datetime) -> str:
+    return _sign(f"{hello(doctor, 'Dr')}\n\n{patient_name(patient)}'s appointment with you on {when(start)} "
                  "has been cancelled.")
 
 

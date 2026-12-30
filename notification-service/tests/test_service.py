@@ -132,7 +132,11 @@ async def test_cancel_removes_pending_reminders(sessions):
     await handle(svc, "cancelled", appointment_event(appt=appt))
     ns = await all_notifs(sessions)
     assert not [n for n in ns if n.type == NT.APPOINTMENT_REMINDER]
-    assert len([n for n in ns if n.type == NT.CHANGE_ALERT]) == 2
+    alerts = [n for n in ns if n.type == NT.CHANGE_ALERT]
+    assert len(alerts) == 4  # patient and doctor, each in-app + email
+    doctor_alert = next(n for n in alerts if n.recipient_id == DOCTOR)
+    assert "Hello Dr Benali" in doctor_alert.content and "Sara Haddad's appointment" in doctor_alert.content
+    assert "has been cancelled" in doctor_alert.content
 
 
 @pytest.mark.asyncio
@@ -146,8 +150,10 @@ async def test_reschedule_replaces_reminders(sessions):
     ns = await all_notifs(sessions)
     reminders = [n for n in ns if n.type == NT.APPOINTMENT_REMINDER]
     assert len(reminders) == 4  # 2 new reminders x 2 channels, the old ones are gone
-    alert = next(n for n in ns if n.type == NT.CHANGE_ALERT)
-    assert "has been moved from" in alert.content
+    alerts = [n for n in ns if n.type == NT.CHANGE_ALERT]
+    assert {n.recipient_id for n in alerts} == {PATIENT, DOCTOR}
+    assert all("has been moved from" in n.content for n in alerts)
+    assert all(n.recipient_id == PATIENT for n in reminders)  # reminders stay patient-only
 
 
 @pytest.mark.asyncio

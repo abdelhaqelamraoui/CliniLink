@@ -28,8 +28,8 @@ Dispatcher loop (every 5 s) ──► dispatch_pending() + retryFailed() ──�
 | Event received | Notifications created |
 |---|---|
 | `appointment.booked` | BOOKING_CONFIRMATION now + APPOINTMENT_REMINDER at start −24 h and −2 h |
-| `appointment.rescheduled` | CHANGE_ALERT now, old reminders removed, new reminders scheduled |
-| `appointment.cancelled` / `appointment.auto_cancelled_late` | CHANGE_ALERT now, reminders removed |
+| `appointment.rescheduled` | CHANGE_ALERT to the patient and the doctor, old reminders removed, new reminders scheduled |
+| `appointment.cancelled` / `appointment.auto_cancelled_late` | CHANGE_ALERT to the patient and the doctor, reminders removed |
 | `appointment.cancelled_doctor_absent` | ABSENCE_ALERT to the patient, reminders removed |
 | `doctor.absence_recorded` | ABSENCE_ALERT (confirmation) to the doctor |
 | other `appointment.*` events | nothing |
